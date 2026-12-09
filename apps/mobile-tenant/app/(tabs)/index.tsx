@@ -396,6 +396,18 @@ export default function HomeScreen(): React.ReactElement {
           )}
         </View>
 
+        <Pressable
+          style={styles.maintenanceLink}
+          onPress={() => { router.push("/(tabs)/maintenance"); }}
+        >
+          <Ionicons name="construct-outline" size={18} color={colors.brand} />
+          <View style={styles.maintenanceCopy}>
+            <Text style={styles.maintenanceTitle}>{t("home.maintenanceTitle")}</Text>
+            <Text style={styles.maintenanceBody}>{t("home.maintenanceBody")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+        </Pressable>
+
         {/* Help hub — Prestataires */}
         <HomeContactsUtiles refreshToken={contactsRefreshToken} />
       </ScrollView>
@@ -611,6 +623,19 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: 14,
       paddingVertical: 8
     },
-    retryText: { color: colors.onBrand, fontWeight: "600", fontSize: fontSize.secondary }
+    retryText: { color: colors.onBrand, fontWeight: "600", fontSize: fontSize.secondary },
+    maintenanceLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      padding: 14
+    },
+    maintenanceCopy: { flex: 1, gap: 2 },
+    maintenanceTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+    maintenanceBody: { color: colors.textMuted, fontSize: fontSize.secondary }
   });
 }

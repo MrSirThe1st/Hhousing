@@ -41,7 +41,7 @@ describe("/api/reports/finance/export", () => {
     vi.clearAllMocks();
   });
 
-  it("returns FEATURE_DISABLED while reports are deferred for V1", async () => {
+  it("exports a finance CSV for an operator", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
       role: "property_manager",
@@ -79,12 +79,10 @@ describe("/api/reports/finance/export", () => {
 
     const response = await GET(new Request("http://localhost/api/reports/finance/export?from=2026-01-01&to=2026-04-30"));
 
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      success: false,
-      code: "FEATURE_DISABLED"
-    });
-    expect(loadFinanceExportDatasetsMock).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/csv");
+    expect(await response.text()).toBe("section,label\nsummary,total");
+    expect(loadFinanceExportDatasetsMock).toHaveBeenCalled();
   });
 
   it("rejects tenant access before feature gate", async () => {

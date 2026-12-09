@@ -221,6 +221,12 @@ export default function AccountScreen(): React.ReactElement {
       onPress: () => { router.push("/(tabs)/services"); }
     },
     {
+      key: "maintenance",
+      label: t("account.maintenance"),
+      icon: "hammer-outline",
+      onPress: () => { router.push("/(tabs)/maintenance"); }
+    },
+    {
       key: "settings",
       label: t("account.settings"),
       icon: "settings-outline",

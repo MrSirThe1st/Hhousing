@@ -1,6 +1,7 @@
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import {
   createListingRepo,
+  createMaintenanceRepo,
   createPaymentRepo
 } from "../app/api/shared";
 import { getNow } from "./time";
@@ -8,12 +9,14 @@ import { getNow } from "./time";
 export interface SidebarBadgeCounts {
   listings: number;
   payments: number;
+  maintenance: number;
 }
 
 function createEmptyCounts(): SidebarBadgeCounts {
   return {
     listings: 0,
-    payments: 0
+    payments: 0,
+    maintenance: 0
   };
 }
 
@@ -29,12 +32,13 @@ export async function getSidebarBadgeCounts(session: MembershipAuthSession): Pro
   const todayIsoDate = getNow().toISOString().slice(0, 10);
 
   try {
-    const [listings, payments] = await Promise.all([
+    const [listings, payments, maintenance] = await Promise.all([
       createListingRepo().countOpenListingApplications(session.organizationId),
-      createPaymentRepo().countSidebarPaymentBadges(session.organizationId, todayIsoDate)
+      createPaymentRepo().countSidebarPaymentBadges(session.organizationId, todayIsoDate),
+      createMaintenanceRepo().countActiveMaintenanceRequests(session.organizationId)
     ]);
 
-    return { listings, payments };
+    return { listings, payments, maintenance };
   } catch (error) {
     console.error("Failed to load sidebar badge counts", error);
     return createEmptyCounts();

@@ -25,6 +25,9 @@ function watchlistMetaClass(kind: DashboardWatchlistItem["kind"]): string {
   if (kind === "lease") {
     return "text-blue-700 dark:text-blue-300";
   }
+  if (kind === "maintenance") {
+    return "text-amber-700 dark:text-amber-300";
+  }
   return "text-slate-600 dark:text-slate-300";
 }
 
@@ -54,7 +57,8 @@ export default function DashboardOverviewView({
   const { attention, finances, portfolio, watchlist } = initial;
   const hasAttentionSignal =
     attention.overdue.count > 0
-    || attention.leasesEndingSoon.count > 0;
+    || attention.leasesEndingSoon.count > 0
+    || attention.urgentMaintenance.count > 0;
 
   return (
     <div className="space-y-6">
@@ -78,6 +82,18 @@ export default function DashboardOverviewView({
               {attention.leasesEndingSoon.count} dans 30 jours
             </p>
           </div>
+
+          {attention.urgentMaintenance.count > 0 ? (
+            <>
+              <div className="hidden h-6 w-px bg-amber-200 sm:block dark:bg-amber-500/30" />
+              <div>
+                <p className="text-xs uppercase tracking-wide text-amber-800 dark:text-amber-300">Maintenance</p>
+                <Link href="/dashboard/maintenance" className="text-sm font-semibold text-[#010a19] hover:text-[#0063fe] dark:text-white">
+                  {attention.urgentMaintenance.count} urgente{attention.urgentMaintenance.count === 1 ? "" : "s"}
+                </Link>
+              </div>
+            </>
+          ) : null}
         </div>
       ) : null}
 

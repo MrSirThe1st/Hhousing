@@ -497,6 +497,7 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
         unitCount: number;
         activeLeaseCount: number;
         overduePaymentCount: number;
+        openMaintenanceCount: number;
       }>(
         `select
            org.id,
@@ -507,7 +508,8 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
            (select count(*)::int from organization_memberships m where m.organization_id = org.id) as "memberCount",
            (select count(*)::int from units u where u.organization_id = org.id) as "unitCount",
            (select count(*)::int from leases l where l.organization_id = org.id and l.status = 'active') as "activeLeaseCount",
-           (select count(*)::int from payments pay where pay.organization_id = org.id and pay.status = 'overdue') as "overduePaymentCount"
+           (select count(*)::int from payments pay where pay.organization_id = org.id and pay.status = 'overdue') as "overduePaymentCount",
+           (select count(*)::int from maintenance_requests mr where mr.organization_id = org.id and mr.status in ('open', 'in_progress')) as "openMaintenanceCount"
          from organizations org
          where org.id = $1`,
         [organizationId]
@@ -575,8 +577,7 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
           unitCount: org.unitCount,
           activeLeaseCount: org.activeLeaseCount,
           overduePaymentCount: org.overduePaymentCount,
-          // Maintenance is deferred for V1 — keep field for type compat, do not query the table.
-          openMaintenanceCount: 0
+          openMaintenanceCount: org.openMaintenanceCount
         },
         members: members.rows,
         recentOrgAudit: recentOrgAudit.rows

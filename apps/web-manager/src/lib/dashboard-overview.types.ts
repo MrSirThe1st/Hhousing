@@ -11,7 +11,7 @@ export type DashboardTrendBucket = {
   expectedAmount: number;
 };
 
-export type DashboardWatchlistKind = "overdue" | "lease" | "pending";
+export type DashboardWatchlistKind = "overdue" | "lease" | "pending" | "maintenance";
 
 export type DashboardWatchlistItem = {
   id: string;
@@ -32,6 +32,9 @@ export type DashboardInitialData = {
     leasesEndingSoon: {
       count: number;
       nextEndDate: string | null;
+    };
+    urgentMaintenance: {
+      count: number;
     };
   };
   finances: {

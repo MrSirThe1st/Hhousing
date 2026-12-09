@@ -6,9 +6,7 @@ export const INDIVIDUAL_HIDDEN_ROUTE_PREFIXES = [
   "/dashboard/team",
   "/dashboard/clients",
   "/dashboard/audit",
-  "/dashboard/listings",
-  "/dashboard/reports",
-  "/dashboard/expenses"
+  "/dashboard/listings"
 ] as const;
 
 export interface IndividualExperienceFeatures {

@@ -119,6 +119,7 @@ export default function BottomNavigation({
     { href: "/dashboard/invoices", label: "Reçus", icon: "invoices", visible: access.finances },
     { href: "/dashboard/reports", label: "Rapports", icon: "reports", visible: access.finances },
     { href: "/dashboard/payments", label: "Paiements", icon: "payments", visible: access.finances },
+    { href: "/dashboard/maintenance", label: "Maintenance", icon: "maintenance", visible: access.services },
     { href: "/dashboard/documents", label: "Documents", icon: "documents", visible: access.services },
     { href: "/dashboard/prestataires", label: "Artisans et services", icon: "team", visible: access.services },
     { href: "/dashboard/team", label: "Équipe", icon: "team", visible: access.organization },
@@ -330,6 +331,12 @@ function MenuIcon({ name, active }: { name: string; active: boolean }): React.Re
         <svg viewBox="0 0 24 24" fill="none" className={`h-6 w-6 ${strokeColor}`} aria-hidden="true">
           <path d="M7 4.5h10v15H7z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" />
           <path d="M10 9h4M10 12.5h4M10 16h2" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" />
+        </svg>
+      );
+    case "maintenance":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={`h-6 w-6 ${strokeColor}`} aria-hidden="true">
+          <path d="M14.5 6.5a3.5 3.5 0 0 0-4.9 4.1L4.5 15.7a1.6 1.6 0 0 0 2.3 2.3l5.1-5.1a3.5 3.5 0 0 0 4.1-4.9L13.7 10.3 12.2 8.8l2.3-2.3Z" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" />
         </svg>
       );
     case "documents":

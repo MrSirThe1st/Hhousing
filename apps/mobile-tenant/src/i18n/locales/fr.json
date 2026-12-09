@@ -35,6 +35,36 @@
     "whatsapp": "WhatsApp",
     "whatsappPrefill": "Bonjour, je vous contacte concernant un service pour mon logement."
   },
+  "maintenance": {
+    "title": "Maintenance",
+    "subtitle": "Signalez un problème à votre bailleur et suivez le traitement.",
+    "detailTitle": "Demande",
+    "emptyTitle": "Aucune demande",
+    "emptyBody": "Quand quelque chose ne va pas dans le logement, envoyez une demande ici.",
+    "newRequest": "Nouvelle demande",
+    "titlePlaceholder": "Ex. Fuite sous l'évier",
+    "descriptionPlaceholder": "Décrivez le problème",
+    "addPhoto": "Photo",
+    "takePhoto": "Appareil",
+    "send": "Envoyer",
+    "required": "Indiquez un titre et une description.",
+    "photoDenied": "L'accès aux photos est nécessaire pour joindre une image.",
+    "uploadFailed": "Impossible d'envoyer la photo. Réessayez.",
+    "missing": "Demande introuvable.",
+    "assigned": "Pris en charge par {{name}}",
+    "priority": {
+      "low": "Basse",
+      "medium": "Moyenne",
+      "high": "Haute",
+      "urgent": "Urgente"
+    },
+    "status": {
+      "open": "Ouverte",
+      "in_progress": "En cours",
+      "resolved": "Résolue",
+      "cancelled": "Annulée"
+    }
+  },
   "errors": {
     "networkTitle": "Pas de connexion",
     "networkBody": "Le réseau est faible ou coupé. Vérifiez votre connexion, puis réessayez.",
@@ -161,6 +191,8 @@
     "contactsSeeAll": "Tout voir",
     "contactsOpen": "Voir la liste",
     "contactsEmpty": "Aucun prestataire partagé pour votre bien pour le moment.",
+    "maintenanceTitle": "Signaler un problème",
+    "maintenanceBody": "Prévenez votre bailleur : fuite, panne, dégât.",
     "kind": {
       "deposit": "Garantie",
       "fee": "Frais",
@@ -274,6 +306,7 @@
     "profile": "Profil",
     "myHome": "Mon logement",
     "services": "Prestataires",
+    "maintenance": "Maintenance",
     "terms": "Conditions d'utilisation",
     "privacy": "Politique de confidentialité",
     "support": "Support",

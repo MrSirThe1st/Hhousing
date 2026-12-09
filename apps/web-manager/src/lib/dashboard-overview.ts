@@ -1,5 +1,6 @@
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import {
+  createMaintenanceRepo,
   createPaymentRepo,
   createRepositoryFromEnv,
   createTenantLeaseRepo
@@ -25,7 +26,8 @@ function emptyInitial(selectedCurrency: string): DashboardInitialData {
   return {
     attention: {
       overdue: { count: 0, amount: 0, currencyCode: selectedCurrency },
-      leasesEndingSoon: { count: 0, nextEndDate: null }
+      leasesEndingSoon: { count: 0, nextEndDate: null },
+      urgentMaintenance: { count: 0 }
     },
     finances: {
       paid: zeroTotal(selectedCurrency),
@@ -123,6 +125,7 @@ function buildWatchlist(input: {
     unitLabel: string;
   }>;
   leasesEndingSoon: Array<{ id: string; tenantFullName: string; endDate: string; daysUntil: number }>;
+  urgentMaintenance?: Array<{ id: string; title: string }>;
   todayIsoDate: string;
 }): DashboardWatchlistItem[] {
   const items: Array<DashboardWatchlistItem & { rank: number }> = [];
@@ -150,6 +153,18 @@ function buildWatchlist(input: {
       meta: formatMoney(payment.amount, payment.currencyCode),
       href: "/dashboard/payments",
       rank: 400
+    });
+  }
+
+  for (const request of input.urgentMaintenance ?? []) {
+    items.push({
+      id: `maintenance:${request.id}`,
+      kind: "maintenance",
+      title: request.title,
+      detail: "Demande urgente",
+      meta: "Urgent",
+      href: `/dashboard/maintenance/${request.id}`,
+      rank: 950
     });
   }
 
@@ -211,12 +226,20 @@ export async function loadDashboardInitial(
     ]);
 
     // Wave 2: secondary widgets (best-effort).
-    const watchlistPayments = await paymentRepo
-      .listDashboardWatchlistPayments(session.organizationId, selectedCurrency, WATCHLIST_LIMIT)
-      .catch((error) => {
-        console.error("Dashboard watchlist failed", error);
-        return [] as Awaited<ReturnType<typeof paymentRepo.listDashboardWatchlistPayments>>;
-      });
+    const [watchlistPayments, urgentMaintenance] = await Promise.all([
+      paymentRepo
+        .listDashboardWatchlistPayments(session.organizationId, selectedCurrency, WATCHLIST_LIMIT)
+        .catch((error) => {
+          console.error("Dashboard watchlist failed", error);
+          return [] as Awaited<ReturnType<typeof paymentRepo.listDashboardWatchlistPayments>>;
+        }),
+      createMaintenanceRepo()
+        .getDashboardUrgentMaintenanceSnapshot(session.organizationId, 5)
+        .catch((error) => {
+          console.error("Dashboard maintenance snapshot failed", error);
+          return { urgentCount: 0, topTitle: null, items: [] as Array<{ id: string; title: string }> };
+        })
+    ]);
 
     const paid = { currencyCode: selectedCurrency, amount: paymentFinance.paidAmount };
     const overdue = { currencyCode: selectedCurrency, amount: paymentFinance.overdueAmount };
@@ -235,6 +258,9 @@ export async function loadDashboardInitial(
         leasesEndingSoon: {
           count: leaseSnapshot.endingSoonCount,
           nextEndDate: leaseSnapshot.nextEndDate
+        },
+        urgentMaintenance: {
+          count: urgentMaintenance.urgentCount
         }
       },
       finances: { paid, overdue },
@@ -248,6 +274,7 @@ export async function loadDashboardInitial(
       watchlist: buildWatchlist({
         payments: watchlistPayments,
         leasesEndingSoon: leaseSnapshot.endingSoon,
+        urgentMaintenance: urgentMaintenance.items,
         todayIsoDate
       })
     };

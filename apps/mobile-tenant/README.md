@@ -10,7 +10,7 @@ Tenant mobile application (Expo) — **Mon Espace**.
 - Account (profile, lease, settings, about, delete account)
 - Biometrics + language onboarding
 
-Out of scope for this release: maintenance, messages, documents, push notifications.
+Out of scope for this release: messages, documents, push notifications. Maintenance requests (with photos) are available from Accueil and Menu.
 
 ## Setup
 

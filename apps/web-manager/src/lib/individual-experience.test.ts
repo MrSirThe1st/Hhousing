@@ -30,8 +30,10 @@ describe("individual experience", () => {
     expect(isDashboardPathHiddenInIndividualExperience("/dashboard/properties")).toBe(false);
   });
 
-  it("matches nav href filtering", () => {
-    expect(isNavHrefHiddenInIndividualExperience("/dashboard/reports")).toBe(true);
+  it("keeps finance pages available in individual mode", () => {
+    expect(isNavHrefHiddenInIndividualExperience("/dashboard/reports")).toBe(false);
+    expect(isNavHrefHiddenInIndividualExperience("/dashboard/expenses")).toBe(false);
     expect(isNavHrefHiddenInIndividualExperience("/dashboard/payments")).toBe(false);
+    expect(isNavHrefHiddenInIndividualExperience("/dashboard/team")).toBe(true);
   });
 });

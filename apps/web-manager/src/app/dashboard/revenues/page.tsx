@@ -20,7 +20,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Revenus</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Revenus opérationnels encaissés (hors garanties locatives).
+          Loyers encaissés sur les 12 derniers mois. Filtrez une maison pour voir ce qu&apos;elle a rapporté. Les cautions ne sont pas comptées comme revenu.
         </p>
       </div>
 

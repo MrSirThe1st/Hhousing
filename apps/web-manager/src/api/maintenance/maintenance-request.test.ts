@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import type { MaintenanceRequest } from "@hhousing/domain";
+import type { MaintenanceRequestRepository } from "@hhousing/data-access";
+import {
+  createOperatorMaintenanceRequest,
+  createTenantMaintenanceRequest,
+  toTenantMaintenanceView
+} from "./maintenance-request";
+
+function sampleRequest(overrides: Partial<MaintenanceRequest> = {}): MaintenanceRequest {
+  return {
+    id: "mnt_1",
+    organizationId: "org-1",
+    unitId: "unit-1",
+    tenantId: "tenant-1",
+    title: "Fuite",
+    description: "Sous l'évier",
+    priority: "high",
+    status: "open",
+    assignedToName: null,
+    internalNotes: "ne pas montrer",
+    resolutionNotes: null,
+    resolvedAt: null,
+    photoUrls: ["https://cdn.example.com/leak.jpg"],
+    updatedAtIso: "2026-12-09T00:00:00.000Z",
+    createdAtIso: "2026-12-09T00:00:00.000Z",
+    ...overrides
+  };
+}
+
+describe("maintenance requests", () => {
+  it("hides internal notes from the tenant view", () => {
+    const view = toTenantMaintenanceView(sampleRequest());
+    expect(view).not.toHaveProperty("internalNotes");
+    expect(view.photoUrls).toEqual(["https://cdn.example.com/leak.jpg"]);
+  });
+
+  it("creates a tenant request against the current lease", async () => {
+    const stored: { current: MaintenanceRequest | null } = { current: null };
+    const repository = {
+      async createMaintenanceRequest(input: { unitId: string; tenantId: string | null; photoUrls?: string[] }) {
+        stored.current = sampleRequest({
+          unitId: input.unitId,
+          tenantId: input.tenantId,
+          photoUrls: input.photoUrls ?? []
+        });
+        return stored.current;
+      }
+    } as unknown as MaintenanceRequestRepository;
+
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      {
+        title: "Fuite",
+        description: "Sous l'évier",
+        priority: "urgent",
+        photoUrls: ["https://cdn.example.com/leak.jpg"]
+      },
+      {
+        repository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+
+    expect(result.status).toBe(201);
+    expect(stored.current?.unitId).toBe("unit-9");
+    expect(stored.current?.tenantId).toBe("tenant-9");
+    expect(stored.current?.photoUrls).toEqual(["https://cdn.example.com/leak.jpg"]);
+  });
+
+  it("rejects a tenant request when there is no lease", async () => {
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      { title: "Fuite", description: "Sous l'évier" },
+      {
+        repository: {} as MaintenanceRequestRepository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return null;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+
+    expect(result.status).toBe(409);
+    expect(result.body.success).toBe(false);
+  });
+
+  it("rejects a photo that is not an https link", async () => {
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      { title: "Fuite", description: "Sous l'évier", photoUrls: ["file://local"] },
+      {
+        repository: {} as MaintenanceRequestRepository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+
+    expect(result.status).toBe(400);
+  });
+
+  it("rejects an operator request for a unit outside the portfolio", async () => {
+    const result = await createOperatorMaintenanceRequest(
+      {
+        session: {
+          userId: "user-1",
+          role: "landlord",
+          organizationId: "org-1",
+          capabilities: { canOwnProperties: true },
+          memberships: []
+        },
+        body: {
+          unitId: "unit-other",
+          title: "Serrure",
+          description: "Ne ferme plus"
+        },
+        unitAllowed: () => false,
+        tenantAllowed: () => false
+      },
+      {
+        repository: {} as MaintenanceRequestRepository,
+        teamFunctionsRepository: { listMemberFunctions: async () => [] },
+        createId: () => "mnt_new"
+      }
+    );
+
+    expect(result.status).toBe(404);
+  });
+});

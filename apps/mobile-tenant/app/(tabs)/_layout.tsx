@@ -65,6 +65,10 @@ export default function TabsLayout(): React.ReactElement {
         options={{ href: null }}
       />
       <Tabs.Screen
+        name="maintenance"
+        options={{ href: null }}
+      />
+      <Tabs.Screen
         name="payment-success"
         options={{ href: null }}
       />

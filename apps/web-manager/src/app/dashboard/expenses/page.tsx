@@ -29,7 +29,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps):
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Dépenses</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Dépenses saisies manuellement, rattachées à une propriété ou au niveau organisation.
+            Pour chaque maison : ce que vous avez sorti, le montant, et à qui vous l&apos;avez donné.
           </p>
         </div>
         <ExpenseCreateForm

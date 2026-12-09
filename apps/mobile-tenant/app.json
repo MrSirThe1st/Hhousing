@@ -51,6 +51,13 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mon Espace a besoin de vos photos pour illustrer une demande de maintenance.",
+          "cameraPermission": "Mon Espace a besoin de l'appareil photo pour photographier un problème."
+        }
+      ],
       "expo-secure-store",
       "expo-font",
       "./plugins/with-keyboard-adjust-nothing.js",

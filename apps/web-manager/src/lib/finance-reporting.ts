@@ -81,7 +81,7 @@ export function normalizeFinanceFilters(searchParams: Record<string, string | st
   const fromValue = searchParams?.from;
   const toValue = searchParams?.to;
   const propertyId = typeof propertyValue === "string" && propertyValue.trim().length > 0 ? propertyValue : null;
-  const from = typeof fromValue === "string" && isIsoDate(fromValue) ? fromValue : startOfMonthMonthsAgo(5);
+  const from = typeof fromValue === "string" && isIsoDate(fromValue) ? fromValue : startOfMonthMonthsAgo(11);
   const to = typeof toValue === "string" && isIsoDate(toValue) ? toValue : endOfCurrentMonth();
 
   if (from <= to) {

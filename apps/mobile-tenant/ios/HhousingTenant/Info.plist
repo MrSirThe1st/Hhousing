@@ -45,6 +45,10 @@
       <key>NSAllowsLocalNetworking</key>
       <true/>
     </dict>
+    <key>NSCameraUsageDescription</key>
+    <string>Mon Espace a besoin de l'appareil photo pour photographier un problème.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Mon Espace a besoin de vos photos pour illustrer une demande de maintenance.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>Allow Mon Espace to use Face ID to unlock the app and sign in.</string>
     <key>NSUserActivityTypes</key>

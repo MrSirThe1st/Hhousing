@@ -27,7 +27,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Rapports</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Agrégation des revenus et dépenses, recalculée à chaque ouverture.
+            Sur les 12 derniers mois, ou la période que vous choisissez : ce que chaque maison a encaissé, ce que vous avez dépensé, et ce qu&apos;il reste.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

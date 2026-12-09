@@ -44,12 +44,14 @@ interface SidebarProps {
 interface SidebarBadgeCounts {
   listings: number;
   payments: number;
+  maintenance: number;
 }
 
 function createEmptyBadgeCounts(): SidebarBadgeCounts {
   return {
     listings: 0,
-    payments: 0
+    payments: 0,
+    maintenance: 0
   };
 }
 
@@ -95,6 +97,7 @@ export default function Sidebar({
     {
       title: "Services",
       items: [
+        { href: "/dashboard/maintenance", label: "Maintenance", icon: "maintenance", badgeCount: badgeCounts.maintenance },
         { href: "/dashboard/prestataires", label: "Artisans et services", icon: "team" },
         { href: "/dashboard/documents", label: "Documents", icon: "documents" }
       ]

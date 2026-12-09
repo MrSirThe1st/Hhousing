@@ -35,6 +35,36 @@
     "whatsapp": "WhatsApp",
     "whatsappPrefill": "Hello, I'm contacting you about a service for my rental unit."
   },
+  "maintenance": {
+    "title": "Maintenance",
+    "subtitle": "Tell your landlord about a problem and follow the repair.",
+    "detailTitle": "Request",
+    "emptyTitle": "No requests",
+    "emptyBody": "When something is wrong in the home, send a request here.",
+    "newRequest": "New request",
+    "titlePlaceholder": "Example: Leak under the sink",
+    "descriptionPlaceholder": "Describe the problem",
+    "addPhoto": "Photo",
+    "takePhoto": "Camera",
+    "send": "Send",
+    "required": "Add a title and a description.",
+    "photoDenied": "Photo access is needed to attach an image.",
+    "uploadFailed": "The photo could not be sent. Try again.",
+    "missing": "Request not found.",
+    "assigned": "Handled by {{name}}",
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "status": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "cancelled": "Cancelled"
+    }
+  },
   "errors": {
     "networkTitle": "No connection",
     "networkBody": "The network is weak or offline. Check your connection, then try again.",
@@ -161,6 +191,8 @@
     "contactsSeeAll": "See all",
     "contactsOpen": "View list",
     "contactsEmpty": "No service providers have been shared for your building yet.",
+    "maintenanceTitle": "Report a problem",
+    "maintenanceBody": "Tell your landlord about a leak, outage, or damage.",
     "kind": {
       "deposit": "Deposit",
       "fee": "Fee",
@@ -274,6 +306,7 @@
     "profile": "Profile",
     "myHome": "My home",
     "services": "Service providers",
+    "maintenance": "Maintenance",
     "terms": "Terms of use",
     "privacy": "Privacy policy",
     "support": "Support",

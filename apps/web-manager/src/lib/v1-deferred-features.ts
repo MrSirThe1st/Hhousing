@@ -10,11 +10,11 @@
 
 export const V1_DEFERRED_FEATURES = {
   audit: true,
-  expenses: true,
-  reports: true,
+  expenses: false,
+  reports: false,
   tasksCalendar: true,
   messaging: true,
-  maintenance: true
+  maintenance: false
 } as const;
 
 export type V1DeferredFeature = keyof typeof V1_DEFERRED_FEATURES;
@@ -33,7 +33,8 @@ export const V1_DEFERRED_ROUTE_PREFIXES: ReadonlyArray<{
   { feature: "reports", prefix: "/reports/finance/print" },
   { feature: "reports", prefix: "/owner-portal/dashboard/reports" },
   { feature: "audit", prefix: "/dashboard/audit" },
-  { feature: "messaging", prefix: "/dashboard/messages" }
+  { feature: "messaging", prefix: "/dashboard/messages" },
+  { feature: "maintenance", prefix: "/dashboard/maintenance" }
 ];
 
 export function isV1DeferredNavHref(href: string): boolean {
