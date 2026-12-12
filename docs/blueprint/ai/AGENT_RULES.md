@@ -2,7 +2,10 @@
 
 ## Product Scope
 Core entities: Organization, Property, Unit, Lease, Tenant, Payment, Maintenance, Conversation, Document.
-- Owner scope → read-only. Admin scope → cross-organization.
+- Organization operators (`landlord`, `property_manager`) → write access within their organization in web-manager. Confirm capabilities in `docs/context/roles-and-auth.md` and the authorization code.
+- Tenants → mobile-tenant only.
+- Platform admin → cross-organization SaaS ops in web-manager `/admin`, distinct from organization operators.
+- Future investor / owner-portal surfaces may be read-only; do not treat landlord operators as read-only.
 - Defer or reject listing-only work that doesn't advance operations.
 
 ## Before Every Task
@@ -24,11 +27,13 @@ type ApiResult<T> = { success: true; data: T } | { success: false; error: string
 ## Workflow
 1. Read `project-updates.md` + relevant files.
 2. Implement the smallest working slice.
-3. Run: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+3. Run root checks for web-manager work: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+   These root scripts target web-manager only. Root `lint` is TypeScript checking (`tsc --noEmit`), not ESLint.
+   For affected mobile, desktop, or data-access changes, also run the relevant package checks (for example `pnpm -C apps/mobile-tenant typecheck`, `pnpm -C apps/desktop typecheck`, `pnpm -C packages/data-access test`).
 4. Append to `project-updates.md` if the change is meaningful.
 
 ## PR is blocked if
-- Any check above fails
+- Any required check above fails
 - Unvalidated external input exists
 - A protected route lacks an auth check
 - `any` is introduced in non-trivial code
@@ -42,8 +47,8 @@ type ApiResult<T> = { success: true; data: T } | { success: false; error: string
 2. Rent flow (invoice → payment → ledger/status)
 3. Maintenance flow (request → assignment → resolution)
 4. Messaging and document continuity
-5. Owner read-only views
-6. Admin org and plan controls
+5. Operator portfolio and reporting views
+6. Platform admin org and plan controls
 
 ## project-updates.md Format
 Append-only. One entry per meaningful change. Keep entries concise.

@@ -2,14 +2,12 @@
 Operations-first property management SaaS for DRC.
 
 ## Workspace Structure
-- `apps/mobile-tenant`
 - `apps/web-manager`
-- `apps/web-admin`
+- `apps/mobile-tenant`
+- `apps/desktop`
 - `packages/domain`
 - `packages/api-contracts`
 - `packages/data-access`
-- `packages/ui`
-- `packages/config`
 - `db/migrations`
 
 ## Agent Rules

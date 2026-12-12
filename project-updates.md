@@ -8,6 +8,12 @@ Use this file as the first project memory source before searching the codebase.
 - Impact: `project-context.md`, `AGENTS.md`; points agents at Core modules, acceptance criteria, reuse of Tawk/PostHog, and ledger constraints before partner work.
 - Tests: deferred (documentation only)
 
+## 2026-12-12
+- Type: Other
+- Description: Corrected documentation drift. ADR-001 now records the realized monorepo (`web-manager`, `mobile-tenant`, `desktop`; shared `domain`, `api-contracts`, `data-access`; PostgreSQL via `pg` and SQL migrations) with a dated amendment. AGENT_RULES and root AGENTS.md now treat landlord/property_manager as organization operators with write access, and state that root `pnpm lint|typecheck|test|build` target web-manager only while root lint is TypeScript checking.
+- Impact: `docs/decisions/ADR-001.md`, `docs/blueprint/ai/AGENT_RULES.md`, `AGENTS.md`, `SYSTEM_DESIGN.md`, `README.md`
+- Tests: deferred (documentation only)
+
 ## 2026-08-26
 - Type: Frontend + API
 - Description: Book Demo popup on the landing page — email gate, 2-step form (details + Kinshasa weekday slots 09:00–17:00 / 30 min / 14 days), Resend to marcilungambuyu@gmail.com, Google Calendar stubbed. Removed dedicated `/demo` page.

@@ -134,7 +134,7 @@ Why that is a good system-design move at this stage:
 - Role routing happens in **middleware**, not in three codebases that would drift.
 - Tenants never receive a web dashboard, so the operator UI can be dense and French-desktop-oriented without compromising the tenant experience.
 
-The unused `apps/web-admin` stub is a reminder that **architecture documents lag reality**. When you design, prefer the running code and `project-context.md` over an old ADR if they disagree. ADRs record *a decision at a time*; they are not automatically current.
+Prefer the running code, `project-context.md`, and current ADRs together. Historical ADRs may have amendments; treat amended text as authoritative for the realized architecture.
 
 ### Choice: tenants authenticate with a Bearer token; operators with cookies
 
@@ -211,15 +211,15 @@ Every async server response uses this. Clients never receive a raw Postgres erro
 
 **Tradeoff:** slightly more boilerplate than throwing exceptions. **Gain:** mobile and web can branch on `success` without parsing message strings; production errors stay generic (“Generation failed”) while development can be verbose.
 
-### Honest drift from ADR-001
+### Data access: `pg` + SQL migrations
 
-The first ADR said “PostgreSQL via Prisma.” The running system uses **`pg` (node-postgres)** and hand-written SQL in `packages/data-access` plus `db/migrations`. That is not a failure; it is a later optimization:
+ADR-001 (amended) records PostgreSQL via **`pg` (node-postgres)** and hand-written SQL in `packages/data-access` plus `db/migrations`. That choice favors:
 
 - Full control of pool settings for **Supabase transaction pooler** (port 6543).
-- Migrations as reviewable SQL (no generated Prisma migration surprises).
-- Repositories stay explicit about which columns they touch.
+- Migrations as reviewable SQL.
+- Repositories that stay explicit about which columns they touch.
 
-If you are learning ORMs: Prisma would have been a fine start. This codebase shows the “raw SQL + repository” style, which is common once query shape and connection pooling matter.
+This codebase uses the “raw SQL + repository” style once query shape and connection pooling matter.
 
 ---
 
@@ -674,7 +674,7 @@ If you can answer those five, you are doing system design — not just drawing b
 |---|---|
 | `apps/web-manager` | Operator/owner/admin UI + BFF + crons + webhooks |
 | `apps/mobile-tenant` | Tenant client (Mon Espace) |
-| `apps/web-admin` | Unused stub; do not extend |
+| `apps/desktop` | Electron desktop shell for web-manager |
 | `packages/domain` | Framework-free types and calculations |
 | `packages/api-contracts` | Zod + DTO + `ApiResult` |
 | `packages/data-access` | `pg` repositories |
