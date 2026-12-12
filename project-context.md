@@ -128,3 +128,4 @@ Use these focused docs only when the task needs them:
 - `docs/context/features-owner-admin.md` — owner portal + platform admin (`/admin` in web-manager)
 - `docs/context/brand.md` — colors, typography, localization
 - `docs/context/web-ui-consistency.md` — web-manager loaders, buttons, alerts, create/upload stay-and-clear (`CreateSuccessBanner`), list/create patterns
+- `docs/context/white-label-core-pilot.md` — white-label / reseller Core pilot engineering scope, modules, acceptance criteria (read before partner or multi-brand work; planning only until plan approval)

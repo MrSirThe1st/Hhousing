@@ -2,6 +2,12 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-12
+- Type: Other
+- Description: Registered white-label Core pilot engineering context for agent discovery — link from `project-context.md` and AGENTS.md required-context path. No product behavior change; planning doc already on main (`docs/context/white-label-core-pilot.md`).
+- Impact: `project-context.md`, `AGENTS.md`; points agents at Core modules, acceptance criteria, reuse of Tawk/PostHog, and ledger constraints before partner work.
+- Tests: deferred (documentation only)
+
 ## 2026-08-26
 - Type: Frontend + API
 - Description: Book Demo popup on the landing page — email gate, 2-step form (details + Kinshasa weekday slots 09:00–17:00 / 30 min / 14 days), Resend to marcilungambuyu@gmail.com, Google Calendar stubbed. Removed dedicated `/demo` page.

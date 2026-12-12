@@ -3,7 +3,7 @@
 Existing operations-first property management SaaS for DRC. Do not treat as greenfield.
 
 ## Required context
-Read project-updates.md first, then docs/blueprint/ai/AGENT_RULES.md and relevant sections of project-context.md. Consult docs/context/ for the affected domain. Preserve the blueprint's standards, approval gates, test requirements and append-only update format.
+Read project-updates.md first, then docs/blueprint/ai/AGENT_RULES.md and relevant sections of project-context.md. Consult docs/context/ for the affected domain. For white-label, reseller, or Core pilot partner work, also read `docs/context/white-label-core-pilot.md` before planning or implementing. Preserve the blueprint's standards, approval gates, test requirements and append-only update format.
 
 Known documentation drift: ADR-001 describes historical app names and Prisma; current package manifests use pnpm workspaces and pg. Older owner-read-only wording must not be applied to landlord operators: consult docs/context/roles-and-auth.md and verify actual authorization code. Flag other conflicts rather than silently changing policy.
 
