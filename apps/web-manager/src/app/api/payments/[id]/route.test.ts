@@ -60,6 +60,13 @@ vi.mock("../../../../lib/operator-scope-portfolio", () => ({
 
 import { GET, PATCH } from "./route";
 
+const landlordSession = {
+  userId: "user-1",
+  role: "landlord" as const,
+  organizationId: "org-1",
+  memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
+};
+
 describe("/api/payments/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -96,12 +103,7 @@ describe("/api/payments/[id]", () => {
   });
 
   it("returns payment detail for operators", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({
-      userId: "user-1",
-      role: "landlord",
-      organizationId: "org-1",
-      membershipId: "membership-1"
-    });
+    extractAuthSessionFromCookiesMock.mockResolvedValue(landlordSession);
 
     getPaymentByIdMock.mockResolvedValue({
       id: "payment-1",
@@ -125,13 +127,29 @@ describe("/api/payments/[id]", () => {
     expect(getPaymentByIdMock).toHaveBeenCalledWith("payment-1", "org-1");
   });
 
-  it("rejects invalid patch payload", async () => {
+  it("returns 404 for cross-org payment id (NHO-42)", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
-      userId: "user-1",
-      role: "manager",
-      organizationId: "org-1",
-      membershipId: "membership-1"
+      ...landlordSession,
+      organizationId: "org_a",
+      memberships: [{ id: "membership-1", organizationId: "org_a", role: "landlord" }]
     });
+
+    getPaymentByIdMock.mockResolvedValue(null);
+
+    const response = await GET(new Request("http://localhost/api/payments/pay_org_b"), {
+      params: Promise.resolve({ id: "pay_org_b" })
+    });
+
+    expect(getPaymentByIdMock).toHaveBeenCalledWith("pay_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "NOT_FOUND"
+    });
+  });
+
+  it("rejects invalid patch payload", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue(landlordSession);
 
     getPaymentByIdMock.mockResolvedValue({
       id: "payment-1",

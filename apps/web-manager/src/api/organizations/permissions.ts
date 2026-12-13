@@ -5,6 +5,8 @@
 
 import { type ApiResult, type AuthSession, Permission } from "@hhousing/api-contracts";
 import type { TeamFunction } from "@hhousing/api-contracts";
+import { isAccountOwner } from "../../lib/operator-context";
+import type { MembershipAuthSession } from "@hhousing/api-contracts";
 
 export interface TeamPermissionRepository {
   listMemberFunctions(memberId: string): Promise<TeamFunction[]>;
@@ -19,10 +21,20 @@ function isMissingTeamFunctionsSchema(error: unknown): boolean {
   return maybeCode === "42P01";
 }
 
+function asMembershipSession(session: AuthSession): MembershipAuthSession | null {
+  if (!session.organizationId) {
+    return null;
+  }
+  return session as MembershipAuthSession;
+}
+
 /**
  * Verify user has required permission.
  * Pass writeOnly = false to skip the permission check (e.g. read operations where permission is not required).
  * By default (writeOnly = true) the permission is strictly enforced.
+ *
+ * NHO-55: Empty team-functions no longer grant write to non-owner property_managers.
+ * Landlords and founding account owners retain full write when functions are empty (aligned with dashboard-access).
  */
 export async function requirePermission(
   session: AuthSession,
@@ -48,24 +60,40 @@ export async function requirePermission(
     (item) => item.organizationId === session.organizationId
   );
 
-  // Backward compatibility: existing managers without membership context keep write access.
   if (!membership) {
-    return { success: true, data: session };
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Organization membership required"
+    };
   }
 
   let functions: TeamFunction[] = [];
   try {
     functions = await teamFunctionsRepo.listMemberFunctions(membership.id);
   } catch (error) {
+    // Pilot waive (NHO55-G3): schema is present in production; fail-open only for missing relation.
     if (!isMissingTeamFunctionsSchema(error)) {
       throw error;
     }
     return { success: true, data: session };
   }
 
-  // Backward compatibility: members with zero assigned functions keep write access.
   if (functions.length === 0) {
-    return { success: true, data: session };
+    if (session.role === "landlord") {
+      return { success: true, data: session };
+    }
+
+    const membershipSession = asMembershipSession(session);
+    if (membershipSession && (await isAccountOwner(membershipSession))) {
+      return { success: true, data: session };
+    }
+
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "No team functions assigned"
+    };
   }
 
   const hasPermission = functions.some((teamFunction) =>

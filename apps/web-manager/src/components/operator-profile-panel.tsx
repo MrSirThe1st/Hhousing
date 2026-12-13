@@ -144,17 +144,9 @@ export default function OperatorProfilePanel({
       throw new Error("La photo doit être une image.");
     }
 
-    const supabase = createSupabaseBrowserClient();
-    const safeName = file.name.replace(/\s+/g, "-");
-    const filePath = `users/${user.id}/avatar/${Date.now()}-${safeName}`;
-
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file);
-    if (uploadError) {
-      throw new Error(uploadError.message);
-    }
-
-    const { data } = supabase.storage.from("documents").getPublicUrl(filePath);
-    return data.publicUrl;
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
+    const objectPath = `users/${user.id}/avatar/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
+    return uploadPublicMediaBrowser(objectPath, file);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {

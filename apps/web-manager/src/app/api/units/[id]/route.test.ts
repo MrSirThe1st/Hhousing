@@ -7,7 +7,8 @@ const {
   getScopedPortfolioDataMock,
   getUnitByIdMock,
   updateUnitMock,
-  deleteUnitMock
+  deleteUnitMock,
+  requirePermissionMock
 } = vi.hoisted(() => ({
   extractAuthSessionFromCookiesMock: vi.fn(),
   createRepositoryFromEnvMock: vi.fn(),
@@ -15,7 +16,8 @@ const {
   getScopedPortfolioDataMock: vi.fn(),
   getUnitByIdMock: vi.fn(),
   updateUnitMock: vi.fn(),
-  deleteUnitMock: vi.fn()
+  deleteUnitMock: vi.fn(),
+  requirePermissionMock: vi.fn()
 }));
 
 vi.mock("../../../../auth/session-adapter", () => ({
@@ -28,6 +30,7 @@ vi.mock("../../shared", async () => {
   return {
     ...actual,
     createRepositoryFromEnv: createRepositoryFromEnvMock,
+    createTeamFunctionsRepo: () => ({ listMemberFunctions: vi.fn() }),
     parseJsonBody: parseJsonBodyMock
   };
 });
@@ -36,11 +39,26 @@ vi.mock("../../../../lib/operator-scope-portfolio", () => ({
   getScopedPortfolioData: getScopedPortfolioDataMock
 }));
 
+vi.mock("../../../../api/organizations/permissions", () => ({
+  requirePermission: requirePermissionMock
+}));
+
 import { GET, PATCH } from "./route";
+
+const operatorSession = {
+  userId: "user-1",
+  role: "landlord" as const,
+  organizationId: "org-1",
+  memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
+};
 
 describe("/api/units/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    requirePermissionMock.mockResolvedValue({
+      success: true,
+      data: operatorSession
+    });
     getScopedPortfolioDataMock.mockResolvedValue({
       currentScope: "managed",
       properties: [],
@@ -83,12 +101,7 @@ describe("/api/units/[id]", () => {
   });
 
   it("returns unit detail for operators", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({
-      userId: "user-1",
-      role: "manager",
-      organizationId: "org-1",
-      membershipId: "membership-1"
-    });
+    extractAuthSessionFromCookiesMock.mockResolvedValue(operatorSession);
 
     getUnitByIdMock.mockResolvedValue({
       id: "unit-1",
@@ -112,13 +125,29 @@ describe("/api/units/[id]", () => {
     expect(getUnitByIdMock).toHaveBeenCalledWith("unit-1", "org-1");
   });
 
-  it("rejects invalid patch payload", async () => {
+  it("returns 404 for cross-org unit id (NHO-42)", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
-      userId: "user-1",
-      role: "manager",
-      organizationId: "org-1",
-      membershipId: "membership-1"
+      ...operatorSession,
+      organizationId: "org_a",
+      memberships: [{ id: "membership-1", organizationId: "org_a", role: "landlord" }]
     });
+
+    getUnitByIdMock.mockResolvedValue(null);
+
+    const response = await GET(new Request("http://localhost/api/units/unt_org_b"), {
+      params: Promise.resolve({ id: "unt_org_b" })
+    });
+
+    expect(getUnitByIdMock).toHaveBeenCalledWith("unt_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "NOT_FOUND"
+    });
+  });
+
+  it("rejects invalid patch payload", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue(operatorSession);
 
     parseJsonBodyMock.mockResolvedValue({
       propertyId: "property-1",

@@ -6,7 +6,7 @@ import {
   captureServerEvent,
   readPostHogDistinctId
 } from "../../../lib/posthog-server";
-import { createId, createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../shared";
+import { createId, createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../shared";
 
 export async function POST(request: Request): Promise<Response> {
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
@@ -53,6 +53,7 @@ export async function POST(request: Request): Promise<Response> {
     },
     {
       repository: repositoryResult.data,
+      teamFunctionsRepository: createTeamFunctionsRepo(),
       createId: () => createId("unt")
     }
   );

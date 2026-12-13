@@ -73,7 +73,33 @@ export function buildLeasePropertyLabel(input: {
   return unitNumber ? `${propertyName} - unité ${unitNumber}` : propertyName;
 }
 
-export function resolveLeaseDocumentsLink(documents: Array<{ fileUrl: string }>): string | null {
+/**
+ * Prefer a short-lived signed Storage URL for WhatsApp/email body links so Core
+ * documents remain reachable after the documents bucket is made private (NHO-40).
+ * Falls back to the stored ref when signing is unavailable.
+ */
+export async function resolveLeaseDocumentsLink(
+  documents: Array<{ fileUrl: string }>
+): Promise<string | null> {
   const firstDocumentUrl = documents.find((document) => document.fileUrl.trim().length > 0)?.fileUrl.trim();
-  return firstDocumentUrl ?? null;
+  if (!firstDocumentUrl) {
+    return null;
+  }
+
+  try {
+    const { createSignedStorageUrl, DOCUMENTS_BUCKET, extractStorageObjectPath } = await import(
+      "../storage/documents-storage"
+    );
+    const objectPath = extractStorageObjectPath(firstDocumentUrl, DOCUMENTS_BUCKET);
+    if (!objectPath) {
+      return firstDocumentUrl;
+    }
+    return await createSignedStorageUrl({
+      bucket: DOCUMENTS_BUCKET,
+      objectPath,
+      expiresInSeconds: 60 * 60 * 24
+    });
+  } catch {
+    return firstDocumentUrl;
+  }
 }

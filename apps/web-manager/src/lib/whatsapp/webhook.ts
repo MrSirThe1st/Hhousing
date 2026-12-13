@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { WhatsAppMessageStatus } from "@hhousing/domain";
 import type { WhatsAppMessageRepository } from "@hhousing/data-access";
 
@@ -80,6 +81,39 @@ export function verifyWhatsAppWebhookRequest(input: {
   }
 
   return { success: true, challenge: input.challenge };
+}
+
+/**
+ * Meta Cloud API signs POST bodies with HMAC-SHA256 of the raw body using the app secret.
+ * Header format: `X-Hub-Signature-256: sha256=<hex>`.
+ */
+export function verifyWhatsAppAppSecretSignature(input: {
+  rawBody: string;
+  signatureHeader: string | null;
+  appSecret: string | undefined;
+}): boolean {
+  const appSecret = input.appSecret?.trim();
+  if (!appSecret) {
+    return false;
+  }
+
+  const header = input.signatureHeader?.trim() ?? "";
+  const match = header.match(/^sha256=([a-f0-9]+)$/i);
+  if (!match?.[1]) {
+    return false;
+  }
+
+  const expected = createHmac("sha256", appSecret).update(input.rawBody, "utf8").digest("hex");
+  const provided = match[1].toLowerCase();
+  if (expected.length !== provided.length) {
+    return false;
+  }
+
+  try {
+    return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(provided, "utf8"));
+  } catch {
+    return false;
+  }
 }
 
 function mapDeliveryStatus(status: string | undefined): WhatsAppMessageStatus | null {

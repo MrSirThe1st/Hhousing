@@ -23,7 +23,12 @@ export async function generateMetadata({ params }: ListingDetailPageProps): Prom
 
   const title = `${item.title} à louer à ${item.locationLabel} — Haraka Property`;
   const description = item.listing.marketingDescription || `Découvrez ce logement disponible à ${item.locationLabel} pour ${item.priceLabel}. Contactez le gestionnaire en direct sur Haraka Property.`;
-  const coverImageUrl = item.listing.coverImageUrl ?? item.property.photoUrls[0] ?? "";
+  const { resolveDisplayMediaUrl } = await import("../../../lib/storage/public-media");
+  const coverImageUrl =
+    (await resolveDisplayMediaUrl(
+      item.listing.coverImageUrl ?? item.property.photoUrls[0] ?? null,
+      { expiresInSeconds: 60 * 60 * 6 }
+    )) ?? "";
 
   return {
     title,
@@ -78,9 +83,22 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
       .join(" ");
   }
 
-  const gallery = item.listing.galleryImageUrls.length > 0
-    ? item.listing.galleryImageUrls
-    : item.property.photoUrls;
+  const { resolveDisplayMediaUrl, resolveDisplayMediaUrls } = await import(
+    "../../../lib/storage/public-media"
+  );
+  const rawGallery =
+    item.listing.galleryImageUrls.length > 0
+      ? item.listing.galleryImageUrls
+      : item.property.photoUrls;
+  const gallery = await resolveDisplayMediaUrls(rawGallery, { expiresInSeconds: 60 * 60 * 6 });
+  const coverImageUrl =
+    (await resolveDisplayMediaUrl(
+      item.listing.coverImageUrl ?? item.property.photoUrls[0] ?? null,
+      { expiresInSeconds: 60 * 60 * 6 }
+    )) ?? "";
+  const organizationLogoUrl = organization
+    ? await resolveDisplayMediaUrl(organization.logoUrl, { expiresInSeconds: 60 * 60 * 6 })
+    : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -130,9 +148,9 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
             {item.listing.visibility.showPostedBy && organization && (
               <div className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 p-4">
                 <div className="flex items-center gap-4">
-                  {organization.logoUrl ? (
+                  {organizationLogoUrl ? (
                     <img
-                      src={organization.logoUrl}
+                      src={organizationLogoUrl}
                       alt={organization.name}
                       className="h-12 w-12 rounded-full border border-slate-200 object-cover bg-white"
                     />
@@ -198,7 +216,7 @@ export default async function ListingDetailPage({ params }: ListingDetailPagePro
             ) : (
               <div className="relative aspect-video rounded-2xl border border-slate-100 overflow-hidden bg-slate-100">
                 <img
-                  src={gallery[0] || item.listing.coverImageUrl || ""}
+                  src={gallery[0] || coverImageUrl || ""}
                   alt={item.title}
                   className="h-full w-full object-cover"
                 />

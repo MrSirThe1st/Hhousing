@@ -1,6 +1,7 @@
 import { createWhatsAppMessageRepositoryFromEnv } from "@hhousing/data-access";
 import {
   processWhatsAppWebhookPayload,
+  verifyWhatsAppAppSecretSignature,
   verifyWhatsAppWebhookRequest
 } from "../../../../lib/whatsapp/webhook";
 
@@ -30,9 +31,26 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const rawBody = await request.text();
+  const signatureHeader =
+    request.headers.get("x-hub-signature-256") ?? request.headers.get("X-Hub-Signature-256");
+
+  const signatureValid = verifyWhatsAppAppSecretSignature({
+    rawBody,
+    signatureHeader,
+    appSecret: process.env.WHATSAPP_APP_SECRET
+  });
+
+  if (!signatureValid) {
+    return new Response(JSON.stringify({ success: false, error: "Invalid signature" }), {
+      status: 401,
+      headers: { "content-type": "application/json" }
+    });
+  }
+
   let payload: unknown;
   try {
-    payload = await request.json();
+    payload = JSON.parse(rawBody) as unknown;
   } catch {
     return new Response(JSON.stringify({ success: false, error: "Invalid JSON body" }), {
       status: 400,

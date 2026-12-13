@@ -7,7 +7,8 @@ export const documentAttachmentTypeSchema = z.enum(["property", "unit", "tenant"
 export const createDocumentInputSchema = z.object({
   organizationId: z.string().min(1),
   fileName: z.string().min(1),
-  fileUrl: z.string().url(),
+  // Accept legacy public Supabase URLs or raw storage object paths (NHO-40).
+  fileUrl: z.string().min(1),
   fileSize: z.number().int().positive(),
   mimeType: z.string().min(1),
   documentType: documentTypeSchema,

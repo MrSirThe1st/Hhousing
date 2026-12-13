@@ -2,6 +2,42 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-13
+- Type: Security
+- Description: Defense-in-depth repository inserts for `createPayment` and `createExpense`: payments insert only when lease id, organization_id, and tenant_id align; expenses insert only when property (and optional unit) belong to the organization, with org-level expenses gated on organizations row.
+- Impact: `packages/data-access` payment and expense postgres repositories; `finance-create-scope.repository.test.ts`. Call sites unchanged; mismatches throw `LEASE_NOT_FOUND` / `EXPENSE_SCOPE_NOT_FOUND` instead of returning undefined rows.
+- Tests: `pnpm -C packages/data-access test` (invoice + finance scope suites).
+
+## 2026-12-13
+- Type: API + Frontend + Security
+- Description: Phase 1 operational readiness before Storage privatisation. Audited documents/maintenance-photos consumers; split intentional public media to prepared `public-media` bucket (`0069`); signed display resolution for legacy documents media; maintenance photo path validation + operator POST signing; createPayment/createExpense SQL org joins; fixed document-communication-context TS fixtures; deploy runbook with WHATSAPP_APP_SECRET sequence. Migrations not applied.
+- Impact: public-media helpers/uploads; listing/marketplace/org/email/mobile lease media resolve; maintenance parsePhotoUrls; payments/expenses repos; `0067`/`0068`/`0069`; `09-PHASE1_EVIDENCE.md`; backlog; `runbooks/phase1-storage-deploy-sequence.md`.
+- Tests: web-manager typecheck clean; data-access 13 passed; focused Phase 1 security/vitest suites green.
+
+## 2026-12-12
+- Type: Test
+- Description: Strengthened NHO-42 two-org IDOR coverage after discovery: P0 cross-org 404 cases on properties/units/tenants/leases/payments/expenses `[id]` routes; fixed route fixtures broken by NHO-55 membership/role expectations (`manager` → landlord/PM + memberships).
+- Impact: route tests + `09-PHASE1_EVIDENCE.md` NHO-42 section. (SQL org-join hardening completed 2026-12-13.)
+- Tests: 35 passed across org-idor + P0 `[id]` route suites.
+
+## 2026-12-12
+- Type: API + Frontend + Security
+- Description: Phase 1 Nhood Orbit security (NHO-40/41/42/55). Authorized document downloads (operator + tenant) with path extraction for legacy public URLs; maintenance photos remediate-to-private path (signed URL rewriting); empty team-function PM write fail-closed; units require MANAGE_PROPERTIES; WhatsApp POST HMAC (`WHATSAPP_APP_SECRET`). Prepared Storage migrations 0067/0068 — **not applied**. NHO-2 remains Partial. Stopped before Phase 2.
+- Impact: document download routes/UI; `documents-storage*`; maintenance photo signing; `permissions.ts`; units create/update/delete; WhatsApp webhook; `db/migrations/0067_*`, `0068_*`; `09-PHASE1_EVIDENCE.md`; backlog statuses.
+- Tests: 33 focused vitest cases passed (storage paths, document-file, permissions, units, WhatsApp HMAC, org-idor, mobile documents). web-manager typecheck: only pre-existing `document-communication-context.test.ts` fixture errors.
+
+## 2026-12-12
+- Type: Other
+- Description: Phase 0 (NHO-0…6) infrastructure verification completed after Marc approval. Confirmed live `documents` Storage bucket public (unauth CDN read) → NHO-40 P0; `postgres` rolbypassrls with server-side auth primary; PostHog≠module 20; interfaces=internal notes; PawaPay reuse / live MM Outside. NHO-2 partial (runbook written; dashboard PITR retention/clone drill open). No application code, migrations, or production config changes. Stopped pending Phase 1 approval.
+- Impact: `docs/partenership/nhood-orbit/04-BACKLOG.md`, `08-PHASE0_VERIFICATION.md`, `runbooks/vendor-backup-restore.md`, `README.md`, `02-CAPABILITY_MATRIX.md` (REQ-DOC-03).
+- Tests: deferred (verification / documentation only; read-only SQL + Storage HEAD probes)
+
+## 2026-12-12
+- Type: Other
+- Description: Revised Nhood Orbit Core implementation backlog in place — resequenced phases (security + ledger before white-label), strengthened finance/security/IO task definitions, assessed NHO-55–64 (keep/merge/Outside/safeguard). No application implementation; awaiting Marc approval (NHO-0).
+- Impact: `docs/partenership/nhood-orbit/04-BACKLOG.md`, `05-IMPLEMENTATION_PLAN.md`, `00-EXECUTIVE_SUMMARY.md`, `03-GAP_ANALYSIS.md`, `06-PILOT_READINESS.md`, `07-ARCHITECTURAL_DECISIONS.md`, `01-REQUIREMENTS.md`, `README.md`; agent-store export under `docs/partnerships/nhood-orbit/`.
+- Tests: deferred (documentation / planning only)
+
 ## 2026-12-12
 - Type: Other
 - Description: Registered white-label Core pilot engineering context for agent discovery — link from `project-context.md` and AGENTS.md required-context path. No product behavior change; planning doc already on main (`docs/context/white-label-core-pilot.md`).

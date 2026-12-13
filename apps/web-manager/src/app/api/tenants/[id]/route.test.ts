@@ -76,9 +76,9 @@ describe("/api/tenants/[id]", () => {
   it("returns unassigned tenant detail even when not yet in scoped portfolio", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "manager",
+      role: "property_manager",
       organizationId: "org-1",
-      membershipId: "membership-1"
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
     });
 
     getScopedPortfolioDataMock.mockResolvedValue({
@@ -134,9 +134,9 @@ describe("/api/tenants/[id]", () => {
   it("returns tenant detail for operators", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "manager",
+      role: "property_manager",
       organizationId: "org-1",
-      membershipId: "membership-1"
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
     });
 
     getTenantByIdMock.mockResolvedValue({
@@ -159,12 +159,34 @@ describe("/api/tenants/[id]", () => {
     expect(getTenantByIdMock).toHaveBeenCalledWith("tenant-1", "org-1");
   });
 
+  it("returns 404 for cross-org tenant id (NHO-42)", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({
+      userId: "user-1",
+      role: "property_manager",
+      organizationId: "org_a",
+      memberships: [{ id: "membership-1", organizationId: "org_a", role: "property_manager" }]
+    });
+
+    getTenantByIdMock.mockResolvedValue(null);
+
+    const response = await GET(new Request("http://localhost/api/tenants/ten_org_b"), {
+      params: Promise.resolve({ id: "ten_org_b" })
+    });
+
+    expect(getTenantByIdMock).toHaveBeenCalledWith("ten_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "NOT_FOUND"
+    });
+  });
+
   it("rejects invalid patch payload", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "manager",
+      role: "property_manager",
       organizationId: "org-1",
-      membershipId: "membership-1"
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
     });
 
     const response = await PATCH(

@@ -65,20 +65,31 @@ export async function createExpense(
     };
   }
 
-  const expense = await deps.repository.createExpense({
-    id: deps.createId(),
-    organizationId: parsed.data.organizationId,
-    propertyId: parsed.data.propertyId ?? null,
-    unitId: parsed.data.unitId ?? null,
-    title: parsed.data.title,
-    category: parsed.data.category,
-    vendorName: parsed.data.vendorName,
-    payeeName: parsed.data.payeeName,
-    amount: parsed.data.amount,
-    currencyCode: parsed.data.currencyCode,
-    expenseDate: parsed.data.expenseDate,
-    note: parsed.data.note
-  });
+  let expense;
+  try {
+    expense = await deps.repository.createExpense({
+      id: deps.createId(),
+      organizationId: parsed.data.organizationId,
+      propertyId: parsed.data.propertyId ?? null,
+      unitId: parsed.data.unitId ?? null,
+      title: parsed.data.title,
+      category: parsed.data.category,
+      vendorName: parsed.data.vendorName,
+      payeeName: parsed.data.payeeName,
+      amount: parsed.data.amount,
+      currencyCode: parsed.data.currencyCode,
+      expenseDate: parsed.data.expenseDate,
+      note: parsed.data.note
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "EXPENSE_SCOPE_NOT_FOUND") {
+      return {
+        status: 404,
+        body: { success: false, code: "NOT_FOUND", error: "Expense scope not found" }
+      };
+    }
+    throw error;
+  }
 
   await logOperatorAuditEvent({
     session: sessionResult.data,

@@ -6,7 +6,6 @@ import type { UpdateOrganizationOutput } from "@hhousing/api-contracts";
 import type { Organization } from "@hhousing/domain";
 import { isIndividualExperience } from "../lib/platform-experience";
 import { patchWithAuth } from "../lib/api-client";
-import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import CitySelect from "./city-select";
 import ProvinceSelect from "./province-select";
 
@@ -66,21 +65,10 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
       throw new Error("Le logo doit être une image.");
     }
 
-    const supabase = createSupabaseBrowserClient();
-    const safeName = file.name.replace(/\s+/g, "-");
-    const filePath = `${organization.id}/branding/${Date.now()}-${safeName}`;
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file);
-
-    if (uploadError) {
-      if (uploadError.message.toLowerCase().includes("row-level security policy")) {
-        throw new Error("Téléchargement bloqué par Supabase Storage RLS. Veuillez ajouter une policy INSERT pour le bucket 'documents'.");
-      }
-
-      throw new Error(uploadError.message);
-    }
-
-    const { data: { publicUrl } } = supabase.storage.from("documents").getPublicUrl(filePath);
-    return publicUrl;
+    const { buildPublicMediaObjectPath } = await import("../lib/storage/public-media");
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
+    const filePath = buildPublicMediaObjectPath(organization.id, "branding", file.name);
+    return uploadPublicMediaBrowser(filePath, file);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {

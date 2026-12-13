@@ -35,10 +35,17 @@ export async function GET(): Promise<Response> {
   }
 
   const scoped = await getScopedPortfolioData(access.data);
+  const { resolveAccessibleMaintenancePhotoUrls } = await import("../../../lib/storage/maintenance-photos");
+  const requests = await Promise.all(
+    filterMaintenanceRequestsByScope(result.body.data.requests, scoped).map(async (request) => ({
+      ...request,
+      photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls)
+    }))
+  );
   return jsonResponse(200, {
     success: true,
     data: {
-      requests: filterMaintenanceRequestsByScope(result.body.data.requests, scoped)
+      requests
     }
   });
 }
@@ -81,5 +88,16 @@ export async function POST(request: Request): Promise<Response> {
     }
   );
 
-  return jsonResponse(result.status, result.body);
+  if (!result.body.success) {
+    return jsonResponse(result.status, result.body);
+  }
+
+  const { resolveAccessibleMaintenancePhotoUrls } = await import("../../../lib/storage/maintenance-photos");
+  return jsonResponse(result.status, {
+    success: true,
+    data: {
+      ...result.body.data,
+      photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls)
+    }
+  });
 }

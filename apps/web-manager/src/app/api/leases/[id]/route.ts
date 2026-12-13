@@ -454,7 +454,7 @@ export async function PATCH(
         tenant: tenantRecord,
         today: new Date().toISOString().substring(0, 10)
       };
-      const documentsLink = resolveLeaseDocumentsLink(resolvedDocuments);
+      const documentsLink = await resolveLeaseDocumentsLink(resolvedDocuments);
       const notifications = await sendDocumentCommunication({
         organizationId: access.data.organizationId,
         tenantId: lease.tenantId,

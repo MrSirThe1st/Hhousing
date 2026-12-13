@@ -48,7 +48,8 @@ export async function GET(request: Request): Promise<Response> {
 
         if (property) {
           rentalAddress = `${property.address}, ${property.city}`;
-          rentalPhotoUrl = property.photoUrls[0] ?? null;
+          const { resolveDisplayMediaUrl } = await import("../../../../lib/storage/public-media");
+          rentalPhotoUrl = await resolveDisplayMediaUrl(property.photoUrls[0] ?? null);
         }
       }
     }

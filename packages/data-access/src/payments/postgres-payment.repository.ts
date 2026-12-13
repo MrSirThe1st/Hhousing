@@ -95,7 +95,14 @@ export function createPostgresPaymentRepository(
           amount, currency_code, due_date, note,
           payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
           status, paid_date
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        )
+        select
+          $1, $2, l.id, l.tenant_id,
+          $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+        from leases l
+        where l.id = $3
+          and l.organization_id = $2
+          and l.tenant_id = $4
         returning
           id, organization_id, lease_id, tenant_id,
           amount, currency_code, due_date, paid_date, status, note,
@@ -118,6 +125,9 @@ export function createPostgresPaymentRepository(
           paidDate
         ]
       );
+      if (!result.rows[0]) {
+        throw new Error("LEASE_NOT_FOUND");
+      }
       return mapPayment(result.rows[0]);
     },
 

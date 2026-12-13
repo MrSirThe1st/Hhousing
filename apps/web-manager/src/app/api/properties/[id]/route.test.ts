@@ -137,6 +137,39 @@ describe("/api/properties/[id]", () => {
     expect(getPropertyByIdMock).toHaveBeenCalledWith("prp_1", "org_1");
   });
 
+  it("returns 404 for cross-org property id (NHO-42)", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+
+    requireOperatorSessionMock.mockReturnValue({
+      success: true,
+      data: {
+        organizationId: "org_a",
+        role: "property_manager"
+      }
+    });
+
+    createRepositoryFromEnvMock.mockReturnValue({
+      success: true,
+      data: {
+        getPropertyById: getPropertyByIdMock
+      }
+    });
+
+    getPropertyByIdMock.mockResolvedValue(null);
+    mapErrorCodeToHttpStatusMock.mockReturnValue(404);
+
+    const response = await GET(
+      new Request("http://localhost/api/properties/prp_org_b", { method: "GET" }),
+      { params: Promise.resolve({ id: "prp_org_b" }) }
+    );
+
+    const body = await response.json();
+
+    expect(getPropertyByIdMock).toHaveBeenCalledWith("prp_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(body).toMatchObject({ success: false, code: "NOT_FOUND" });
+  });
+
   it("returns validation error for invalid patch payload", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
 

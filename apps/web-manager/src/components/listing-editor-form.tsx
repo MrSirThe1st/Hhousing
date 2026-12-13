@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import type { Listing } from "@hhousing/domain";
 import type { ManagerListingView } from "@hhousing/api-contracts";
 import { postWithAuth } from "../lib/api-client";
-import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import UniversalLoadingState from "./universal-loading-state";
 
 interface ListingEditorFormProps {
@@ -131,26 +130,15 @@ export default function ListingEditorForm({
   }, [coverUpload, galleryUploads]);
 
   async function uploadImage(file: File, slot: string): Promise<string> {
-    const supabase = createSupabaseBrowserClient();
-    const safeName = file.name.replace(/\s+/g, "-");
-    const filePath = `${organizationId}/listing-media/${item.unit.id}/${Date.now()}-${slot}-${safeName}`;
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file);
-
-    if (uploadError) {
-      if (uploadError.message.toLowerCase().includes("row-level security policy")) {
-        throw new Error(
-          "Upload bloque par Supabase Storage RLS. Ajoutez une policy INSERT pour le bucket 'documents' (role authenticated)."
-        );
-      }
-
-      throw new Error(`Erreur de telechargement: ${uploadError.message}`);
-    }
-
-    const {
-      data: { publicUrl }
-    } = supabase.storage.from("documents").getPublicUrl(filePath);
-
-    return publicUrl;
+    const { buildPublicMediaObjectPathForListing } = await import("../lib/storage/public-media");
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
+    const filePath = buildPublicMediaObjectPathForListing(
+      organizationId,
+      item.unit.id,
+      slot,
+      file.name
+    );
+    return uploadPublicMediaBrowser(filePath, file);
   }
 
   function handleCoverSelection(event: React.ChangeEvent<HTMLInputElement>): void {

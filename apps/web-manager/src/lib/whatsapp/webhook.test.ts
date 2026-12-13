@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
 import {
   processWhatsAppWebhookPayload,
+  verifyWhatsAppAppSecretSignature,
   verifyWhatsAppWebhookRequest
 } from "./webhook";
 
@@ -25,6 +27,40 @@ describe("verifyWhatsAppWebhookRequest", () => {
     });
 
     expect(result).toEqual({ success: false, reason: "invalid_token" });
+  });
+});
+
+describe("verifyWhatsAppAppSecretSignature", () => {
+  it("accepts a valid Meta X-Hub-Signature-256 header", () => {
+    const rawBody = '{"object":"whatsapp_business_account"}';
+    const appSecret = "app-secret";
+    const digest = createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
+
+    expect(
+      verifyWhatsAppAppSecretSignature({
+        rawBody,
+        signatureHeader: `sha256=${digest}`,
+        appSecret
+      })
+    ).toBe(true);
+  });
+
+  it("rejects missing secret or forged signatures", () => {
+    expect(
+      verifyWhatsAppAppSecretSignature({
+        rawBody: "{}",
+        signatureHeader: "sha256=deadbeef",
+        appSecret: undefined
+      })
+    ).toBe(false);
+
+    expect(
+      verifyWhatsAppAppSecretSignature({
+        rawBody: "{}",
+        signatureHeader: "sha256=deadbeef",
+        appSecret: "app-secret"
+      })
+    ).toBe(false);
   });
 });
 

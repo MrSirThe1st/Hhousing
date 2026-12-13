@@ -3,6 +3,10 @@ import type { AuthSession } from "@hhousing/api-contracts";
 import type { OrganizationPropertyUnitRepository } from "@hhousing/data-access";
 import { createUnit } from "./create-unit";
 
+vi.mock("../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn(async () => true)
+}));
+
 const operatorSession: AuthSession = {
   userId: "user-1",
   role: "property_manager",
@@ -21,6 +25,20 @@ const operatorSession: AuthSession = {
     }
   ]
 };
+
+const teamFunctionsRepository = {
+  listMemberFunctions: vi.fn(async () => [
+    {
+      id: "fn-1",
+      organizationId: "org-1",
+      functionCode: "custom",
+      displayName: "Gestionnaire",
+      description: null,
+      permissions: ["manage_properties"],
+      createdAt: new Date("2026-03-31T00:00:00.000Z")
+    }
+  ])
+} as never;
 
 function createRepositoryMock(): OrganizationPropertyUnitRepository {
   return {
@@ -168,6 +186,7 @@ describe("createUnit", () => {
       },
       {
         repository,
+        teamFunctionsRepository,
         createId: () => "unt-2"
       }
     );
@@ -198,6 +217,7 @@ describe("createUnit", () => {
       },
       {
         repository,
+        teamFunctionsRepository,
         createId: () => "unt-2"
       }
     );

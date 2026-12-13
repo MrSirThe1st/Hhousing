@@ -26,6 +26,14 @@ export default async function MaintenanceDetailPage({ params }: MaintenanceDetai
     notFound();
   }
 
+  const { resolveAccessibleMaintenancePhotoUrls } = await import(
+    "../../../../lib/storage/maintenance-photos"
+  );
+  const requestWithSignedPhotos = {
+    ...request,
+    photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls)
+  };
+
   let unitLabel = request.unitId;
   for (const item of scoped.properties) {
     const unit = item.units.find((candidate) => candidate.id === request.unitId);
@@ -45,7 +53,7 @@ export default async function MaintenanceDetailPage({ params }: MaintenanceDetai
         Retour aux demandes
       </Link>
       <MaintenanceDetailPanel
-        request={request}
+        request={requestWithSignedPhotos}
         timeline={timeline}
         unitLabel={unitLabel}
         tenantName={tenantName}

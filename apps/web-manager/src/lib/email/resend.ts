@@ -240,6 +240,23 @@ async function sendEmail(params: {
 }
 
 async function fetchAttachment(input: ManagedEmailAttachmentInput): Promise<{ filename: string; content: string; type: string }> {
+  const { downloadStorageObject, DOCUMENTS_BUCKET, extractStorageObjectPath } = await import(
+    "../storage/documents-storage"
+  );
+
+  const objectPath = extractStorageObjectPath(input.fileUrl, DOCUMENTS_BUCKET);
+  if (objectPath) {
+    const downloaded = await downloadStorageObject({
+      bucket: DOCUMENTS_BUCKET,
+      objectPath
+    });
+    return {
+      filename: input.fileName,
+      content: Buffer.from(downloaded.bytes).toString("base64"),
+      type: downloaded.contentType ?? input.mimeType
+    };
+  }
+
   const response = await fetch(input.fileUrl);
   if (!response.ok) {
     throw new Error(`EMAIL_ATTACHMENT_FETCH_FAILED:${response.status}`);
@@ -256,20 +273,22 @@ async function fetchAttachment(input: ManagedEmailAttachmentInput): Promise<{ fi
 
 export function createTenantInvitationEmailSenderFromEnv(): TenantInvitationEmailSender {
   return async (input: SendTenantInvitationEmailInput): Promise<void> => {
+    const organization = await withResolvedOrganizationLogo(input.organization);
     await sendEmail({
       to: input.to,
       subject: "Votre acces locataire Haraka Property",
-      html: buildHtml(input)
+      html: buildHtml({ ...input, organization })
     });
   };
 }
 
 export function createLeaseDraftEmailSenderFromEnv(): LeaseDraftEmailSender {
   return async (input: SendLeaseDraftEmailInput): Promise<void> => {
+    const organization = await withResolvedOrganizationLogo(input.organization);
     await sendEmail({
       to: input.to,
       subject: "Votre bail Haraka Property",
-      html: buildLeaseDraftHtml(input)
+      html: buildLeaseDraftHtml({ ...input, organization })
     });
   };
 }
@@ -294,6 +313,24 @@ export function createOwnerInvitationEmailSenderFromEnv(): OwnerInvitationEmailS
   };
 }
 
+async function withResolvedOrganizationLogo(
+  organization?: Organization | null
+): Promise<Organization | null | undefined> {
+  if (!organization?.logoUrl) {
+    return organization;
+  }
+
+  try {
+    const { resolveDisplayMediaUrl } = await import("../storage/public-media");
+    const logoUrl = await resolveDisplayMediaUrl(organization.logoUrl, {
+      expiresInSeconds: 60 * 60 * 24 * 7
+    });
+    return { ...organization, logoUrl };
+  } catch {
+    return organization;
+  }
+}
+
 export async function sendManagedEmailFromEnv(input: {
   to: string;
   subject: string;
@@ -304,11 +341,12 @@ export async function sendManagedEmailFromEnv(input: {
   const attachments = input.attachments
     ? await Promise.all(input.attachments.map(fetchAttachment))
     : undefined;
+  const organization = await withResolvedOrganizationLogo(input.organization);
 
   await sendEmail({
     to: input.to,
     subject: input.subject,
-    html: buildManagedEmailHtml(input.body, input.organization),
+    html: buildManagedEmailHtml(input.body, organization),
     attachments
   });
 }

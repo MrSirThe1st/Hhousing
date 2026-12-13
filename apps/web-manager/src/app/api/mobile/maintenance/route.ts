@@ -28,6 +28,18 @@ export async function GET(request: Request): Promise<Response> {
     const result = await listTenantMaintenanceRequests(access.data, {
       repository: createMaintenanceRepo()
     });
+    if (result.body.success) {
+      const { resolveAccessibleMaintenancePhotoUrls } = await import(
+        "../../../../lib/storage/maintenance-photos"
+      );
+      const requests = await Promise.all(
+        result.body.data.requests.map(async (item) => ({
+          ...item,
+          photoUrls: await resolveAccessibleMaintenancePhotoUrls(item.photoUrls)
+        }))
+      );
+      return jsonResponse(200, { success: true, data: { requests } }, request);
+    }
     return jsonResponse(result.status, result.body, request);
   } catch (error) {
     console.error("Failed to list tenant maintenance requests", error);
@@ -67,6 +79,22 @@ export async function POST(request: Request): Promise<Response> {
       leaseRepository: createTenantLeaseRepo(),
       createId: () => createId("mnt")
     });
+    if (result.body.success) {
+      const { resolveAccessibleMaintenancePhotoUrls } = await import(
+        "../../../../lib/storage/maintenance-photos"
+      );
+      return jsonResponse(
+        result.status,
+        {
+          success: true,
+          data: {
+            ...result.body.data,
+            photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls)
+          }
+        },
+        request
+      );
+    }
     return jsonResponse(result.status, result.body, request);
   } catch (error) {
     console.error("Failed to create tenant maintenance request", error);

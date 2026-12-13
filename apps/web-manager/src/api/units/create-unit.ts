@@ -3,8 +3,9 @@ import type {
   AuthSession,
   CreateUnitOutput
 } from "@hhousing/api-contracts";
-import { parseCreateUnitInput } from "@hhousing/api-contracts";
+import { Permission, parseCreateUnitInput } from "@hhousing/api-contracts";
 import type { OrganizationPropertyUnitRepository } from "@hhousing/data-access";
+import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import { logOperatorAuditEvent } from "../audit-log";
 
@@ -20,6 +21,7 @@ export interface CreateUnitResponse {
 
 export interface CreateUnitDeps {
   repository: OrganizationPropertyUnitRepository;
+  teamFunctionsRepository: TeamPermissionRepository;
   createId: () => string;
 }
 
@@ -32,6 +34,19 @@ export async function createUnit(
     return {
       status: mapErrorCodeToHttpStatus(sessionResult.code),
       body: sessionResult
+    };
+  }
+
+  const permissionResult = await requirePermission(
+    sessionResult.data,
+    Permission.MANAGE_PROPERTIES,
+    deps.teamFunctionsRepository,
+    true
+  );
+  if (!permissionResult.success) {
+    return {
+      status: mapErrorCodeToHttpStatus(permissionResult.code),
+      body: permissionResult
     };
   }
 

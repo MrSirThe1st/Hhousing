@@ -26,6 +26,25 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       repository: createMaintenanceRepo(),
       leaseRepository: createTenantLeaseRepo()
     });
+    if (result.body.success) {
+      const { resolveAccessibleMaintenancePhotoUrls } = await import(
+        "../../../../../lib/storage/maintenance-photos"
+      );
+      return jsonResponse(
+        200,
+        {
+          success: true,
+          data: {
+            ...result.body.data,
+            request: {
+              ...result.body.data.request,
+              photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.request.photoUrls)
+            }
+          }
+        },
+        request
+      );
+    }
     return jsonResponse(result.status, result.body, request);
   } catch (error) {
     console.error("Failed to fetch tenant maintenance request", error);

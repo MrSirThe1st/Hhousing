@@ -37,6 +37,6 @@ export async function uploadMaintenancePhoto(
     throw error;
   }
 
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+  // Store object path (NHO-41). Clients receive short-lived signed URLs from the API.
+  return path;
 }

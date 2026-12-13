@@ -70,20 +70,31 @@ export async function createPayment(
     };
   }
 
-  const payment = await deps.repository.createPayment({
-    id: deps.createId(),
-    organizationId: parsed.data.organizationId,
-    leaseId: parsed.data.leaseId,
-    tenantId: parsed.data.tenantId,
-    amount: parsed.data.amount,
-    currencyCode: parsed.data.currencyCode,
-    dueDate: parsed.data.dueDate,
-    note: parsed.data.note,
-    paymentKind: parsed.data.paymentKind ?? "other",
-    billingFrequency: parsed.data.billingFrequency ?? "one_time",
-    sourceLeaseChargeTemplateId: parsed.data.sourceLeaseChargeTemplateId ?? null,
-    isInitialCharge: parsed.data.isInitialCharge ?? false
-  });
+  let payment;
+  try {
+    payment = await deps.repository.createPayment({
+      id: deps.createId(),
+      organizationId: parsed.data.organizationId,
+      leaseId: parsed.data.leaseId,
+      tenantId: parsed.data.tenantId,
+      amount: parsed.data.amount,
+      currencyCode: parsed.data.currencyCode,
+      dueDate: parsed.data.dueDate,
+      note: parsed.data.note,
+      paymentKind: parsed.data.paymentKind ?? "other",
+      billingFrequency: parsed.data.billingFrequency ?? "one_time",
+      sourceLeaseChargeTemplateId: parsed.data.sourceLeaseChargeTemplateId ?? null,
+      isInitialCharge: parsed.data.isInitialCharge ?? false
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "LEASE_NOT_FOUND") {
+      return {
+        status: 404,
+        body: { success: false, code: "NOT_FOUND", error: "Lease not found" }
+      };
+    }
+    throw error;
+  }
 
   await logOperatorAuditEvent({
     session: sessionResult.data,

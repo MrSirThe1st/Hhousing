@@ -139,29 +139,65 @@ export interface ExpenseQueryable {
 export function createPostgresExpenseRepository(client: ExpenseQueryable): ExpenseRepository {
   return {
     async createExpense(input: CreateExpenseRecordInput): Promise<Expense> {
-      const result = await client.query<ExpenseRow>(
-        `insert into expenses (
+      if (input.propertyId === null && input.unitId !== null) {
+        throw new Error("EXPENSE_SCOPE_NOT_FOUND");
+      }
+
+      const baseValues = [
+        input.id,
+        input.organizationId,
+        input.propertyId,
+        input.unitId,
+        input.title,
+        input.category,
+        input.vendorName,
+        input.payeeName,
+        input.amount,
+        input.currencyCode,
+        input.expenseDate,
+        input.note
+      ] as const;
+
+      const returningClause = `returning
            id, organization_id, property_id, unit_id, title, category,
-           vendor_name, payee_name, amount, currency_code, expense_date, note
-         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-         returning
-           id, organization_id, property_id, unit_id, title, category,
-           vendor_name, payee_name, amount, currency_code, expense_date, note, created_at`,
-        [
-          input.id,
-          input.organizationId,
-          input.propertyId,
-          input.unitId,
-          input.title,
-          input.category,
-          input.vendorName,
-          input.payeeName,
-          input.amount,
-          input.currencyCode,
-          input.expenseDate,
-          input.note
-        ]
-      );
+           vendor_name, payee_name, amount, currency_code, expense_date, note, created_at`;
+
+      const result =
+        input.propertyId === null
+          ? await client.query<ExpenseRow>(
+              `insert into expenses (
+                 id, organization_id, property_id, unit_id, title, category,
+                 vendor_name, payee_name, amount, currency_code, expense_date, note
+               )
+               select
+                 $1, $2, null::text, null::text, $5, $6, $7, $8, $9, $10, $11, $12
+               from organizations o
+               where o.id = $2
+               ${returningClause}`,
+              [...baseValues]
+            )
+          : await client.query<ExpenseRow>(
+              `insert into expenses (
+                 id, organization_id, property_id, unit_id, title, category,
+                 vendor_name, payee_name, amount, currency_code, expense_date, note
+               )
+               select
+                 $1, $2, p.id, $4::text, $5, $6, $7, $8, $9, $10, $11, $12
+               from properties p
+               left join units u
+                 on u.id = $4
+                and u.property_id = p.id
+                and u.organization_id = p.organization_id
+               where p.id = $3
+                 and p.organization_id = $2
+                 and ($4::text is null or u.id is not null)
+               ${returningClause}`,
+              [...baseValues]
+            );
+
+      if (!result.rows[0]) {
+        throw new Error("EXPENSE_SCOPE_NOT_FOUND");
+      }
 
       return mapExpense(result.rows[0]);
     },

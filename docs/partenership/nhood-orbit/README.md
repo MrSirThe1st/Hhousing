@@ -1,0 +1,45 @@
+# Nhood Orbit Core — planning pack export
+
+**Exported / revised:** 2026-12-12 (Africa/Lubumbashi)  
+**Canonical location in local Hhousing workspace:** `docs/partenership/nhood-orbit/`  
+**Status:** Planning pack + Phase 0 verified + **Phase 1 security ops-ready** (see `09-PHASE1_EVIDENCE.md`). Storage migrations `0069`→`0067`→`0068` and `WHATSAPP_APP_SECRET` await Marc approval. Phase 2+ requires Marc go-ahead.
+
+## Files (canonical set — copy these)
+
+| File | Role |
+|---|---|
+| `00-EXECUTIVE_SUMMARY.md` | High-level summary + approval asks + corrected sequence |
+| `01-REQUIREMENTS.md` | Requirements catalog |
+| `02-CAPABILITY_MATRIX.md` | Capability matrix (audit evidence; not re-run) |
+| `03-GAP_ANALYSIS.md` | Gap analysis + corrected dependency graph |
+| `04-BACKLOG.md` | **Canonical revised development backlog** (`NHO-*`) |
+| `05-IMPLEMENTATION_PLAN.md` | Phased implementation plan (aligned to backlog) |
+| `06-PILOT_READINESS.md` | Pilot readiness and acceptance criteria |
+| `07-ARCHITECTURAL_DECISIONS.md` | Locked + proposed architectural decisions |
+| `08-PHASE0_VERIFICATION.md` | Phase 0 verification results (NHO-0…6) |
+| `09-PHASE1_EVIDENCE.md` | Phase 1 security implementation evidence (NHO-40/41/42/55) |
+| `runbooks/phase1-storage-deploy-sequence.md` | Deploy / env / migration / post-verify sequence for Storage privatisation |
+| `runbooks/vendor-backup-restore.md` | NHO-2 non-destructive backup/PITR runbook |
+
+## 2026-12-12 backlog revision (summary)
+
+- Phases reordered: **0 verify → 1 security → 2 ledger → 3 leases/FX → 4 white-label/reseller → 5 remaining Core → 6 owner reporting → 7 polish/config → 8 acceptance**.
+- Existing NHO task IDs, work types, and scope decisions preserved; tasks strengthened per finance/security/IO guidance.
+- NHO-55–64 assessed: keep / merge / Outside / recommended safeguard — see `04-BACKLOG.md` coverage table.
+- No application code changes; no new competing backlog; audit not re-run.
+
+## Suggested alternate folder spelling (optional normalize later)
+
+```
+docs/partnerships/nhood-orbit/
+```
+
+Prefer a single canonical copy — do not maintain divergent duplicates.
+
+Already in repo (do not replace casually): `docs/context/white-label-core-pilot.md`.
+
+## Notes
+
+- Classifications use: Implemented / Configuration required / Partially implemented / Missing / Defective / Requires verification / Outside the pilot scope.
+- Gate: Marc approval (`NHO-0`) before coding, migrations, or production config.
+- Specialist finding notes under historical Cursor store `internal/nhood-orbit/` were **not** re-exported (audit inputs, not planning deliverables).

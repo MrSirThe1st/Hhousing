@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Tenant } from "@hhousing/domain";
-import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth } from "../lib/api-client";
 import { validateDrcPhoneInput } from "../lib/phone-input";
 import type { TenantFormState } from "./tenant-management.types";
@@ -47,25 +46,10 @@ export default function TenantCreateForm({
       return null;
     }
 
-    const supabase = createSupabaseBrowserClient();
-    const filePath = `${organizationId}/tenant-photos/${Date.now()}-${photo.name}`;
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, photo);
-
-    if (uploadError) {
-      if (uploadError.message.toLowerCase().includes("row-level security policy")) {
-        throw new Error(
-          "Upload bloqué par Supabase Storage RLS. Ajoutez une policy INSERT pour le bucket 'documents' (rôle authenticated)."
-        );
-      }
-
-      throw new Error(`Erreur de téléchargement: ${uploadError.message}`);
-    }
-
-    const {
-      data: { publicUrl }
-    } = supabase.storage.from("documents").getPublicUrl(filePath);
-
-    return publicUrl;
+    const { buildPublicMediaObjectPath } = await import("../lib/storage/public-media");
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
+    const filePath = buildPublicMediaObjectPath(organizationId, "tenant-photos", photo.name);
+    return uploadPublicMediaBrowser(filePath, photo);
   }
 
   async function handleCreateTenant(event: React.FormEvent<HTMLFormElement>): Promise<void> {

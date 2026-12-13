@@ -117,6 +117,45 @@ describe("/api/expenses/[id]", () => {
     expect(updateExpenseMock).toHaveBeenCalledTimes(1);
   });
 
+  it("returns 404 for cross-org expense id (NHO-42)", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({
+      userId: "user-1",
+      role: "landlord",
+      organizationId: "org_a",
+      memberships: []
+    });
+
+    getExpenseByIdMock.mockResolvedValue(null);
+
+    const response = await PATCH(
+      new Request("http://localhost/api/expenses/exp_org_b", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          organizationId: "org_a",
+          propertyId: "property-1",
+          title: "Cross-org probe",
+          category: "maintenance",
+          vendorName: "Vendor",
+          payeeName: "Vendor",
+          amount: 10,
+          currencyCode: "USD",
+          expenseDate: "2026-04-09",
+          note: null
+        })
+      }),
+      { params: Promise.resolve({ id: "exp_org_b" }) }
+    );
+
+    expect(getExpenseByIdMock).toHaveBeenCalledWith("exp_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "NOT_FOUND"
+    });
+    expect(updateExpenseMock).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid patch json", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",

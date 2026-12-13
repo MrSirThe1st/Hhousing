@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Document, DocumentType, DocumentAttachmentType } from "@hhousing/domain";
 import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth, deleteWithAuth } from "../lib/api-client";
+import { documentAuthenticatedFileHref, toStoredDocumentsRef } from "../lib/storage/documents-storage-paths";
 
 const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   lease_agreement: "Contrat de bail",
@@ -119,12 +120,10 @@ export default function DocumentManagementPanel({
       return;
     }
 
-    const { data: { publicUrl: fileUrl } } = supabase.storage.from("documents").getPublicUrl(filePath);
-
     const result = await postWithAuth<Document>("/api/documents", {
       organizationId,
       fileName: documentForm.fileName.trim(),
-      fileUrl,
+      fileUrl: toStoredDocumentsRef(filePath),
       fileSize: documentForm.file.size,
       mimeType: documentForm.file.type,
       documentType: documentForm.documentType,
@@ -332,7 +331,7 @@ export default function DocumentManagementPanel({
                   </td>
                   <td className="px-4 py-3 space-x-3">
                     <a
-                      href={doc.fileUrl}
+                      href={documentAuthenticatedFileHref(doc.id)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[#0063fe] hover:underline text-sm font-medium"

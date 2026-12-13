@@ -149,7 +149,9 @@ describe("/api/mobile/documents", () => {
     expect(json.success).toBe(true);
     expect(json.data.documents).toHaveLength(2);
     expect(json.data.documents[0].id).toBe("doc-receipt");
+    expect(json.data.documents[0].fileUrl).toBe("/api/mobile/documents/doc-receipt/file");
     expect(json.data.documents[1].id).toBe("doc-lease");
+    expect(json.data.documents[1].fileUrl).toBe("/api/mobile/documents/doc-lease/file");
     expect(listDocumentsMock).toHaveBeenNthCalledWith(1, {
       organizationId: "org-1",
       attachmentType: "lease",

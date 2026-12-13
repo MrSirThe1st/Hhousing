@@ -146,7 +146,7 @@ export async function POST(request: Request): Promise<Response> {
       lease,
       properties: scopedPortfolio.properties
     });
-    const documentsLink = resolveLeaseDocumentsLink(attachments) ?? "";
+    const documentsLink = (await resolveLeaseDocumentsLink(attachments)) ?? "";
 
     const notifications = await sendDocumentCommunication({
       organizationId: access.data.organizationId,

@@ -9,6 +9,7 @@ describe("resolveDocumentCommunicationPropertyLabel", () => {
     expect(resolveDocumentCommunicationPropertyLabel({
       lease: {
         id: "lease-1",
+        organizationId: "org-1",
         tenantId: "tenant-1",
         tenantFullName: "Jean Dupont",
         tenantEmail: "jean@example.com",
@@ -17,7 +18,21 @@ describe("resolveDocumentCommunicationPropertyLabel", () => {
         endDate: null,
         monthlyRentAmount: 500,
         currencyCode: "CDF",
-        status: "active"
+        termType: "month_to_month",
+        fixedTermMonths: null,
+        autoRenewToMonthly: true,
+        paymentFrequency: "monthly",
+        paymentStartDate: "2026-04-01",
+        dueDayOfMonth: 1,
+        depositAmount: 100,
+        moveInMode: "standard",
+        depositSettledExternally: false,
+        depositSettledNote: null,
+        status: "active",
+        signedAt: null,
+        signingMethod: null,
+        activatedAtIso: "2026-04-01T00:00:00.000Z",
+        createdAtIso: "2026-04-01T00:00:00.000Z"
       },
       properties: [
         {
@@ -32,6 +47,9 @@ describe("resolveDocumentCommunicationPropertyLabel", () => {
             propertyType: "multi_unit",
             yearBuilt: null,
             photoUrls: [],
+            ownerId: "org-1",
+            ownerName: "Org One",
+            ownerType: "organization",
             clientId: null,
             clientName: null,
             status: "active",
@@ -40,6 +58,7 @@ describe("resolveDocumentCommunicationPropertyLabel", () => {
           units: [
             {
               id: "unit-1",
+              organizationId: "org-1",
               propertyId: "property-1",
               unitNumber: "12B",
               monthlyRentAmount: 500,
@@ -78,6 +97,9 @@ describe("resolveDocumentCommunicationTenant", () => {
         jobTitle: null,
         monthlyIncome: null,
         numberOfOccupants: null,
+        accountStatus: "active",
+        deletionRequestedAtIso: null,
+        deletedAtIso: null,
         createdAtIso: "2026-01-01T00:00:00.000Z"
       },
       lease: null,

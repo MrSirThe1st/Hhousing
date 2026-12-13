@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CreatePropertyOutput } from "@hhousing/api-contracts";
 import type { Owner } from "@hhousing/domain";
-import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth } from "../lib/api-client";
 import { AMENITY_OPTIONS, FEATURE_OPTIONS } from "./property-form-options";
 import type { PropertyFormState } from "./property-management.types";
@@ -325,28 +324,17 @@ export default function PropertyCreateForm({
       return [];
     }
 
-    const supabase = createSupabaseBrowserClient();
+    const { buildPublicMediaObjectPath } = await import("../lib/storage/public-media");
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
 
     return Promise.all(
       photos.map(async (file, index) => {
-        const filePath = `${organizationId}/property-photos/${Date.now()}-${index}-${file.name}`;
-        const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file);
-
-        if (uploadError) {
-          if (uploadError.message.toLowerCase().includes("row-level security policy")) {
-            throw new Error(
-              "Upload bloqué par Supabase Storage RLS. Ajoutez une policy INSERT pour le bucket 'documents' (rôle authenticated)."
-            );
-          }
-
-          throw new Error(`Erreur de téléchargement: ${uploadError.message}`);
-        }
-
-        const {
-          data: { publicUrl }
-        } = supabase.storage.from("documents").getPublicUrl(filePath);
-
-        return publicUrl;
+        const filePath = buildPublicMediaObjectPath(
+          organizationId,
+          "property-photos",
+          `${index}-${file.name}`
+        );
+        return uploadPublicMediaBrowser(filePath, file);
       })
     );
   }

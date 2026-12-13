@@ -42,7 +42,12 @@ export async function GET(request: Request): Promise<Response> {
       .filter((document, index, allDocuments) => {
         return allDocuments.findIndex((candidate) => candidate.id === document.id) === index;
       })
-      .sort((left, right) => right.createdAtIso.localeCompare(left.createdAtIso));
+      .sort((left, right) => right.createdAtIso.localeCompare(left.createdAtIso))
+      .map((document) => ({
+        ...document,
+        // Authorized download endpoint (NHO-40); do not expose durable public CDN URLs to clients.
+        fileUrl: `/api/mobile/documents/${document.id}/file`
+      }));
 
     return jsonResponse(200, {
       success: true,

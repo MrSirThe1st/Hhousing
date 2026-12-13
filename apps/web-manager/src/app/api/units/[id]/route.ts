@@ -1,9 +1,11 @@
 import type { ApiResult } from "@hhousing/api-contracts";
+import { Permission } from "@hhousing/api-contracts";
 import { logOperatorAuditEvent } from "../../../../api/audit-log";
+import { requirePermission } from "../../../../api/organizations/permissions";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
-import { createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../../shared";
+import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
 
 type PatchUnitBody = {
   propertyId: string;
@@ -127,6 +129,16 @@ export async function PATCH(
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
 
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    createTeamFunctionsRepo(),
+    true
+  );
+  if (!permissionResult.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(permissionResult.code), permissionResult);
+  }
+
   let body: unknown;
   try {
     body = await parseJsonBody(request);
@@ -221,6 +233,16 @@ export async function DELETE(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    createTeamFunctionsRepo(),
+    true
+  );
+  if (!permissionResult.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(permissionResult.code), permissionResult);
   }
 
   const repositoryResult = createRepositoryFromEnv();

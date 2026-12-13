@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CreateOwnerOutput } from "@hhousing/api-contracts";
-import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth } from "../lib/api-client";
 import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
@@ -58,25 +57,10 @@ export default function OwnerClientCreatePanel({
       return null;
     }
 
-    const supabase = createSupabaseBrowserClient();
-    const filePath = `${organizationId}/owner-photos/${Date.now()}-${profilePicture.name}`;
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, profilePicture);
-
-    if (uploadError) {
-      if (uploadError.message.toLowerCase().includes("row-level security policy")) {
-        throw new Error(
-          "Upload bloqué par Supabase Storage RLS. Ajoutez une policy INSERT pour le bucket 'documents' (rôle authenticated)."
-        );
-      }
-
-      throw new Error(`Erreur de téléchargement: ${uploadError.message}`);
-    }
-
-    const {
-      data: { publicUrl }
-    } = supabase.storage.from("documents").getPublicUrl(filePath);
-
-    return publicUrl;
+    const { buildPublicMediaObjectPath } = await import("../lib/storage/public-media");
+    const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
+    const filePath = buildPublicMediaObjectPath(organizationId, "owner-photos", profilePicture.name);
+    return uploadPublicMediaBrowser(filePath, profilePicture);
   }
 
   async function handleCreateClient(event: React.FormEvent<HTMLFormElement>): Promise<void> {

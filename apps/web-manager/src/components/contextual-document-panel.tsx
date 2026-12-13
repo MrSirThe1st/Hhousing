@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Document, DocumentType, DocumentAttachmentType } from "@hhousing/domain";
 import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth, deleteWithAuth } from "../lib/api-client";
+import { documentAuthenticatedFileHref } from "../lib/storage/documents-storage-paths";
 import ActionMenu from "./action-menu";
 import UniversalLoadingState from "./universal-loading-state";
 
@@ -160,12 +161,10 @@ export default function ContextualDocumentPanel({
       return;
     }
 
-    const { data: { publicUrl } } = supabase.storage.from("documents").getPublicUrl(filePath);
-
     const result = await postWithAuth<Document>("/api/documents", {
       organizationId: sessionInfo.organizationId,
       fileName: file.name,
-      fileUrl: publicUrl,
+      fileUrl: filePath,
       fileSize: file.size,
       mimeType: file.type || "application/octet-stream",
       documentType,
@@ -325,7 +324,7 @@ export default function ContextualDocumentPanel({
                   <td className="px-4 py-3 text-right">
                     <ActionMenu
                       items={[
-                        { label: "Ouvrir", href: doc.fileUrl },
+                        { label: "Ouvrir", href: documentAuthenticatedFileHref(doc.id) },
                         { label: deleting === doc.id ? "Suppression..." : "Supprimer", onSelect: () => { void handleDelete(doc.id); }, tone: "danger", disabled: deleting === doc.id }
                       ]}
                     />

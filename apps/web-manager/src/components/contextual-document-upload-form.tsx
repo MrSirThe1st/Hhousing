@@ -73,11 +73,10 @@ export default function ContextualDocumentUploadForm({
       return;
     }
 
-    const publicUrl = supabase.storage.from("documents").getPublicUrl(filePath).data.publicUrl;
     const saveResult = await postWithAuth("/api/documents", {
       organizationId: sessionInfo.organizationId,
       fileName: file.name,
-      fileUrl: publicUrl,
+      fileUrl: filePath,
       fileSize: file.size,
       mimeType: file.type || "application/octet-stream",
       documentType,

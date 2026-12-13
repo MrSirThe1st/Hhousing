@@ -45,7 +45,34 @@ export default async function MarketplacePage({ searchParams }: MarketplacePageP
     const result = await listingRepo.listPublicListings(
       buildPublicListingFilter(params, { page: currentPage, pageSize: MARKETPLACE_PAGE_SIZE })
     );
-    items = result.items;
+    const { resolveDisplayMediaUrl } = await import("../../lib/storage/public-media");
+    items = await Promise.all(
+      result.items.map(async (item) => {
+        const coverImageUrl = await resolveDisplayMediaUrl(
+          item.listing.coverImageUrl ?? item.property.photoUrls[0] ?? null,
+          { expiresInSeconds: 60 * 60 * 6 }
+        );
+        const photoUrls = item.property.photoUrls[0]
+          ? [
+              (await resolveDisplayMediaUrl(item.property.photoUrls[0], {
+                expiresInSeconds: 60 * 60 * 6
+              })) ?? item.property.photoUrls[0],
+              ...item.property.photoUrls.slice(1)
+            ]
+          : item.property.photoUrls;
+        return {
+          ...item,
+          listing: {
+            ...item.listing,
+            coverImageUrl: coverImageUrl ?? item.listing.coverImageUrl
+          },
+          property: {
+            ...item.property,
+            photoUrls
+          }
+        };
+      })
+    );
     totalCount = result.totalCount;
   } catch (error) {
     console.error("Failed to fetch public listings on marketplace page:", error);

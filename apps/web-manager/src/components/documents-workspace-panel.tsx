@@ -23,6 +23,7 @@ import { BUILTIN_EMAIL_TEMPLATES, renderTemplateText, type EmailTemplateRenderCo
 import { formatDocumentDeliveryMessage } from "../lib/notifications/format-delivery-status";
 import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { deleteWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
+import { documentAuthenticatedFileHref } from "../lib/storage/documents-storage-paths";
 
 const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   lease_agreement: "Contrat de bail",
@@ -283,12 +284,10 @@ export default function DocumentsWorkspacePanel({
       return;
     }
 
-    const { data: { publicUrl } } = supabase.storage.from("documents").getPublicUrl(filePath);
-
     const result = await postWithAuth<Document>("/api/documents", {
       organizationId,
       fileName: documentForm.fileName.trim() || documentForm.file.name,
-      fileUrl: publicUrl,
+      fileUrl: filePath,
       fileSize: documentForm.file.size,
       mimeType: documentForm.file.type || "application/octet-stream",
       documentType: documentForm.documentType
@@ -557,7 +556,7 @@ export default function DocumentsWorkspacePanel({
                       <td className="px-4 py-3 text-gray-500">{formatFileSize(document.fileSize)}</td>
                       <td className="px-4 py-3 text-gray-500">{new Date(document.createdAtIso).toLocaleDateString("fr-FR")}</td>
                       <td className="px-4 py-3 space-x-3">
-                        <a href={document.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[#0063fe] hover:underline text-sm font-medium">Ouvrir</a>
+                        <a href={documentAuthenticatedFileHref(document.id)} target="_blank" rel="noopener noreferrer" className="text-[#0063fe] hover:underline text-sm font-medium">Ouvrir</a>
                         <button type="button" onClick={() => handleDeleteDocument(document.id)} disabled={deletingDocumentId === document.id} className="text-red-600 hover:underline text-sm font-medium disabled:opacity-60">
                           Supprimer
                         </button>

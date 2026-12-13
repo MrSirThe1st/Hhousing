@@ -79,8 +79,11 @@ export function parsePhotoUrls(value: unknown): { ok: true; urls: string[] } | {
     }
 
     const url = item.trim();
-    if (!url.startsWith("https://") || url.length > 2000) {
-      return { ok: false, error: "Chaque photo doit être un lien https." };
+    // Accept https CDN URLs (legacy) or storage object paths (private-bucket ready).
+    const isHttps = url.startsWith("https://");
+    const isObjectPath = !url.includes("://") && !url.startsWith("/") && url.length > 0;
+    if ((!isHttps && !isObjectPath) || url.length > 2000) {
+      return { ok: false, error: "Chaque photo doit être un lien https ou un chemin de fichier." };
     }
 
     urls.push(url);

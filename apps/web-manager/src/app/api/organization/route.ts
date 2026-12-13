@@ -24,9 +24,17 @@ export async function GET(): Promise<Response> {
     });
   }
 
+  const { resolveDisplayMediaUrl } = await import("../../../lib/storage/public-media");
+  const logoUrl = await resolveDisplayMediaUrl(organization.logoUrl);
+
   return jsonResponse(200, {
     success: true,
-    data: { organization }
+    data: {
+      organization: {
+        ...organization,
+        logoUrl
+      }
+    }
   });
 }
 

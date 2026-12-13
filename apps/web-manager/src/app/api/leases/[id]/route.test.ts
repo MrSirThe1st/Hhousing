@@ -714,6 +714,39 @@ describe("/api/leases/[id]", () => {
     expect(sendManagedEmailFromEnvMock).not.toHaveBeenCalled();
   });
 
+  it("returns 404 for cross-org lease id (NHO-42)", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({
+      userId: "user-1",
+      role: "property_manager",
+      organizationId: "org_a",
+      memberships: [
+        {
+          id: "membership-1",
+          userId: "user-1",
+          organizationId: "org_a",
+          organizationName: "Org A",
+          role: "property_manager",
+          status: "active",
+          capabilities: { canOwnProperties: false },
+          createdAtIso: "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    });
+
+    getLeaseByIdMock.mockResolvedValue(null);
+
+    const response = await GET(new Request("http://localhost/api/leases/lease_org_b"), {
+      params: Promise.resolve({ id: "lease_org_b" })
+    });
+
+    expect(getLeaseByIdMock).toHaveBeenCalledWith("lease_org_b", "org_a");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: "NOT_FOUND"
+    });
+  });
+
   it("blocks finalization while an initial charge remains unpaid", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",

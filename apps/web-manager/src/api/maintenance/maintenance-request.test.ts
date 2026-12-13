@@ -92,7 +92,7 @@ describe("maintenance requests", () => {
     expect(result.body.success).toBe(false);
   });
 
-  it("rejects a photo that is not an https link", async () => {
+  it("rejects a photo that is neither https nor an object path", async () => {
     const result = await createTenantMaintenanceRequest(
       { userId: "user-1", organizationId: "org-1" },
       { title: "Fuite", description: "Sous l'évier", photoUrls: ["file://local"] },
@@ -110,6 +110,47 @@ describe("maintenance requests", () => {
     expect(result.status).toBe(400);
   });
 
+  it("accepts maintenance photo object paths for private-bucket uploads", async () => {
+    const stored: { current: { photoUrls: string[] } | null } = { current: null };
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      {
+        title: "Fuite",
+        description: "Sous l'évier",
+        photoUrls: ["user-1/1710000000-abc.jpg"]
+      },
+      {
+        repository: {
+          async createMaintenanceRequest(input: { title: string; description: string; photoUrls?: string[] }) {
+            stored.current = { photoUrls: input.photoUrls ?? [] };
+            return {
+              id: "mnt_new",
+              organizationId: "org-1",
+              unitId: "unit-9",
+              tenantId: "tenant-9",
+              title: input.title,
+              description: input.description,
+              status: "open",
+              priority: "normal",
+              photoUrls: input.photoUrls ?? [],
+              createdAtIso: "2026-01-01T00:00:00.000Z",
+              updatedAtIso: "2026-01-01T00:00:00.000Z"
+            } as never;
+          }
+        } as unknown as MaintenanceRequestRepository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+
+    expect(result.status).toBe(201);
+    expect(stored.current?.photoUrls).toEqual(["user-1/1710000000-abc.jpg"]);
+  });
+
   it("rejects an operator request for a unit outside the portfolio", async () => {
     const result = await createOperatorMaintenanceRequest(
       {
@@ -118,7 +159,18 @@ describe("maintenance requests", () => {
           role: "landlord",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
-          memberships: []
+          memberships: [
+            {
+              id: "mem-1",
+              userId: "user-1",
+              organizationId: "org-1",
+              organizationName: "Org One",
+              role: "landlord",
+              status: "active",
+              capabilities: { canOwnProperties: true },
+              createdAtIso: "2026-01-01T00:00:00.000Z"
+            }
+          ]
         },
         body: {
           unitId: "unit-other",
