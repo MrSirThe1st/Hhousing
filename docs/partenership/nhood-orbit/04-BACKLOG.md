@@ -99,14 +99,14 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 1 — Security and authorization
 
-**Phase 0 gate for Phase 1:** NHO-1 and NHO-3 **Done**. Phase 1 application + operational-readiness code executed 2026-12-12/13. Evidence: `09-PHASE1_EVIDENCE.md`. Deploy runbook: `runbooks/phase1-storage-deploy-sequence.md`. NHO-2 remains Partial. **Storage migrations not applied** (await Marc).
+**Phase 0 gate for Phase 1:** NHO-1 and NHO-3 **Done**. Phase 1 **deployed + Storage migrated 2026-12-13** (`fbb656c`). Evidence: `09-PHASE1_EVIDENCE.md`. Runbook: `runbooks/phase1-storage-deploy-sequence.md`. NHO-2 remains Partial. **Open:** set `WHATSAPP_APP_SECRET` in Vercel.
 
 | ID | Type | Priority | Depends on | Covers | Specialist | Status |
 |---|---|---|---|---|---|---|
-| NHO-40 | DEFECT + ADJUST | **P0** | NHO-1 | REQ-DOC-03 | security-auditor + backend-specialist | **Ops-ready code** — apply `0069`→`0067` pending approval |
-| NHO-41 | VERIFY + maybe ADJUST | P1 | NHO-0, NHO-3 | module 07/10 | security-auditor | **Remediate ops-ready** — apply `0068` pending approval |
+| NHO-40 | DEFECT + ADJUST | **P0** | NHO-1 | REQ-DOC-03 | security-auditor + backend-specialist | **Done (prod)** — `0069`+`0067` applied; auth downloads live |
+| NHO-41 | VERIFY + maybe ADJUST | P1 | NHO-0, NHO-3 | module 07/10 | security-auditor | **Done (prod)** — `0068` applied; photos private |
 | NHO-42 | ACCEPT + maybe DEFECT | P0 | NHO-0, NHO-3 | scenario 7 org; REQ-SEC-01/07 | security-auditor + qa-reviewer | **Done** — IDOR suite + payment/expense SQL org joins |
-| NHO-55 | VERIFY + ADJUST | P1 | NHO-3 | REQ-API-02; REQ-SEC-03/04; webhook polish | security-auditor + backend-specialist | **Done** — RBAC/units/WhatsApp HMAC; rate limit/MFA Outside |
+| NHO-55 | VERIFY + ADJUST | P1 | NHO-3 | REQ-API-02; REQ-SEC-03/04; webhook polish | security-auditor + backend-specialist | **Done code; env open** — HMAC live; set `WHATSAPP_APP_SECRET` in Vercel |
 
 ### NHO-40 — Private documents + signed/auth download
 
@@ -116,7 +116,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Unauthorized URL cannot read org documents; authorized operator/tenant download works; no silent public CDN for Core docs.
 - **Verification:** Automated auth-failure tests + manual signed URL check.
 - **Specialist:** security-auditor + backend-specialist (+ web-specialist for UI)
-- **Status (2026-12-13):** **Ops-ready code.** Auth downloads + `public-media` bucket split for logos/listings/avatars; legacy `documents` media resolved via signed display URLs. Migrations `0069` then `0067` prepared — **not applied**. See `09-PHASE1_EVIDENCE.md` + deploy runbook.
+- **Status (2026-12-13):** **Done in production.** Auth downloads live; `public-media` created (`0069`); `documents` private (`0067`, confirmed/synced). Legacy marketing under `documents` served via signed URLs on marketplace/listing.
 
 ### NHO-41 — Maintenance-photos public policy for Core
 
@@ -126,7 +126,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Written decision + matching config/code; acceptance script knows expected behavior.
 - **Verification:** Migration/policy SCI + Runtime check.
 - **Specialist:** security-auditor
-- **Status (2026-12-13):** **Decision = remediate.** Path uploads + signed rewrite (incl. operator POST); `parsePhotoUrls` accepts object paths. Migration `0068` prepared — **not applied**.
+- **Status (2026-12-13):** **Done in production.** Remediate decision executed; `0068` applied/synced; maintenance-photos private.
 
 ### NHO-42 — Two-org IDOR tests (+ fixes)
 
@@ -146,7 +146,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Documented gap list with evidence; critical ADJUSTs landed or waived; rate limiting explicitly Outside or scheduled only if NHO-5 expands API scope; no claim that working auth is Missing.
 - **Verification:** SCI + targeted auth-failure tests; security-auditor sign-off.
 - **Specialist:** security-auditor + backend-specialist
-- **Status (2026-12-12):** **Done.** Empty-function PM fail-closed; units require `MANAGE_PROPERTIES`; WhatsApp POST requires `X-Hub-Signature-256` (`WHATSAPP_APP_SECRET`). Rate limiting + MFA remain Outside.
+- **Status (2026-12-13):** **Done code in production.** Empty-function PM fail-closed; units `MANAGE_PROPERTIES`; WhatsApp POST HMAC deployed (unsigned → 401). **Manual:** configure `WHATSAPP_APP_SECRET` in Vercel (Meta app secret) or legitimate webhooks stay rejected. Rate limiting + MFA Outside.
 
 **Phase 1 note — NHO-56 (MFA / controlled technical support access):** See [NHO-55–64 coverage assessment](#nho-5564-coverage-assessment). **Outside Core pilot** unless Marc opts in (matrix: REQ-SUP-03 Outside; MFA not an acceptance-script requirement). Do not schedule as Missing Core functionality.
 

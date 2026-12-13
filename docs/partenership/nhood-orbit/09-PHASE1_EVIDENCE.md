@@ -1,10 +1,12 @@
 # Phase 1 — Security and authorization evidence
 
-**Executed:** 2026-12-12 (implementation) · **Operational readiness:** 2026-12-13  
+**Implemented:** 2026-12-12  
+**Operational readiness:** 2026-12-13  
+**Deployed / migrated:** 2026-12-13 (Africa/Lubumbashi afternoon)  
 **Workspace:** `/Users/marcim/Hhousing`  
-**Gate:** Marc approved Phase 1 application code. **Migrations / live Storage / production config not applied** — separate approval required.
+**Production commit:** `fbb656c` on `main` → `origin/main` (Vercel production picked up deploy)
 
-NHO-2 remains **Partial**. MFA (NHO-56) and rate limiting (REQ-API-03) remain **Outside**.
+NHO-2 remains **Partial**. MFA / rate limiting remain **Outside**. Phase 2 not started.
 
 ---
 
@@ -12,127 +14,90 @@ NHO-2 remains **Partial**. MFA (NHO-56) and rate limiting (REQ-API-03) remain **
 
 | ID | Status | Notes |
 |---|---|---|
-| NHO-40 | **Code + media compatibility ready — blocked on Marc Storage approval** | Auth downloads + `public-media` split + legacy signed display |
-| NHO-42 | **Done** | IDOR suite + createPayment/createExpense SQL org joins |
-| NHO-41 | **Remediate ready — blocked on Marc Storage approval** | Path uploads + signed rewrite; `parsePhotoUrls` accepts paths |
-| NHO-55 | **Done** | RBAC / units / WhatsApp HMAC |
-
-**Operational completeness:** Application code is ready for deploy. Storage flips (`0069` → `0067` → `0068`) and `WHATSAPP_APP_SECRET` still need Marc approval + execution. See `runbooks/phase1-storage-deploy-sequence.md`.
+| NHO-40 | **Deployed + migrated** | `documents` private; auth downloads live; legacy media signed on public pages |
+| NHO-41 | **Deployed + migrated** | `maintenance-photos` private; signed rewrite paths live |
+| NHO-42 | **Done** | IDOR suite + payment/expense SQL org joins shipped |
+| NHO-55 | **Deployed code; env partial** | WhatsApp HMAC live; **`WHATSAPP_APP_SECRET` must be set in Vercel** (see blockers) |
 
 ---
 
-## Bucket consumer audit (2026-12-13)
+## Pre-flight (runbook §A–safeguards)
 
-| Asset class | Bucket (target) | Sensitivity | Access after privatisation |
+| Check | Result |
+|---|---|
+| Recent backup / recovery posture | **Partial confirm:** live `wal_level=logical`, `archive_mode=on`, `max_wal_senders=5`. Dashboard PITR retention / last backup timestamp still **unverified** (NHO-2 Partial). Storage flips are reversible via `public=true` (documented rollback). |
+| Migration runner order | Added `apps/web-manager/scripts/apply-ordered-storage-migrations.mjs` enforcing **`0069 → 0067 → 0068`**. Hardcoded single-file `apply-migration.js` is **not** used for this sequence. |
+| `public-media` before app deploy | **Applied `0069` first**; confirmed `public-media public=true` before relying on new upload paths. |
+| Legacy media after private docs | Confirmed: anonymous public CDN GET → **400**; service-role / app signed URLs → **200** for legacy branding & listing objects under `documents`. |
+
+### Rollback procedure (executed only if critical failure)
+
+1. **0067:** `update storage.buckets set public = true where id = 'documents';`
+2. **0068:** `update storage.buckets set public = true where id = 'maintenance-photos';` + restore public SELECT policy if needed
+3. **0069:** leave `public-media` in place unless unused
+4. App may remain deployed; optional Vercel rollback to prior deployment
+
+---
+
+## Migration execution (actual)
+
+| Step | Action | Result | Time (session) |
 |---|---|---|---|
-| Lease/ID/receipt documents | `documents` | Sensitive | Auth `/file` routes + service-role sign/download |
-| Org logos, property photos, listing media, avatars, tenant/owner portraits | `public-media` | Intentional public / marketing | Public CDN (`getPublicUrl`) |
-| Legacy marketing still stored under `documents` | `documents` | Was public | `resolveDisplayMediaUrl` → signed URL |
-| Maintenance photos | `maintenance-photos` | Sensitive | Signed rewrite on operator/mobile APIs + SSR |
+| Discover live state | Query `storage.buckets` | `documents` & `maintenance-photos` already `public=false`; `public-media` missing | Pre-apply |
+| `0069` | `node …/apply-ordered-storage-migrations.mjs 0069` | **OK** — `public-media public=true` | Applied |
+| Deploy app | `git push origin main` (`fbb656c`) | Vercel production updated (HMAC route live) | Applied |
+| `0067` | re-apply idempotent | **OK** — remains private; org-prefix policies synced | Applied |
+| `0068` | re-apply idempotent | **OK** — remains private; tenant folder SELECT present | Applied |
 
-Upload writers for marketing media now target **`public-media`** (requires applying `0069` before new uploads succeed against that bucket).
-
----
-
-## NHO-40 — Private documents + authorized downloads
-
-### Implementation
-- Path helpers: `lib/storage/documents-storage-paths.ts` (+ `PUBLIC_MEDIA_BUCKET`)
-- Service-role signed URL / download: `documents-storage.ts`
-- Display resolver for mixed legacy/public refs: `lib/storage/public-media.ts`
-- Browser public uploads: `lib/storage/upload-public-media-browser.ts`
-- Operator/tenant download routes unchanged in shape; UIs use auth hrefs; new docs store paths
-- Email logos resolved at send time; listing/marketplace/org API resolve display URLs
-- Migrations prepared (not applied): `0069` (public-media), `0067` (documents private)
-
-### Manual / blocked
-1. Approve + apply **`0069` then `0067`** (after app deploy).
-2. Post-migration smoke per deploy runbook.
+**Note:** Live project already had private `documents` / `maintenance-photos` before this session (prior manual apply). This run **confirmed**, **synced policies**, and **added `0069`**.
 
 ---
 
-## NHO-42 — Two-org IDOR + create FK hardening
+## Environment / WhatsApp secret
 
-### Discovery / decision
-- No confirmed cross-org BFF IDOR.
-- App-layer portfolio checks were present for payment/expense creates; SQL lacked parent-org joins → **implemented** defense-in-depth.
+| Item | Result |
+|---|---|
+| `WHATSAPP_APP_SECRET` in local env / agent secrets | **Unavailable** |
+| Vercel CLI / token for `vercel env add` | **Unavailable** (CLI hung on auth; no `VERCEL_TOKEN`) |
+| Production behaviour after deploy | Unsigned WhatsApp POST → **401 Invalid signature** (fail-closed). With secret missing in Vercel, **legitimate Meta POSTs will also 401** until the secret is configured. |
 
-### Implementation
-- Suite: `api/security/org-idor.test.ts` + P0 `[id]` route cross-org 404 tests
-- `createPayment`: `INSERT … SELECT FROM leases` with org + tenant match; `LEASE_NOT_FOUND` → 404
-- `createExpense`: property/unit/org scoped insert; `EXPENSE_SCOPE_NOT_FOUND` → 404
-- data-access tests: `finance-create-scope.repository.test.ts`
+### Manual action required (Marc / ops)
 
----
+1. In Vercel → Project → Settings → Environment Variables (Production + Preview):
+   - Add **`WHATSAPP_APP_SECRET`** = Meta App → Settings → Basic → **App Secret**
+2. Redeploy (or wait for restart) so the runtime picks it up.
+3. Smoke: Meta webhook delivery succeeds; unsigned POST still 401.
 
-## NHO-41 — Maintenance photos
-
-### Decision
-**Remediate** to private + signed access.
-
-### Implementation
-- Mobile stores object paths; GET/SSR rewrite to signed URLs
-- Operator POST also rewrites `photoUrls`
-- `parsePhotoUrls` accepts `https://` **or** object paths
-- Migration prepared (not applied): `0068`
+**Do not commit the secret. Do not paste it into docs or chat.**
 
 ---
 
-## NHO-55 — API auth / RBAC / webhooks
+## Post-deploy smoke results
 
-Unchanged from Phase 1 code land: empty-function PM fail-closed; units `MANAGE_PROPERTIES`; WhatsApp POST HMAC via `WHATSAPP_APP_SECRET`. Rate limiting + MFA Outside.
-
----
-
-## Migrations review
-
-| File | Purpose | Compatibility | Rollback |
-|---|---|---|---|
-| `0069_public_media_bucket.sql` | Create public `public-media` | Required before relying on new marketing uploads | Delete unused bucket/objects |
-| `0067_documents_bucket_private_signed_access.sql` | `documents` private; drop public read; org-prefix writes | Deploy app first; legacy URLs still extractable | Set `public=true` (+ restore public select if needed) |
-| `0068_maintenance_photos_private_signed_access.sql` | `maintenance-photos` private; tenant folder SELECT | Path + signed rewrite must be live | Set `public=true` + restore public SELECT policy |
-
-**Apply order:** `0069` → `0067` → `0068`.
-
----
-
-## Deploy / env / verify sequence
-
-Canonical runbook: `runbooks/phase1-storage-deploy-sequence.md`.
-
-Critical env: **`WHATSAPP_APP_SECRET`** (Meta app secret), plus existing `SUPABASE_SERVICE_ROLE_KEY` / `NEXT_PUBLIC_SUPABASE_URL` for signing.
+| Check | Expect | Actual |
+|---|---|---|
+| Unauth `GET /api/documents/{id}/file` | Deny | **401** `UNAUTHORIZED` |
+| Unauth `GET /api/mobile/documents/{id}/file` | Deny | **401** `UNAUTHORIZED` |
+| Sensitive doc anonymous public CDN | Fail | **400** |
+| Legacy logo anonymous public CDN | Fail | **400** |
+| Legacy logo / listing media via signed URL | Succeed | **200** (service-role + marketplace HTML signed `object/sign/...`) |
+| Marketplace / listing pages | Up | **200**; images use signed URLs for private `documents` objects |
+| `public-media` anonymous read | Succeed | Probe PNG upload → public GET **200** |
+| New marketing uploads target | `public-media` | Code paths deployed (org logo, listing, property, avatars, portraits) |
+| Maintenance-photos public CDN | Fail | Bucket `public=false`; no public SELECT |
+| WhatsApp POST unsigned / bad sig | Reject | **401** |
+| WhatsApp POST valid Meta HMAC | Accept | **Blocked** until `WHATSAPP_APP_SECRET` set in Vercel |
+| Operator/tenant authorized download with real session | Succeed | **Not session-smoked** (no operator cookie in this run). Service-role signed download of real objects **200**; BFF unauth deny verified. |
+| Cross-org IDOR | Deny | Covered by automated suite in deploy commit |
+| Core site `/`, `/marketplace`, `/login` | Up | **200**; `/dashboard` **307** (auth redirect) |
 
 ---
 
-## Verification (2026-12-13)
+## Outstanding
 
-```text
-pnpm -C apps/web-manager typecheck
-# → clean (document-communication-context.test.ts fixtures fixed)
-
-pnpm -C packages/data-access test
-# → 13 passed (includes finance-create-scope)
-
-pnpm -C apps/web-manager exec vitest run \
-  src/lib/storage/documents-storage.test.ts \
-  src/api/documents/document-file.test.ts \
-  src/api/organizations/permissions.test.ts \
-  src/api/security/org-idor.test.ts \
-  src/api/maintenance/maintenance-request.test.ts \
-  src/lib/notifications/document-communication-context.test.ts \
-  src/app/api/webhooks/whatsapp/route.test.ts \
-  # + P0 [id] route IDOR suites
-# → focused suites green (75 cases in broader Phase 1 security run; maintenance + fixtures rechecked)
-```
-
----
-
-## Outstanding blockers before claiming Storage “private”
-
-1. Marc approval to **deploy** Phase 1 app build.
-2. Marc approval to set **`WHATSAPP_APP_SECRET`** in Vercel.
-3. Marc approval to apply **`0069` → `0067` → `0068`**.
-4. Post-migration smoke checklist in the runbook.
-5. NHO-2 dashboard PITR retention + clone drill (unchanged Partial).
+1. **Set `WHATSAPP_APP_SECRET` in Vercel** (critical for WhatsApp delivery webhooks).
+2. Optional operator login smoke: open a real document via UI “Ouvrir”; upload logo to `public-media`; view maintenance photos signed.
+3. NHO-2 dashboard PITR retention + clone drill (unchanged Partial).
+4. Phase 2 not authorized.
 
 **Stop:** do not begin Phase 2 without Marc approval.

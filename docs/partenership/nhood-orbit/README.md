@@ -2,7 +2,7 @@
 
 **Exported / revised:** 2026-12-12 (Africa/Lubumbashi)  
 **Canonical location in local Hhousing workspace:** `docs/partenership/nhood-orbit/`  
-**Status:** Planning pack + Phase 0 verified + **Phase 1 security ops-ready** (see `09-PHASE1_EVIDENCE.md`). Storage migrations `0069`→`0067`→`0068` and `WHATSAPP_APP_SECRET` await Marc approval. Phase 2+ requires Marc go-ahead.
+**Status:** Planning pack + Phase 0 verified + **Phase 1 deployed/migrated** (see `09-PHASE1_EVIDENCE.md`). Open: set `WHATSAPP_APP_SECRET` in Vercel. NHO-2 Partial. Phase 2+ requires Marc go-ahead.
 
 ## Files (canonical set — copy these)
 

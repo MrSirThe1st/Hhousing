@@ -9,8 +9,14 @@ Use this file as the first project memory source before searching the codebase.
 - Tests: `pnpm -C packages/data-access test` (invoice + finance scope suites).
 
 ## 2026-12-13
+- Type: Deploy + Config
+- Description: Phase 1 Storage deploy executed under Marc approval. Confirmed WAL backup signals; applied `0069` then synced `0067`/`0068` (documents/maintenance-photos already private); pushed `fbb656c` to main (Vercel production live). Smoke: unauth document routes 401; public CDN denied; signed legacy media 200; marketplace images signed; public-media probe 200; WhatsApp unsigned 401. `WHATSAPP_APP_SECRET` unavailable to agent — manual Vercel env required. NHO-2 remains Partial. No Phase 2.
+- Impact: live Storage buckets; production web-manager; `09-PHASE1_EVIDENCE.md`; backlog statuses; ordered migration runner script.
+- Tests: production smoke as recorded in evidence; prior vitest/typecheck green for Phase 1 commit.
+
+## 2026-12-13
 - Type: API + Frontend + Security
-- Description: Phase 1 operational readiness before Storage privatisation. Audited documents/maintenance-photos consumers; split intentional public media to prepared `public-media` bucket (`0069`); signed display resolution for legacy documents media; maintenance photo path validation + operator POST signing; createPayment/createExpense SQL org joins; fixed document-communication-context TS fixtures; deploy runbook with WHATSAPP_APP_SECRET sequence. Migrations not applied.
+- Description: Phase 1 operational readiness before Storage privatisation. Audited documents/maintenance-photos consumers; split intentional public media to prepared `public-media` bucket (`0069`); signed display resolution for legacy documents media; maintenance photo path validation + operator POST signing; createPayment/createExpense SQL org joins; fixed document-communication-context TS fixtures; deploy runbook with WHATSAPP_APP_SECRET sequence.
 - Impact: public-media helpers/uploads; listing/marketplace/org/email/mobile lease media resolve; maintenance parsePhotoUrls; payments/expenses repos; `0067`/`0068`/`0069`; `09-PHASE1_EVIDENCE.md`; backlog; `runbooks/phase1-storage-deploy-sequence.md`.
 - Tests: web-manager typecheck clean; data-access 13 passed; focused Phase 1 security/vitest suites green.
 
