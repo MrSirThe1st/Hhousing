@@ -2,7 +2,7 @@
 
 **Exported / revised:** 2026-12-12 (Africa/Lubumbashi)  
 **Canonical location in local Hhousing workspace:** `docs/partenership/nhood-orbit/`  
-**Status:** Planning pack + Phase 0 verified + Phase 1 closed + **Phase 2 ledger-primary complete** (see `10-PHASE2_EVIDENCE.md`). `0071`/`0072` applied; backfill reconciled. Outstanding: WhatsApp App Secret deferred; NHO-2 Partial. Remaining Phase 3 requires Marc go-ahead.
+**Status:** Planning pack + Phase 0–2 closed + **Phase 3 complete** (see `11-PHASE3_EVIDENCE.md`). `0073`–`0079` applied. Outstanding: WhatsApp deferred; NHO-2 Partial. Phase 4 not started (Marc gate).
 
 ## Files (canonical set — copy these)
 
@@ -19,6 +19,7 @@
 | `08-PHASE0_VERIFICATION.md` | Phase 0 verification results (NHO-0…6) |
 | `09-PHASE1_EVIDENCE.md` | Phase 1 security implementation evidence (NHO-40/41/42/55) |
 | `10-PHASE2_EVIDENCE.md` | Phase 2 ledger-primary evidence (NHO-20–24 + void slice); `0071`/`0072` + backfill 2026-12-14 |
+| `11-PHASE3_EVIDENCE.md` | Phase 3 leases/invoices/FX evidence (NHO-30–36); `0073`–`0079` prepared not applied |
 | `runbooks/phase1-storage-deploy-sequence.md` | Deploy / env / migration / post-verify sequence for Storage privatisation |
 | `runbooks/vendor-backup-restore.md` | NHO-2 non-destructive backup/PITR runbook |
 

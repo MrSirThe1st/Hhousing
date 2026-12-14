@@ -3,9 +3,15 @@
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Payment, PaymentKind, PaymentStatus } from "@hhousing/domain";
+import type {
+  ExchangeRateQuotation,
+  Payment,
+  PaymentKind,
+  PaymentMethod,
+  PaymentStatus
+} from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
-import { postWithAuth, patchWithAuth } from "../lib/api-client";
+import { getWithAuth, postWithAuth, patchWithAuth } from "../lib/api-client";
 import UniversalLoadingState from "./universal-loading-state";
 import ResponsiveTable from "./responsive-table";
 import {
@@ -44,12 +50,21 @@ const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   other: "Autre"
 };
 
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Espèces",
+  bank_transfer: "Virement",
+  mobile_money: "Mobile Money",
+  card: "Carte",
+  other: "Autre"
+};
+
 type PaymentFormState = {
   leaseId: string;
   amount: string;
   currencyCode: string;
   dueDate: string;
   note: string;
+  paymentMethod: PaymentMethod | "";
 };
 
 type PaymentManagementPanelProps = {
@@ -84,12 +99,21 @@ export default function PaymentManagementPanel({
     amount: "",
     currencyCode: "CDF",
     dueDate: new Date().toISOString().substring(0, 10),
-    note: ""
+    note: "",
+    paymentMethod: ""
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [markingPaid, setMarkingPaid] = useState<string | null>(null);
+  const [fxPrompt, setFxPrompt] = useState<{
+    paymentId: string;
+    paymentCurrency: string;
+    invoiceCurrency: string;
+    rates: ExchangeRateQuotation[];
+    defaultRateId: string | null;
+    selectedRateId: string;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -262,7 +286,8 @@ export default function PaymentManagementPanel({
       amount,
       currencyCode: paymentForm.currencyCode.trim().toUpperCase(),
       dueDate: paymentForm.dueDate,
-      note: paymentForm.note.trim() || null
+      note: paymentForm.note.trim() || null,
+      paymentMethod: paymentForm.paymentMethod || null
     });
 
     if (!result.success) {
@@ -281,7 +306,8 @@ export default function PaymentManagementPanel({
       amount: "",
       currencyCode: "CDF",
       dueDate: new Date().toISOString().substring(0, 10),
-      note: ""
+      note: "",
+      paymentMethod: ""
     });
     setShowRecordForm(false);
     setMessage("Paiement enregistré avec succès.");
@@ -289,12 +315,16 @@ export default function PaymentManagementPanel({
     router.refresh();
   }
 
-  async function handleMarkPaid(paymentId: string): Promise<void> {
+  async function submitMarkPaid(
+    paymentId: string,
+    exchangeRateId?: string | null
+  ): Promise<void> {
     setMarkingPaid(paymentId);
     setError(null);
 
     const result = await patchWithAuth<Payment>(`/api/payments/${paymentId}`, {
-      paidDate: new Date().toISOString().substring(0, 10)
+      paidDate: new Date().toISOString().substring(0, 10),
+      ...(exchangeRateId ? { exchangeRateId } : {})
     });
 
     if (!result.success) {
@@ -309,7 +339,49 @@ export default function PaymentManagementPanel({
 
     setMessage("Paiement marqué comme payé.");
     setMarkingPaid(null);
+    setFxPrompt(null);
     router.refresh();
+  }
+
+  async function handleMarkPaid(paymentId: string): Promise<void> {
+    setError(null);
+    const payment = payments.find((row) => row.id === paymentId);
+    if (!payment) {
+      setError("Paiement introuvable.");
+      return;
+    }
+
+    const lease = leases.find((row) => row.id === payment.leaseId);
+    const invoiceCurrency = lease?.currencyCode ?? null;
+
+    if (invoiceCurrency && invoiceCurrency !== payment.currencyCode) {
+      const paidDate = new Date().toISOString().substring(0, 10);
+      const ratesResult = await getWithAuth<{
+        rates: ExchangeRateQuotation[];
+        defaultRateId: string | null;
+      }>(
+        `/api/exchange-rates?fromCurrency=${encodeURIComponent(payment.currencyCode)}&toCurrency=${encodeURIComponent(invoiceCurrency)}&asOfDate=${paidDate}`
+      );
+
+      if (
+        ratesResult.success &&
+        ratesResult.data.rates.length > 0
+      ) {
+        const defaultId =
+          ratesResult.data.defaultRateId ?? ratesResult.data.rates[0]?.id ?? "";
+        setFxPrompt({
+          paymentId,
+          paymentCurrency: payment.currencyCode,
+          invoiceCurrency,
+          rates: ratesResult.data.rates,
+          defaultRateId: ratesResult.data.defaultRateId,
+          selectedRateId: defaultId
+        });
+        return;
+      }
+    }
+
+    await submitMarkPaid(paymentId);
   }
 
   const canCreatePayment = activeLeases.length > 0;
@@ -339,6 +411,53 @@ export default function PaymentManagementPanel({
 
   return (
     <div className="space-y-6 p-8">
+      {fxPrompt ? (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#010a19]/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
+            <h2 className="text-base font-semibold text-[#010a19]">Taux de change</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Paiement en {fxPrompt.paymentCurrency} vers facture {fxPrompt.invoiceCurrency}.
+              Taux par défaut = dernier taux applicable ≤ date de paiement.
+            </p>
+            <label className="mt-4 block text-xs font-medium text-slate-600">
+              Taux applicable
+              <select
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                value={fxPrompt.selectedRateId}
+                onChange={(event) =>
+                  setFxPrompt({ ...fxPrompt, selectedRateId: event.target.value })
+                }
+              >
+                {fxPrompt.rates.map((rate) => (
+                  <option key={rate.id} value={rate.id}>
+                    1 {rate.baseCurrency} = {rate.rate} {rate.quoteCurrency} (effet{" "}
+                    {rate.effectiveDate}
+                    {rate.id === fxPrompt.defaultRateId ? " · défaut" : ""})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700"
+                onClick={() => setFxPrompt(null)}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="rounded-lg bg-[#0063fe] px-3 py-2 text-sm font-semibold text-white"
+                onClick={() =>
+                  void submitMarkPaid(fxPrompt.paymentId, fxPrompt.selectedRateId)
+                }
+              >
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {sideOperationBusy ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
           <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
@@ -504,6 +623,25 @@ export default function PaymentManagementPanel({
               disabled={!canCreatePayment}
             />
           </div>
+
+          <select
+            value={paymentForm.paymentMethod}
+            onChange={(e) =>
+              setPaymentForm((prev) => ({
+                ...prev,
+                paymentMethod: e.target.value as PaymentMethod | ""
+              }))
+            }
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white md:max-w-xs"
+            disabled={!canCreatePayment}
+          >
+            <option value="">Mode de paiement (optionnel)</option>
+            {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+              <option key={method} value={method}>
+                {PAYMENT_METHOD_LABELS[method]}
+              </option>
+            ))}
+          </select>
 
           <button
             type="submit"
@@ -674,6 +812,16 @@ export default function PaymentManagementPanel({
                     render: (payment) => (
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[payment.status] ?? "bg-gray-100 text-gray-500"}`}>
                         {STATUS_LABELS[payment.status] ?? payment.status}
+                      </span>
+                    )
+                  },
+                  {
+                    header: "Mode",
+                    render: (payment) => (
+                      <span className="text-gray-500 text-xs">
+                        {payment.paymentMethod
+                          ? PAYMENT_METHOD_LABELS[payment.paymentMethod]
+                          : "—"}
                       </span>
                     )
                   },

@@ -47,7 +47,8 @@ vi.mock("../../shared", async () => {
       getTenantById: vi.fn().mockResolvedValue(null)
     }),
     createInvoiceRepo: () => ({
-      syncInvoiceForPaidPayment: vi.fn().mockResolvedValue(undefined),
+      syncInvoiceForPaidPayment: vi.fn().mockResolvedValue({ unmatched: true, invoice: null, appliedAmount: 0, creditCreatedAmount: 0, creditConsumedAmount: 0, allocationStatus: "unapplied", reason: "INVOICE_NOT_ISSUED" }),
+      allocatePaymentToInvoice: vi.fn().mockResolvedValue({ unmatched: true, invoice: null, appliedAmount: 0, creditCreatedAmount: 0, creditConsumedAmount: 0, allocationStatus: "unapplied", reason: "INVOICE_NOT_ISSUED" }),
       markInvoiceEmailSent: vi.fn().mockResolvedValue(undefined),
       markInvoiceEmailFailed: vi.fn().mockResolvedValue(undefined)
     }),

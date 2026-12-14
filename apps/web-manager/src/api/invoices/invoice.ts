@@ -2,15 +2,18 @@ import type {
   ApiResult,
   AuthSession,
   GetInvoiceDetailOutput,
+  IssueInvoiceOutput,
   ListInvoicesOutput,
   VoidInvoiceOutput
 } from "@hhousing/api-contracts";
 import {
   Permission,
+  parseIssueInvoiceInput,
   parseListInvoicesFilter,
   parseVoidInvoiceInput
 } from "@hhousing/api-contracts";
-import type { InvoiceRepository } from "@hhousing/data-access";
+import { buildPeriodInvoiceDraft, resolveMonthlyRentForPeriod } from "@hhousing/domain";
+import type { InvoiceRepository, TenantLeaseRepository } from "@hhousing/data-access";
 import { logOperatorAuditEvent } from "../audit-log";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import type { TeamPermissionRepository } from "../organizations/permissions";
@@ -201,4 +204,194 @@ export async function voidInvoice(
       }
     }
   };
+}
+
+export interface IssueInvoiceRequest {
+  body: unknown;
+  session: AuthSession | null;
+}
+
+export interface IssueInvoiceResponse {
+  status: number;
+  body: ApiResult<IssueInvoiceOutput>;
+}
+
+export interface IssueInvoiceDeps {
+  repository: InvoiceRepository;
+  leaseRepository: TenantLeaseRepository;
+  teamFunctionsRepository: TeamPermissionRepository;
+  createLedgerPublicId: () => string;
+  /** Override for tests; defaults to UTC today. */
+  todayIsoDate?: () => string;
+}
+
+/**
+ * NHO-30 issue-before-collect. Persists invoice + lines and posts (or links)
+ * the ledger charge. Requires migration 0073 applied in the target DB.
+ */
+export async function issueInvoice(
+  request: IssueInvoiceRequest,
+  deps: IssueInvoiceDeps
+): Promise<IssueInvoiceResponse> {
+  const sessionResult = requireOperatorSession(request.session);
+  if (!sessionResult.success) {
+    return { status: mapErrorCodeToHttpStatus(sessionResult.code), body: sessionResult };
+  }
+
+  const permissionResult = await requirePermission(
+    sessionResult.data,
+    Permission.RECORD_PAYMENT,
+    deps.teamFunctionsRepository,
+    true
+  );
+  if (!permissionResult.success) {
+    return { status: 403, body: permissionResult };
+  }
+
+  const parsed = parseIssueInvoiceInput(
+    request.body,
+    sessionResult.data.organizationId
+  );
+  if (!parsed.success) {
+    return { status: mapErrorCodeToHttpStatus(parsed.code), body: parsed };
+  }
+
+  const lease = await deps.leaseRepository.getLeaseById(
+    parsed.data.leaseId,
+    sessionResult.data.organizationId
+  );
+  if (!lease) {
+    return {
+      status: 404,
+      body: { success: false, code: "NOT_FOUND", error: "Lease not found" }
+    };
+  }
+
+  const chargeTemplates = await deps.leaseRepository.listLeaseChargeTemplates(
+    lease.id,
+    sessionResult.data.organizationId
+  );
+
+  // NHO-34: resolve rent from effective-dated terms for the period (history preserved).
+  let monthlyRent = lease.monthlyRentAmount;
+  try {
+    const terms = await deps.leaseRepository.listLeaseEconomicTerms(
+      lease.id,
+      sessionResult.data.organizationId
+    );
+    monthlyRent = resolveMonthlyRentForPeriod({
+      period: parsed.data.period,
+      fallbackMonthlyRent: lease.monthlyRentAmount,
+      terms
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "LEASE_ECONOMIC_TERMS_SCHEMA_NOT_READY") {
+      // 0077 not applied — fall back to leases.monthly_rent_amount for draft build.
+      // Amend API itself returns 503; issuance remains usable with current lease rent.
+      monthlyRent = lease.monthlyRentAmount;
+    } else {
+      throw error;
+    }
+  }
+
+  let draft;
+  try {
+    draft = buildPeriodInvoiceDraft({
+      monthlyRent,
+      currencyCode: lease.currencyCode,
+      dueDay: lease.dueDayOfMonth,
+      period: parsed.data.period,
+      chargeTemplates
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "INVALID_DRAFT";
+    return {
+      status: 400,
+      body: { success: false, code: "VALIDATION_ERROR", error: message }
+    };
+  }
+
+  const issueDate =
+    parsed.data.issueDate ??
+    (deps.todayIsoDate ? deps.todayIsoDate() : new Date().toISOString().slice(0, 10));
+
+  try {
+    const result = await deps.repository.issueInvoice({
+      organizationId: sessionResult.data.organizationId,
+      leaseId: lease.id,
+      period: parsed.data.period,
+      issueDate,
+      dueDate: draft.dueDate,
+      currencyCode: draft.currencyCode,
+      totalAmount: draft.totalAmount,
+      lines: draft.lines,
+      createLedgerPublicId: deps.createLedgerPublicId,
+      createdByUserId: sessionResult.data.userId
+    });
+
+    await logOperatorAuditEvent({
+      organizationId: sessionResult.data.organizationId,
+      actorMemberId:
+        sessionResult.data.memberships.find(
+          (membership) => membership.organizationId === sessionResult.data.organizationId
+        )?.id ?? null,
+      actionKey: "operations.invoice.issued",
+      entityType: "invoice",
+      entityId: result.invoice.id,
+      metadata: {
+        period: parsed.data.period,
+        totalAmount: result.invoice.totalAmount,
+        legacyChargeLinked: result.legacyChargeLinked,
+        ledgerChargeEventId: result.ledgerChargeEventId
+      }
+    });
+
+    return {
+      status: 201,
+      body: {
+        success: true,
+        data: {
+          invoice: result.invoice,
+          legacyChargeLinked: result.legacyChargeLinked,
+          ledgerChargeEventId: result.ledgerChargeEventId
+        }
+      }
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "INVOICE_ALREADY_ISSUED_FOR_PERIOD") {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          code: "CONFLICT",
+          error: "Invoice already issued for this lease period"
+        }
+      };
+    }
+    if (message === "LEASE_NOT_FOUND") {
+      return {
+        status: 404,
+        body: { success: false, code: "NOT_FOUND", error: "Lease not found" }
+      };
+    }
+    // Migration 0073 not applied yet — surface a clear operator-facing error.
+    if (
+      /ledger_charge_event_id|legacy_charge_linked|invoice_line_items/i.test(message) ||
+      /column .* does not exist/i.test(message) ||
+      /relation .* does not exist/i.test(message)
+    ) {
+      return {
+        status: 503,
+        body: {
+          success: false,
+          code: "INTERNAL_ERROR",
+          error:
+            "Invoice issue requires migration 0073 (apply before deploy). Contact platform ops."
+        }
+      };
+    }
+    throw error;
+  }
 }

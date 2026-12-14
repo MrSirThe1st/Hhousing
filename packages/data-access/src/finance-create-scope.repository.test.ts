@@ -3,8 +3,11 @@
  * Mocks the query client only — no database connection.
  */
 
-import { describe, it, expect, vi } from "vitest";
-import { createPostgresPaymentRepository } from "./payments/postgres-payment.repository";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  __resetPaymentsPaymentMethodColumnProbeForTests,
+  createPostgresPaymentRepository
+} from "./payments/postgres-payment.repository";
 import { createPostgresExpenseRepository } from "./expenses/postgres-expense.repository";
 import type { PaymentQueryable } from "./payments/postgres-payment.repository";
 import type { ExpenseQueryable } from "./expenses/postgres-expense.repository";
@@ -13,7 +16,11 @@ function makeQueryable(
   response: { rows: unknown[]; rowCount?: number } | Error
 ): PaymentQueryable & ExpenseQueryable {
   return {
-    query: vi.fn(async () => {
+    query: vi.fn(async (text: string) => {
+      // 0078 probe — treat column as absent unless the test asserts method writes.
+      if (/information_schema\.columns/i.test(text) && /payment_method/i.test(text)) {
+        return { rows: [], rowCount: 0 };
+      }
       if (response instanceof Error) {
         throw response;
       }
@@ -21,6 +28,10 @@ function makeQueryable(
     })
   };
 }
+
+beforeEach(() => {
+  __resetPaymentsPaymentMethodColumnProbeForTests();
+});
 
 function makePaymentRow() {
   return {
@@ -83,8 +94,9 @@ describe("createPayment — lease org scope", () => {
     });
 
     expect(payment.id).toBe("pay_1");
-    expect(client.query).toHaveBeenCalledTimes(1);
-    const sql = String(client.query.mock.calls[0][0]);
+    expect(payment.paymentMethod).toBeNull();
+    expect(client.query).toHaveBeenCalledTimes(2); // 0078 column probe + insert
+    const sql = String(client.query.mock.calls[1][0]);
     expect(sql).toContain("from leases l");
     expect(sql).toContain("l.organization_id = $2");
     expect(sql).toContain("l.tenant_id = $4");

@@ -14,7 +14,9 @@ export type LedgerCategoryCode =
   | "writeoff_adjustment"
   | "other_adjustment"
   | "liability_correction"
-  | "operating_expense_charge";
+  | "operating_expense_charge"
+  | "fx_gain"
+  | "fx_loss";
 
 export type LedgerAccountCode = "tenant_receivable" | "deposit_liability" | "operating_expense";
 

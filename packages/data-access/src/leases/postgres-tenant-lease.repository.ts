@@ -1,10 +1,24 @@
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { getSharedPool } from "../pg-pool";
-import type { Lease, LeaseChargeFrequency, LeaseChargeType, LeaseSigningMethod, LeaseMoveInMode, MoveOut, MoveOutCharge, MoveOutInspection, Tenant } from "@hhousing/domain";
+import type {
+  Lease,
+  LeaseChargeFrequency,
+  LeaseChargeTemplate,
+  LeaseChargeType,
+  LeaseEconomicTerm,
+  LeaseSigningMethod,
+  LeaseMoveInMode,
+  MoveOut,
+  MoveOutCharge,
+  MoveOutInspection,
+  Tenant
+} from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
 import { readDatabaseEnv, type DatabaseEnvSource } from "../database/database-env";
 import { normalizeTenantPhoneNumber } from "../phone/normalize-phone";
 import type {
+  AmendLeaseEconomicsRecordInput,
+  AmendLeaseEconomicsRecordOutput,
   CreateLeaseChargeRecordInput,
   CreateTenantRecordInput,
   CreateLeaseRecordInput,
@@ -23,6 +37,18 @@ import type {
   UpsertMoveOutRecordInput,
   TenantLeaseRepository
 } from "./tenant-lease-record.types";
+
+interface LeaseEconomicTermRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  lease_id: string;
+  effective_date: string | Date;
+  monthly_rent_amount: string | number;
+  currency_code: string;
+  created_by_user_id: string | null;
+  created_at: Date | string;
+  note: string | null;
+}
 
 interface TenantRow extends QueryResultRow {
   id: string;
@@ -75,6 +101,16 @@ interface LeaseRow extends QueryResultRow {
 
 interface LeaseChargeRow extends QueryResultRow {
   id: string;
+  organization_id?: string;
+  lease_id?: string;
+  label?: string;
+  charge_type?: string;
+  amount?: string | number;
+  currency_code?: string;
+  frequency?: string;
+  start_date?: string | Date;
+  end_date?: string | Date | null;
+  created_at?: string | Date;
 }
 
 interface LeaseWithTenantRow extends LeaseRow {
@@ -234,6 +270,28 @@ function mapTenant(row: TenantRow): Tenant {
   };
 }
 
+function mapLeaseEconomicTerm(row: LeaseEconomicTermRow): LeaseEconomicTerm {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    leaseId: row.lease_id,
+    effectiveDate: toIsoDate(row.effective_date),
+    monthlyRentAmount: toNumber(row.monthly_rent_amount),
+    currencyCode: row.currency_code,
+    createdByUserId: row.created_by_user_id,
+    createdAtIso: toIso(row.created_at),
+    note: row.note
+  };
+}
+
+function isLeaseEconomicTermsSchemaMissing(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    /lease_economic_terms/i.test(message)
+    && (/does not exist/i.test(message) || /undefined_table/i.test(message))
+  ) || /relation ["']?public\.lease_economic_terms["']? does not exist/i.test(message);
+}
+
 function mapLease(row: LeaseRow): Lease {
   return {
     id: row.id,
@@ -259,6 +317,22 @@ function mapLease(row: LeaseRow): Lease {
     signingMethod: row.signing_method,
     activatedAtIso: row.activated_at ? toIso(row.activated_at) : null,
     createdAtIso: toIso(row.created_at)
+  };
+}
+
+function mapLeaseChargeTemplate(row: LeaseChargeRow): LeaseChargeTemplate {
+  return {
+    id: row.id,
+    organizationId: row.organization_id ?? "",
+    leaseId: row.lease_id ?? "",
+    label: row.label ?? "",
+    chargeType: (row.charge_type ?? "other") as LeaseChargeType,
+    amount: toNumber(row.amount ?? 0),
+    currencyCode: row.currency_code ?? "",
+    frequency: (row.frequency ?? "one_time") as LeaseChargeFrequency,
+    startDate: toIsoDate(row.start_date ?? new Date(0)),
+    endDate: row.end_date ? toIsoDate(row.end_date) : null,
+    createdAtIso: toIso(row.created_at ?? new Date(0))
   };
 }
 
@@ -1029,6 +1103,146 @@ export function createPostgresTenantLeaseRepository(
         [leaseId, organizationId]
       );
       return result.rows[0] ? mapLeaseWithTenant(result.rows[0]) : null;
+    },
+
+    async listLeaseChargeTemplates(
+      leaseId: string,
+      organizationId: string
+    ): Promise<LeaseChargeTemplate[]> {
+      const result = await client.query<LeaseChargeRow>(
+        `select
+           id, organization_id, lease_id, label, charge_type,
+           amount, currency_code, frequency, start_date, end_date, created_at
+         from lease_charge_templates
+         where lease_id = $1 and organization_id = $2
+         order by created_at asc, id asc`,
+        [leaseId, organizationId]
+      );
+      return result.rows.map(mapLeaseChargeTemplate);
+    },
+
+    async listLeaseEconomicTerms(
+      leaseId: string,
+      organizationId: string
+    ): Promise<LeaseEconomicTerm[]> {
+      try {
+        const result = await client.query<LeaseEconomicTermRow>(
+          `select
+             id, organization_id, lease_id, effective_date,
+             monthly_rent_amount, currency_code, created_by_user_id, created_at, note
+           from lease_economic_terms
+           where lease_id = $1 and organization_id = $2
+           order by effective_date desc, created_at desc`,
+          [leaseId, organizationId]
+        );
+        return result.rows.map(mapLeaseEconomicTerm);
+      } catch (error) {
+        if (isLeaseEconomicTermsSchemaMissing(error)) {
+          throw new Error("LEASE_ECONOMIC_TERMS_SCHEMA_NOT_READY");
+        }
+        throw error;
+      }
+    },
+
+    async amendLeaseEconomics(
+      input: AmendLeaseEconomicsRecordInput
+    ): Promise<AmendLeaseEconomicsRecordOutput> {
+      try {
+        return await withTransaction(transactionCapableClient, async (queryable) => {
+          const leaseResult = await queryable.query<LeaseRow>(
+            `select
+               id, organization_id, unit_id, tenant_id,
+               start_date, end_date, monthly_rent_amount, currency_code,
+               term_type, fixed_term_months, auto_renew_to_monthly,
+               payment_frequency, payment_start_date, due_day_of_month, deposit_amount,
+               move_in_mode, deposit_settled_externally, deposit_settled_note,
+               status, signed_at, signing_method, activated_at, created_at
+             from leases
+             where id = $1 and organization_id = $2
+             limit 1`,
+            [input.leaseId, input.organizationId]
+          );
+          const leaseRow = leaseResult.rows[0];
+          if (!leaseRow) {
+            throw new Error("LEASE_NOT_FOUND");
+          }
+
+          const termInsert = await queryable.query<LeaseEconomicTermRow>(
+            `insert into lease_economic_terms (
+               id, organization_id, lease_id, effective_date,
+               monthly_rent_amount, currency_code, created_by_user_id, note
+             ) values ($1, $2, $3, $4, $5, $6, $7, $8)
+             returning
+               id, organization_id, lease_id, effective_date,
+               monthly_rent_amount, currency_code, created_by_user_id, created_at, note`,
+            [
+              input.id,
+              input.organizationId,
+              input.leaseId,
+              input.effectiveDate,
+              input.monthlyRentAmount,
+              leaseRow.currency_code,
+              input.createdByUserId,
+              input.note
+            ]
+          );
+          const term = mapLeaseEconomicTerm(termInsert.rows[0]);
+
+          // Policy: leases.monthly_rent_amount always mirrors latest term by effective_date.
+          const latestResult = await queryable.query<{
+            monthly_rent_amount: string | number;
+          }>(
+            `select monthly_rent_amount
+             from lease_economic_terms
+             where lease_id = $1 and organization_id = $2
+             order by effective_date desc, created_at desc
+             limit 1`,
+            [input.leaseId, input.organizationId]
+          );
+          const latestRent = latestResult.rows[0]?.monthly_rent_amount;
+          if (latestRent === undefined) {
+            throw new Error("LEASE_ECONOMIC_TERM_MISSING");
+          }
+
+          const updatedLeaseResult = await queryable.query<LeaseRow>(
+            `update leases
+             set monthly_rent_amount = $1
+             where id = $2 and organization_id = $3
+             returning
+               id, organization_id, unit_id, tenant_id,
+               start_date, end_date, monthly_rent_amount, currency_code,
+               term_type, fixed_term_months, auto_renew_to_monthly,
+               payment_frequency, payment_start_date, due_day_of_month, deposit_amount,
+               move_in_mode, deposit_settled_externally, deposit_settled_note,
+               status, signed_at, signing_method, activated_at, created_at`,
+            [latestRent, input.leaseId, input.organizationId]
+          );
+          const updatedLease = updatedLeaseResult.rows[0];
+          if (!updatedLease) {
+            throw new Error("LEASE_NOT_FOUND");
+          }
+
+          return {
+            term,
+            lease: mapLease(updatedLease)
+          };
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === "LEASE_NOT_FOUND") {
+          throw error;
+        }
+        if (
+          error instanceof Error
+          && /unique|duplicate/i.test(error.message)
+          && /lease_economic_terms|effective_date/i.test(error.message)
+        ) {
+          throw new Error("LEASE_ECONOMIC_TERM_EFFECTIVE_DATE_EXISTS");
+        }
+        if (isLeaseEconomicTermsSchemaMissing(error)) {
+          throw new Error("LEASE_ECONOMIC_TERMS_SCHEMA_NOT_READY");
+        }
+        throw error;
+      }
     },
 
     async getLatestLedgerEventId(organizationId: string): Promise<number | null> {

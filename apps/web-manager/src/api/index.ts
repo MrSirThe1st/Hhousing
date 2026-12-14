@@ -110,6 +110,12 @@ export {
   type ListLeasesResponse
 } from "./leases/lease";
 export {
+  amendLeaseEconomics,
+  type AmendLeaseEconomicsDeps,
+  type AmendLeaseEconomicsRequest,
+  type AmendLeaseEconomicsResponse
+} from "./leases/amend-lease-economics";
+export {
   createPayment,
   markPaymentPaid,
   listPayments,
@@ -129,6 +135,7 @@ export {
   listInvoices,
   getInvoiceDetail,
   voidInvoice,
+  issueInvoice,
   type ListInvoicesDeps,
   type ListInvoicesRequest,
   type ListInvoicesResponse,
@@ -137,8 +144,17 @@ export {
   type GetInvoiceDetailResponse,
   type VoidInvoiceDeps,
   type VoidInvoiceRequest,
-  type VoidInvoiceResponse
+  type VoidInvoiceResponse,
+  type IssueInvoiceDeps,
+  type IssueInvoiceRequest,
+  type IssueInvoiceResponse
 } from "./invoices/invoice";
+export {
+  getArrearsAging,
+  type GetArrearsAgingDeps,
+  type GetArrearsAgingRequest,
+  type GetArrearsAgingResponse
+} from "./invoices/arrears-aging";
 export {
   createExpense,
   deleteExpense,

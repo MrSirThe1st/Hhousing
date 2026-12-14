@@ -23,6 +23,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     sourceLeaseChargeTemplateId: null,
     isInitialCharge: false,
     chargePeriod: "2026-04",
+    paymentMethod: null,
     createdAtIso: "2026-04-01T00:00:00.000Z",
     ...overrides
   };
@@ -75,6 +76,7 @@ describe("reconcileLeaseDualRun", () => {
       postEntry: vi.fn(),
       postEntries: vi.fn(),
       findBySource: vi.fn(),
+      findBySourcePrefix: vi.fn(),
       findPostedByPaymentId: vi.fn(),
       getLatestEventId: vi.fn(),
       sumLeaseReceivableBalance: vi.fn().mockResolvedValue({
@@ -127,6 +129,7 @@ describe("reconcileLeaseDualRun", () => {
       postEntry: vi.fn(),
       postEntries: vi.fn(),
       findBySource: vi.fn(),
+      findBySourcePrefix: vi.fn(),
       findPostedByPaymentId: vi.fn(),
       getLatestEventId: vi.fn(),
       sumLeaseReceivableBalance: vi.fn().mockResolvedValue({

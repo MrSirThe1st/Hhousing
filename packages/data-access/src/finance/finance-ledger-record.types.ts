@@ -144,6 +144,13 @@ export interface FinanceLedgerRepository {
     sourceId: string
   ): Promise<PostedLedgerEntry[]>;
 
+  /** Exact source_id or prefix match (e.g. invoice charge lines `{id}:charge:%`). */
+  findBySourcePrefix(
+    organizationId: string,
+    sourceType: string,
+    sourceIdPrefix: string
+  ): Promise<PostedLedgerEntry[]>;
+
   findPostedByPaymentId(
     organizationId: string,
     paymentId: string

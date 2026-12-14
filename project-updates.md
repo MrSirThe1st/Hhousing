@@ -3,6 +3,54 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-14
+- Type: Feature + Deploy
+- Description: Phase 3 operational readiness + controlled deploy. Pre-checks: WAL OK; legacy period invoice link exact match 1/1 (0 mismatches); money backfill dry-run PASS (0 ledger rewrites); concurrent issue/create/recurring AR guarded by skip-charge + `invchg` advisory locks; FX reverse retains applications and uses `converted_amount`; issue posts per-line ledger categories (deposit excluded from AR). Applied `0073`–`0079`; metadata-linked 1 legacy invoice; 0079 set allocation_status on 897 payments. No Phase 4; NHO-2 Partial / WhatsApp deferred.
+- Impact: prod schema Phase 3; domain/data-access/web-manager invoice/FX/amend/aging/method; `11-PHASE3_EVIDENCE.md`; backlog Done.
+- Tests: domain 49; data-access 40; focused web-manager 18; typecheck clean; dry-run PASS.
+
+## 2026-12-14
+- Type: Fix + Docs
+- Description: Finance-auditor Phase 3 PASS WITH NOTES follow-up. `reversePaymentApplicationOnClient` no longer claws lease credit for unmatched/`unapplied` receipts when 0079 `allocation_status` is present (still claws for formerly applied payments after void unwind). Recorded auditor verdicts + residual SoT notes in `11-PHASE3_EVIDENCE.md`.
+- Impact: `postgres-invoice.repository.ts` reverse path; evidence doc.
+- Tests: data-access reverse unapplied/fully_applied cases.
+
+## 2026-12-14
+- Type: Feature + Docs
+- Description: Phase 3 close-out. Wired NHO-30 skip-charge on payment create + generate-recurring (`hasIssuedInvoiceForPeriodOnClient` → `skipChargeBecauseIssuedInvoice`) so issued-period AR is not double-posted from ops payment create. Evidence `11-PHASE3_EVIDENCE.md`; backlog NHO-30–36 marked Done (code; schema pending). Migrations `0073`–`0079` still **not** applied; no prod deploy; no Phase 4. NHO-2 Partial / WhatsApp deferred unchanged.
+- Impact: `finance-write-transaction.ts`; `hasIssuedInvoiceForPeriodOnClient` export; `11-PHASE3_EVIDENCE.md`; `04-BACKLOG.md`; nhood-orbit README.
+- Tests: domain 46; data-access 38; focused web-manager post-payment-ledger + generate-recurring 18; web-manager typecheck clean.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-33 historical FX (app code only). Domain `packages/domain/src/fx/` — scaled decimal math (no JS float), `convert`/`roundMoney`/`selectDefaultRate`, inverted-rate prevention. Org append-only rate book repo + API (`GET/POST /api/exchange-rates`, RECORD_PAYMENT). Extended NHO-31 allocate: cross-currency requires rateId or default (latest effective_date ≤ paid_date); converts; stores 0074 snapshot; lease credit/apply in invoice currency; returns `fx` settlement. Mark-paid accepts `exchangeRateId`; posts `tenant_payment` in invoice currency for converted amount when FX matched. v1 skips fx_gain/loss posts (ordinary conversion ≠ gain/loss; WOULD-fire documented when settlement disagrees with carrying conversion). Minimal UI: rate book on org settings; mark-paid rate select when payment≠lease currency. Invoice document/detail show original/rate/converted. **Depends on prepared 0074–0076 (+ prior Phase 3) — Marc must apply before prod deploy.** No migration apply/deploy. No Phase 4.
+- Impact: `packages/domain/src/fx/*`; `packages/data-access` exchange-rate + allocate; `packages/api-contracts` FX + mark-paid; `apps/web-manager` exchange-rates API/UI, mark-paid FX, invoice document.
+- Tests: domain FX 15 (suite 46); data-access FX allocate + exchange-rate (+ suite 38); web-manager FX ledger override focused; web-manager typecheck clean.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-34/35/36 Phase 3 ops finance (app code only; migrations 0077/0078 prepared NOT applied). **NHO-34:** `amendLeaseEconomics` inserts `lease_economic_terms`; documented policy sets `leases.monthly_rent_amount` to latest term by `effective_date` (history in terms; no rewrite of past invoices/payments/ledger). `issueInvoice` resolves rent via `resolveMonthlyRentForPeriod` (latest term ≤ period start). Amend returns 503 if 0077 missing. **NHO-35:** cron `GET/POST /api/internal/payments/update-overdue` (CRON_SECRET, daily vercel.json); invoice arrears aging buckets 0–30/31–60/61–90/90+ via `GET /api/invoices/arrears-aging`; page-load overdue flip kept as backup. **NHO-36:** optional `paymentMethod` on Payment + create/mark-paid (0078 probe; 503 when method set without column); light payment UI + invoice-document label. No Phase 4; no migration apply/deploy.
+- Impact: `packages/domain` rent resolve + aging; `packages/data-access` lease economic terms + payment_method + open invoice arrears; `packages/api-contracts` amend/aging/paymentMethod; `apps/web-manager` amend-economics route, update-overdue cron, arrears-aging API, payment panel, vercel.json.
+- Tests: domain 46; data-access 35; focused web-manager 29 (amend/aging/invoice/payment-method/update-overdue); web-manager typecheck clean.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-31 matched/unmatched receipt allocation (app code only). Killed lazy invent-invoice (`total_amount = payment.amount`). `allocatePaymentToInvoice` / `syncInvoiceForPaidPayment` allocate to issued invoice (or explicit `invoiceId`); partial leaves remainder; duplicate application no-ops; unmatched returns `{ unmatched: true, reason: INVOICE_NOT_ISSUED|CURRENCY_MISMATCH }` and sets `allocation_status=unapplied` when 0079 present. Mark-paid + PawaPay notify only on matched. Same-currency only (FX → NHO-33). **Depends on prepared 0073–0079 — Marc must apply before prod deploy.** No migration apply/deploy.
+- Impact: `packages/data-access/src/invoices/*`; `apps/web-manager` markPaymentPaid + complete-pawapay-deposit.
+- Tests: data-access allocate (issued/partial/duplicate/unmatched/currency); focused web-manager invoice/payment route mocks updated.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-32 invoice-path remainder (reuse Phase 2 expense/payment void helpers). `voidInvoice` unwinds `invoice_payment_applications`, restores `amount_paid` to lease credit, zeros invoice balances, voids invoice-owned ledger charge (`voidEntry`) + applied payment settlement posts; legacy-linked charges voided via payment loop. `cancelPaymentWithLedger` reverses application (or claws back void-created credit) then existing cancel+ledger void. Allocate consumes lease credit via `consumeLeaseCreditOnClient` before payment apply (`creditConsumedAmount`). **0073 assumed for ledger columns; no migration apply/deploy.** FX reverse left to NHO-33.
+- Impact: `packages/data-access/src/invoices/*`; `apps/web-manager/src/api/finance/finance-write-transaction.ts`; `post-payment-ledger` `voidLedgerEntriesForInvoice`.
+- Tests: data-access void/unwind/ledger + reverseApplication + credit consume (28); web-manager post-payment-ledger + invoice + payments route (34); web-manager typecheck clean.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-30 issue-before-collect (app code only). Domain `buildPeriodInvoiceDraft` (rent + recurring templates); `InvoiceRepository.issueInvoice` inserts invoice + `invoice_line_items`, posts ledger charge `source_type=invoice` / `source_id={invoiceId}:charge`, or LINKS legacy Phase 2 payment charge for same lease+period (`ledger_charge_event_id` + `legacy_charge_linked`) without double-post. API `POST /api/invoices` + Zod `parseIssueInvoiceInput`; minimal issue UI on invoice panel. Mark-paid remains settlement-only (guard in payment ledger caller). **Depends on prepared migrations 0073+ — Marc must apply before prod deploy.** No migration apply; NHO-31 allocate next.
+- Impact: `packages/domain/src/invoices/*`; `packages/data-access` invoice + lease charge templates list; `packages/api-contracts` issue invoice; `apps/web-manager` invoice API/route/UI + ledger mark-paid guard.
+- Tests: domain draft builder; data-access issueInvoice (new charge + legacy link); web-manager issueInvoice service (mocked repo).
+
+## 2026-12-14
 - Type: Feature
 - Description: COMPLETE ledger-primary financial cutover (Marc-approved, no prolonged dual-run). Extended finance ledger repo with void/reverse + reporting aggregates; transactional ops+ledger writes for payment/expense/recurring/cancel; fail-hard expense posts (0071 live); READ paths (revenues/expenses/reports/export/dashboard paid/owner income/move-out suggested held) read ledger with no silent payments fallback for money KPIs. Ops payments tables kept for workflow lists/status. NHO-32 void/cancel brought forward; Phase 3 invoice/FX not started.
 - Impact: `packages/data-access/src/finance/*`; `apps/web-manager/src/api/finance/*`; payment/expense/recurring routes; page data loaders; owner portal; move-out deposit context.

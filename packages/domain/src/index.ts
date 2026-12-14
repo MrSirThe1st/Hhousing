@@ -34,7 +34,15 @@ export type {
   MoveOutStatus
 } from "./entities/move-out.types";
 export type { EmailTemplate, EmailTemplateScenario } from "./entities/email-template.types";
-export type { Payment, PaymentStatus, PaymentKind, PaymentBillingFrequency } from "./entities/payment.types";
+export type {
+  Payment,
+  PaymentStatus,
+  PaymentKind,
+  PaymentBillingFrequency,
+  PaymentMethod
+} from "./entities/payment.types";
+export { PAYMENT_METHODS } from "./entities/payment.types";
+export type { LeaseEconomicTerm } from "./entities/lease-economic-term.types";
 export type {
   PawapayOperationType,
   PawapayProviderCode,
@@ -131,3 +139,61 @@ export {
   reconcileDepositLiability,
   reconcileLeaseOperationalBalance
 } from "./finance/reconcile-lease-balances";
+export type {
+  BuildPeriodInvoiceDraftInput,
+  PeriodInvoiceChargeTemplateInput,
+  PeriodInvoiceDraft,
+  PeriodInvoiceDraftLine,
+  PeriodInvoiceLineType
+} from "./invoices/build-period-invoice-draft";
+export { buildPeriodInvoiceDraft } from "./invoices/build-period-invoice-draft";
+export {
+  mapInvoiceLineTypeToLedgerCategory,
+  invoiceChargeSourceId,
+  invoiceChargeSourceIdPrefix
+} from "./invoices/map-invoice-line-to-ledger-category";
+export type {
+  AppendExchangeRateInput,
+  ExchangeRateQuotation,
+  FxApplicationSnapshot,
+  FxConvertInput,
+  FxConvertMode,
+  FxConvertResult,
+  FxGainLossDecision,
+  FxGainLossTrigger,
+  MoneyDecimal
+} from "./fx";
+export {
+  DecimalError,
+  RATE_SCALE,
+  DEFAULT_MONEY_SCALE,
+  compareDecimalStrings,
+  convert,
+  decideFxGainLoss,
+  formatScaled,
+  isRateApplicable,
+  moneyScaleForCurrency,
+  normalizeRate,
+  parseToScaled,
+  rateCoversPair,
+  resolveConvertMode,
+  roundMoney,
+  selectDefaultRate,
+  shouldPostFxGainLossInV1Allocate
+} from "./fx";
+export type {
+  ResolveMonthlyRentForPeriodInput,
+  ResolveMonthlyRentTermInput
+} from "./leases/resolve-monthly-rent-for-period";
+export {
+  periodStartDate,
+  resolveMonthlyRentForPeriod
+} from "./leases/resolve-monthly-rent-for-period";
+export type {
+  ArrearsAgingBucket,
+  ArrearsAgingBucketKey,
+  ArrearsAgingCurrencyTotal,
+  ArrearsAgingInvoiceInput,
+  ArrearsAgingResult
+} from "./finance/arrears-aging";
+export { computeArrearsAging, daysOverdue } from "./finance/arrears-aging";

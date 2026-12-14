@@ -47,6 +47,8 @@ export {
   createTenantLeaseRepositoryFromEnv
 } from "./leases/postgres-tenant-lease.repository";
 export type {
+  AmendLeaseEconomicsRecordInput,
+  AmendLeaseEconomicsRecordOutput,
   CreateTenantRecordInput,
   CreateLeaseRecordInput,
   CreateLeaseChargeRecordInput,
@@ -91,10 +93,39 @@ export {
 export type {
   SyncInvoiceForPaidPaymentInput,
   SyncInvoiceForPaidPaymentOutput,
+  AllocatePaymentToInvoiceInput,
+  AllocatePaymentToInvoiceOutput,
+  AllocatePaymentMatchedResult,
+  AllocatePaymentUnmatchedResult,
+  AllocatePaymentUnmatchedReason,
+  AllocatePaymentFxSettlement,
+  PaymentAllocationStatus,
+  ReversePaymentApplicationOutput,
   InvoiceDetailRecord,
-  InvoiceRepository
+  InvoiceRepository,
+  IssueInvoiceInput,
+  IssueInvoiceOutput,
+  LegacyPeriodChargeLink
 } from "./invoices/invoice-record.types";
 export type { InvoiceQueryable } from "./invoices/postgres-invoice.repository";
+export {
+  findLegacyPeriodChargeOnClient,
+  hasIssuedInvoiceForPeriodOnClient,
+  consumeLeaseCreditOnClient,
+  reversePaymentApplicationOnClient,
+  allocatePaymentToInvoiceOnClient
+} from "./invoices/postgres-invoice.repository";
+export {
+  createPostgresExchangeRateRepository,
+  createExchangeRateRepositoryFromEnv,
+  createPostgresExchangeRateRepositoryOnClient
+} from "./finance/postgres-exchange-rate.repository";
+export type {
+  AppendExchangeRateRecordInput,
+  ExchangeRateRepository,
+  ListApplicableExchangeRatesInput
+} from "./finance/exchange-rate-record.types";
+export type { ExchangeRateQueryable } from "./finance/postgres-exchange-rate.repository";
 export {
   createPostgresExpenseRepository,
   createExpenseRepositoryFromEnv

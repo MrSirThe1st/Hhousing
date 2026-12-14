@@ -118,6 +118,11 @@ export {
   parseFinalizeLeaseInput
 } from "./leases/tenant-lease.validation";
 export type {
+  AmendLeaseEconomicsInput,
+  AmendLeaseEconomicsOutput
+} from "./leases/lease-economic-amend.types";
+export { parseAmendLeaseEconomicsInput } from "./leases/lease-economic-amend.validation";
+export type {
   CreateMoveOutInput,
   CreateMoveOutOutput,
   GetLeaseMoveOutOutput,
@@ -145,16 +150,33 @@ export {
   parseMarkPaymentPaidInput
 } from "./payments/payment.validation";
 export type {
+  AppendExchangeRateInput,
+  AppendExchangeRateOutput,
+  ListApplicableExchangeRatesInput,
+  ListApplicableExchangeRatesOutput,
+  ListExchangeRatesFilter,
+  ListExchangeRatesOutput
+} from "./finance/exchange-rate.types";
+export {
+  parseAppendExchangeRateInput,
+  parseListApplicableExchangeRatesInput,
+  parseListExchangeRatesFilter
+} from "./finance/exchange-rate.validation";
+export type {
   ListInvoicesFilter,
   ListInvoicesOutput,
   GetInvoiceDetailOutput,
   VoidInvoiceInput,
-  VoidInvoiceOutput
+  VoidInvoiceOutput,
+  IssueInvoiceInput,
+  IssueInvoiceOutput
 } from "./invoices/invoice.types";
 export {
   parseListInvoicesFilter,
-  parseVoidInvoiceInput
+  parseVoidInvoiceInput,
+  parseIssueInvoiceInput
 } from "./invoices/invoice.validation";
+export type { GetArrearsAgingOutput } from "./invoices/arrears-aging.types";
 export type {
   CreateExpenseInput,
   CreateExpenseOutput,

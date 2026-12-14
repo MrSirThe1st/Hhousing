@@ -154,7 +154,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 2 — Financial ledger foundation
 
-**Phase 2 ledger-primary cutover completed 2026-12-14.** Evidence: `10-PHASE2_EVIDENCE.md`. Migrations `0071` + `0072` applied; historical backfill **1154** rows reconciled. Reports are ledger-primary. NHO-2 remains Partial. WhatsApp deferred. Remaining Phase 3 requires Marc go-ahead.
+**Phase 2 ledger-primary cutover completed 2026-12-14.** Evidence: `10-PHASE2_EVIDENCE.md`. Migrations `0071` + `0072` applied; historical backfill **1154** rows reconciled. Reports are ledger-primary. NHO-2 remains Partial. WhatsApp deferred. Phase 3: `11-PHASE3_EVIDENCE.md` (`0073`–`0079` applied).
 
 | ID | Type | Priority | Depends on | Covers | Specialist | Status |
 |---|---|---|---|---|---|---|
@@ -218,15 +218,17 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 3 — Leases, invoices and FX
 
-| ID | Type | Priority | Depends on | Covers | Specialist |
-|---|---|---|---|---|---|
-| NHO-30 | NEW + DEFECT | P0 | **NHO-20** (mandatory where posting required) | scenario 2; REQ-COL-01 | backend-specialist + finance-auditor |
-| NHO-31 | DEFECT | P0 | NHO-30, NHO-20 | REQ-COL-01/02/04/09 | backend-specialist + finance-auditor |
-| NHO-32 | DEFECT | P1 | NHO-30, NHO-20 | REQ-COL-03/07 | backend-specialist + finance-auditor |
-| NHO-33 | NEW + DEFECT | P0 | NHO-20, NHO-31 | scenario 3; REQ-FX-* | backend-specialist + finance-auditor |
-| NHO-34 | ADJUST / NEW | P0 | NHO-0; posts via NHO-20 | scenario 1; REQ-LS-02/07/08/12 | backend-specialist + finance-auditor |
-| NHO-35 | ADJUST | P1 | NHO-30 recommended | scenario 4; REQ-COL-06 | backend-specialist |
-| NHO-36 | ADJUST | P2 | — | REQ-PAY-03 | backend-specialist + web-specialist |
+**Phase 3 completed 2026-12-14 (migrate + deploy).** Evidence: `11-PHASE3_EVIDENCE.md`. Migrations `0073`–`0079` **applied** on production; no money-modifying historical backfill required. NHO-2 remains Partial. WhatsApp deferred. Phase 4 not started (Marc gate).
+
+| ID | Type | Priority | Depends on | Covers | Specialist | Status |
+|---|---|---|---|---|---|---|
+| NHO-30 | NEW + DEFECT | P0 | **NHO-20** (mandatory where posting required) | scenario 2; REQ-COL-01 | backend-specialist + finance-auditor | **Done** |
+| NHO-31 | DEFECT | P0 | NHO-30, NHO-20 | REQ-COL-01/02/04/09 | backend-specialist + finance-auditor | **Done** |
+| NHO-32 | DEFECT | P1 | NHO-30, NHO-20 | REQ-COL-03/07 | backend-specialist + finance-auditor | **Done** |
+| NHO-33 | NEW + DEFECT | P0 | NHO-20, NHO-31 | scenario 3; REQ-FX-* | backend-specialist + finance-auditor | **Done** |
+| NHO-34 | ADJUST / NEW | P0 | NHO-0; posts via NHO-20 | scenario 1; REQ-LS-02/07/08/12 | backend-specialist + finance-auditor | **Done** |
+| NHO-35 | ADJUST | P1 | NHO-30 recommended | scenario 4; REQ-COL-06 | backend-specialist | **Done** |
+| NHO-36 | ADJUST | P2 | — | REQ-PAY-03 | backend-specialist + web-specialist | **Done** |
 
 ### NHO-30 — Issue-before-collect USD invoice (strengthened)
 
@@ -236,6 +238,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Operator can issue USD invoice for a period with no payment yet; invoice totals from schedule not from a later payment; ledger reflects issued charge when posting rules require it.
 - **Verification:** Acceptance scenario 2 + tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** Issue + per-line categories + legacy link + concurrent advisory lock; `0073+` applied. See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-31 — Matched/unmatched receipts, allocation, duplicates (strengthened)
 
@@ -245,6 +248,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Mark-paid allocates to issued invoice; partial allocate leaves remaining balance; unmatched receipt is visible/handled; duplicate apply prevented; wrong `total_amount = payment amount` defect gone.
 - **Verification:** Defect regression tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** Allocate/unmatched/partial/duplicate; `0079` allocation_status live. See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-32 — Corrections, reversals, void/credit consistency (strengthened)
 
@@ -254,6 +258,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Void/credit paths leave invoice + payment + ledger consistent; reversal/correction test cases pass.
 - **Verification:** Finance tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** Void retains FX applications; reverse uses converted_amount; Phase 2 expense/cancel helpers reused. See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-33 — Historical FX (strengthened)
 
@@ -263,6 +268,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Scenario 3 passes; gain/loss posted; mixed-currency owner/manager presentation safe; rounding documented and tested.
 - **Verification:** Scenario 3 + FX unit tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor (+ web-specialist for receipt UI)
+- **Status (2026-12-14):** **Done.** Rate book + snapshots live (`0074`–`0076`); ordinary convert does not auto-post G/L. See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-34 — Lease economic amend + recurring charge amendments (strengthened)
 
@@ -272,6 +278,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Scenario 1 amend works; future charges use new terms; past invoices preserved; no silent rewrite of historical financials (REQ-LS-12).
 - **Verification:** Scenario 1 + history integrity tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** `lease_economic_terms` live (`0077`). See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-35 — Arrears aging independent of page visits (strengthened)
 
@@ -281,6 +288,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Aging available for collections/owner statement; refresh runs without requiring an operator to open a page.
 - **Verification:** Job/cron test or scheduled path evidence; scenario 4.
 - **Specialist:** backend-specialist (+ qa-reviewer)
+- **Status (2026-12-14):** **Done (code).** Internal cron `update-overdue` + invoice arrears aging API. See `11-PHASE3_EVIDENCE.md`.
 
 ### NHO-36 — Payment method/channel
 
@@ -290,6 +298,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Receipt/evidence shows method when Core script requires it; or waived with evidence that scenario does not need it.
 - **Verification:** UI/API SCI + optional acceptance note.
 - **Specialist:** backend-specialist + web-specialist
+- **Status (2026-12-14):** **Done.** Optional `paymentMethod` live (`0078`). See `11-PHASE3_EVIDENCE.md`.
 
 ---
 

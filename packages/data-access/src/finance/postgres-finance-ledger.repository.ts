@@ -490,6 +490,27 @@ export function createPostgresFinanceLedgerRepository(
       return result.rows.map(mapEntry);
     },
 
+    async findBySourcePrefix(
+      organizationId: string,
+      sourceType: string,
+      sourceIdPrefix: string
+    ): Promise<PostedLedgerEntry[]> {
+      requireOrganizationId(organizationId);
+      const result = await client.query<FinanceLedgerEntryRow>(
+        `select ${ENTRY_SELECT}
+         from finance_ledger_entries
+         where organization_id = $1
+           and source_type = $2
+           and (
+             source_id = $3
+             or source_id like $3 || ':%'
+           )
+         order by ledger_event_id asc`,
+        [organizationId, sourceType, sourceIdPrefix]
+      );
+      return result.rows.map(mapEntry);
+    },
+
     async findPostedByPaymentId(
       organizationId: string,
       paymentId: string

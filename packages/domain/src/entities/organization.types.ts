@@ -22,4 +22,6 @@ export interface Organization {
   city?: string | null;
   state?: string | null;
   zipCode?: string | null;
+  /** Presentation currency (0075); does not rewrite historical operational rows. */
+  reportingCurrency?: string;
 }

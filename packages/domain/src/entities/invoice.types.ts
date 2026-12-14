@@ -30,6 +30,10 @@ export interface Invoice {
   voidReason: string | null;
   voidedAtIso: string | null;
   sourcePaymentId: string | null;
+  /** Present after migration 0073; null when charge not linked/posted. */
+  ledgerChargeEventId?: number | null;
+  /** True when linked to a pre-issue Phase 2 payment charge (0073+). */
+  legacyChargeLinked?: boolean;
   createdAtIso: string;
 }
 
@@ -41,6 +45,14 @@ export interface InvoicePaymentApplication {
   appliedAmount: number;
   appliedAtIso: string;
   createdAtIso: string;
+  /** FX snapshot fields (0074); null/absent for legacy same-currency rows. */
+  originalAmount?: number | null;
+  originalCurrencyCode?: string | null;
+  appliedRate?: number | null;
+  exchangeRateId?: string | null;
+  convertedAmount?: number | null;
+  rateSelectedByUserId?: string | null;
+  rateSelectedAtIso?: string | null;
 }
 
 export interface LeaseCreditBalance {

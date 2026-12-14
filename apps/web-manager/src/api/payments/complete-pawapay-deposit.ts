@@ -34,7 +34,8 @@ export async function finalizePaidPayment(params: {
     return null;
   }
 
-  const syncResult = await params.invoiceRepository.syncInvoiceForPaidPayment({
+  // NHO-31: allocate to issued invoice only; unmatched keeps payment paid without forging totals.
+  const syncResult = await params.invoiceRepository.allocatePaymentToInvoice({
     organizationId: paidPayment.organizationId,
     paymentId: paidPayment.id,
     leaseId: paidPayment.leaseId,
@@ -46,7 +47,7 @@ export async function finalizePaidPayment(params: {
     period: paidPayment.chargePeriod
   });
 
-  if (params.notifyPaidInvoice) {
+  if (params.notifyPaidInvoice && !syncResult.unmatched && syncResult.invoice) {
     await tryNotifyPaidInvoice({
       invoice: syncResult.invoice,
       paymentId: paidPayment.id,

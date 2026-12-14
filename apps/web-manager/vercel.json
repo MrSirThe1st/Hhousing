@@ -5,6 +5,10 @@
       "schedule": "5 0 1 * *"
     },
     {
+      "path": "/api/internal/payments/update-overdue",
+      "schedule": "10 6 * * *"
+    },
+    {
       "path": "/api/internal/billing/generate-saas-invoices",
       "schedule": "15 0 1 * *"
     },

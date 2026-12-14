@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { GetInvoiceDetailOutput, LeaseWithTenantView } from "@hhousing/api-contracts";
 import type { Invoice, LeaseCreditBalance, Organization } from "@hhousing/domain";
-import { getWithAuth, patchWithAuth } from "../lib/api-client";
+import { getWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import UniversalLoadingState from "./universal-loading-state";
 import ActionMenu from "./action-menu";
 import { buildInvoiceDocumentContext, buildInvoiceDocumentHtml } from "../lib/invoices/invoice-document";
@@ -76,6 +76,12 @@ export default function InvoiceManagementPanel({
   const [detailLoading, setDetailLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [issueLeaseId, setIssueLeaseId] = useState<string>("");
+  const [issuePeriod, setIssuePeriod] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
+  const [issueBusy, setIssueBusy] = useState(false);
 
   function formatDate(dateStr: string): string {
     return new Date(dateStr).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -89,13 +95,17 @@ export default function InvoiceManagementPanel({
     return leaseMap.get(invoice.leaseId)?.tenantFullName ?? "Locataire";
   }
 
-  function downloadInvoiceDocument(invoice: Invoice): void {
+  function downloadInvoiceDocument(
+    invoice: Invoice,
+    applications?: Parameters<typeof buildInvoiceDocumentContext>[0]["applications"]
+  ): void {
     const lease = leaseMap.get(invoice.leaseId);
     const context = buildInvoiceDocumentContext({
       invoice,
       lease,
       organization,
-      formatDate
+      formatDate,
+      applications
     });
     const documentHtml = buildInvoiceDocumentHtml(context);
 
@@ -203,6 +213,53 @@ export default function InvoiceManagementPanel({
     setDetailLoading(false);
   }
 
+  async function handleIssueInvoice(): Promise<void> {
+    if (!issueLeaseId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(issuePeriod)) {
+      setError("Sélectionnez un bail et une période (AAAA-MM).");
+      return;
+    }
+
+    const organizationId = organization?.id;
+    if (!organizationId) {
+      setError("Organisation introuvable.");
+      return;
+    }
+
+    setIssueBusy(true);
+    setError(null);
+    setMessage(null);
+
+    const result = await postWithAuth<{
+      invoice: Invoice;
+      legacyChargeLinked: boolean;
+      ledgerChargeEventId: number | null;
+    }>("/api/invoices", {
+      organizationId,
+      leaseId: issueLeaseId,
+      period: issuePeriod
+    });
+
+    if (!result.success) {
+      setError(result.error);
+      setIssueBusy(false);
+      return;
+    }
+
+    posthog.capture("invoice_issued", {
+      period: issuePeriod,
+      legacy_charge_linked: result.data.legacyChargeLinked
+    });
+
+    const linkedNote = result.data.legacyChargeLinked
+      ? " (charge legacy liée, pas de double écriture)"
+      : "";
+    setMessage(
+      `Facture ${result.data.invoice.invoiceNumber} émise pour ${issuePeriod}${linkedNote}.`
+    );
+    setIssueBusy(false);
+    router.refresh();
+  }
+
   async function handleVoidInvoice(invoiceId: string, reasonInput: string): Promise<void> {
     const reason = reasonInput.trim();
     if (reason.length < 3) {
@@ -238,15 +295,53 @@ export default function InvoiceManagementPanel({
 
   return (
     <div className="space-y-6 p-8">
-      {busyInvoiceId ? (
+      {busyInvoiceId || issueBusy ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
           <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Reçus</h1>
-        <p className="text-sm text-slate-500">Reçus de loyer par bail et période. Indépendants de la saisie des paiements.</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Reçus</h1>
+          <p className="text-sm text-slate-500">Reçus de loyer par bail et période. Indépendants de la saisie des paiements.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
+          <div>
+            <label className={FILTER_LABEL_CLASS}>Bail</label>
+            <select
+              value={issueLeaseId}
+              onChange={(event) => setIssueLeaseId(event.target.value)}
+              className={FILTER_SELECT_CLASS}
+            >
+              <option value="">Choisir…</option>
+              {leases.map((lease) => (
+                <option key={lease.id} value={lease.id}>
+                  {lease.tenantFullName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={FILTER_LABEL_CLASS}>Période</label>
+            <input
+              type="month"
+              value={issuePeriod}
+              onChange={(event) => setIssuePeriod(event.target.value)}
+              className={FILTER_DATE_CLASS}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void handleIssueInvoice();
+            }}
+            disabled={issueBusy || !issueLeaseId}
+            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60"
+          >
+            {issueBusy ? "Émission…" : "Émettre"}
+          </button>
+        </div>
       </div>
 
       <div className={FILTER_BAR_CLASS}>
@@ -596,7 +691,7 @@ export default function InvoiceManagementPanel({
                         {
                           label: "Télécharger",
                           onSelect: () => {
-                            downloadInvoiceDocument(detail.invoice);
+                            downloadInvoiceDocument(detail.invoice, detail.applications);
                           }
                         },
                         {
@@ -626,6 +721,17 @@ export default function InvoiceManagementPanel({
                           <span className="font-medium text-[#010a19]">{application.appliedAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} {detail.invoice.currencyCode}</span>
                           {" · "}
                           {formatDate(application.appliedAtIso)}
+                          {application.originalAmount != null &&
+                          application.originalCurrencyCode &&
+                          application.appliedRate != null ? (
+                            <span className="mt-1 block text-xs text-slate-500">
+                              FX: {application.originalAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}{" "}
+                              {application.originalCurrencyCode} @ {application.appliedRate}
+                              {application.convertedAmount != null
+                                ? ` → ${application.convertedAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${detail.invoice.currencyCode}`
+                                : ""}
+                            </span>
+                          ) : null}
                         </div>
                       ))}
                     </div>

@@ -20,6 +20,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     sourceLeaseChargeTemplateId: null,
     isInitialCharge: false,
     chargePeriod: "2026-04",
+    paymentMethod: null,
     createdAtIso: "2026-04-01T00:00:00.000Z",
     ...overrides
   };

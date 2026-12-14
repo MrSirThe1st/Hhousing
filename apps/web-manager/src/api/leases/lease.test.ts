@@ -59,6 +59,8 @@ function createPaymentRepositoryMock(): PaymentRepository {
       billingFrequency: "one_time",
       sourceLeaseChargeTemplateId: "charge-1",
       isInitialCharge: true,
+      chargePeriod: null,
+      paymentMethod: null,
       createdAtIso: "2026-03-31T00:00:00.000Z"
     }),
     markPaymentPaid: vi.fn(),
@@ -72,6 +74,7 @@ function createPaymentRepositoryMock(): PaymentRepository {
       overdue: 0,
       cancelled: 0
     }),
+    listOrganizationsWithPendingPayments: vi.fn().mockResolvedValue([]),
     sumRevenuePayments: vi.fn().mockResolvedValue({
       revenueTotals: [],
       depositLiabilityTotals: [],

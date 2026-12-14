@@ -1,5 +1,6 @@
+import { z } from "zod";
 import type { ApiResult } from "../api-result.types";
-import type { ListInvoicesFilter, VoidInvoiceInput } from "./invoice.types";
+import type { IssueInvoiceInput, ListInvoicesFilter, VoidInvoiceInput } from "./invoice.types";
 
 function asNonEmptyText(value: unknown): string | null {
   if (typeof value !== "string") {
@@ -9,6 +10,16 @@ function asNonEmptyText(value: unknown): string | null {
   const normalized = value.trim();
   return normalized.length > 0 ? normalized : null;
 }
+
+const issueInvoiceInputSchema = z.object({
+  organizationId: z.string().trim().min(1),
+  leaseId: z.string().trim().min(1),
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "period must be YYYY-MM"),
+  issueDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "issueDate must be YYYY-MM-DD")
+    .optional()
+});
 
 function parseOptionalStatus(value: unknown): ListInvoicesFilter["status"] | undefined | null {
   if (value === undefined || value === null) {
@@ -133,6 +144,39 @@ export function parseVoidInvoiceInput(
       invoiceId,
       organizationId: sessionOrganizationId,
       reason
+    }
+  };
+}
+
+export function parseIssueInvoiceInput(
+  input: unknown,
+  sessionOrganizationId: string
+): ApiResult<IssueInvoiceInput> {
+  const parsed = issueInvoiceInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: firstIssue?.message ?? "Invalid issue invoice input"
+    };
+  }
+
+  if (parsed.data.organizationId !== sessionOrganizationId) {
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Organization mismatch"
+    };
+  }
+
+  return {
+    success: true,
+    data: {
+      organizationId: parsed.data.organizationId,
+      leaseId: parsed.data.leaseId,
+      period: parsed.data.period,
+      issueDate: parsed.data.issueDate
     }
   };
 }

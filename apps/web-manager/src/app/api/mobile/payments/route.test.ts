@@ -92,6 +92,7 @@ describe("/api/mobile/payments", () => {
         status: "pending",
         note: null,
         chargePeriod: "2026-04",
+        paymentMethod: null,
         createdAtIso: "2026-03-15T00:00:00.000Z"
       }
     ]);

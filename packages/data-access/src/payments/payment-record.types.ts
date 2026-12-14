@@ -1,4 +1,10 @@
-import type { Payment, PaymentBillingFrequency, PaymentKind, PropertyManagementContext } from "@hhousing/domain";
+import type {
+  Payment,
+  PaymentBillingFrequency,
+  PaymentKind,
+  PaymentMethod,
+  PropertyManagementContext
+} from "@hhousing/domain";
 import type { ListPaymentsFilter } from "@hhousing/api-contracts";
 
 export interface CreatePaymentRecordInput {
@@ -16,12 +22,16 @@ export interface CreatePaymentRecordInput {
   isInitialCharge: boolean;
   status?: "pending" | "paid";
   paidDate?: string | null;
+  /** NHO-36: requires migration 0078 when set. */
+  paymentMethod?: PaymentMethod | null;
 }
 
 export interface MarkPaymentPaidRecordInput {
   paymentId: string;
   organizationId: string;
   paidDate: string;
+  /** NHO-36: set/update method on mark-paid when migration 0078 is present. */
+  paymentMethod?: PaymentMethod | null;
 }
 
 export interface DashboardPaymentFinanceSnapshot {
@@ -152,6 +162,8 @@ export interface PaymentRepository {
   listPaymentsByTenantAuthUserId(tenantAuthUserId: string, organizationId: string): Promise<Payment[]>;
   getPaymentById(paymentId: string, organizationId: string): Promise<Payment | null>;
   listOrganizationsWithActiveRecurringCharges(): Promise<string[]>;
+  /** Orgs with pending payments (for overdue cron). */
+  listOrganizationsWithPendingPayments(): Promise<string[]>;
   updateOverduePayments(organizationId: string): Promise<number>;
   /**
    * Inserts recurring charges for the period. Returns inserted payments

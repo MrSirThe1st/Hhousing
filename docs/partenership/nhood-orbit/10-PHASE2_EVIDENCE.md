@@ -5,7 +5,7 @@
 **Scope:** NHO-20 → NHO-24 + ledger-primary cutover (+ NHO-32 void/reverse slice)  
 **Architecture:** **Ledger-primary** (no prolonged dual-run; no silent ops money SoT)  
 
-NHO-2 remains **Partial**. WhatsApp App Secret remains **deferred**. Remaining Phase 3 tasks **not started**.
+NHO-2 remains **Partial**. WhatsApp App Secret remains **deferred**. Phase 3 app/migration-prep: see `11-PHASE3_EVIDENCE.md` (migrations `0073`–`0079` not applied).
 
 ---
 
@@ -113,8 +113,8 @@ Operator UI smoke after deploy (authenticated):
 
 1. NHO-2 Partial (PITR dashboard drill).
 2. WhatsApp App Secret deferred.
-3. Full Phase 3 invoice issuance / FX / matched receipts (NHO-30+).
+3. Phase 3 code complete — production apply of `0073`–`0079` + deploy still needs Marc (`11-PHASE3_EVIDENCE.md`).
 4. Retention-as-revenue settlement still deferred.
-5. Invoice / `lease_credit_balances` remain non-SoT for Core financial reports.
+5. Invoice / `lease_credit_balances` remain non-SoT for Core financial reports until issue path is live in prod.
 
-**Do not begin remaining Phase 3 tasks without Marc approval.**
+**Do not begin Phase 4 without Marc approval.**

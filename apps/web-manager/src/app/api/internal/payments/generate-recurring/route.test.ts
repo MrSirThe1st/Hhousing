@@ -51,6 +51,7 @@ function makePayment(overrides: Record<string, unknown> = {}) {
     sourceLeaseChargeTemplateId: null,
     isInitialCharge: false,
     chargePeriod: "2026-04",
+    paymentMethod: null,
     createdAtIso: "2026-04-01T00:00:00.000Z",
     ...overrides
   };

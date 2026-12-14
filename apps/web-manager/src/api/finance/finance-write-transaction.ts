@@ -3,6 +3,8 @@ import {
   createPostgresExpenseRepository,
   createPostgresFinanceLedgerRepository,
   createPostgresPaymentRepository,
+  hasIssuedInvoiceForPeriodOnClient,
+  reversePaymentApplicationOnClient,
   runFinanceTransactionFromEnv,
   type CreateExpenseRecordInput,
   type CreatePaymentRecordInput,
@@ -24,6 +26,29 @@ import {
  * Fail-hard: any ledger error rolls back the ops write.
  */
 
+/** Period key for issued-invoice ownership (charge_period or due_date YYYY-MM). */
+function paymentChargePeriod(payment: Payment): string {
+  return payment.chargePeriod ?? payment.dueDate.slice(0, 7);
+}
+
+/**
+ * NHO-30: skip create→charge when a non-void issued invoice already owns the period AR.
+ */
+async function shouldSkipChargeForIssuedInvoice(
+  client: Parameters<Parameters<typeof runFinanceTransactionFromEnv>[1]>[0],
+  payment: Payment
+): Promise<boolean> {
+  if (!payment.leaseId) {
+    return false;
+  }
+  return hasIssuedInvoiceForPeriodOnClient(
+    client,
+    payment.organizationId,
+    payment.leaseId,
+    paymentChargePeriod(payment)
+  );
+}
+
 export async function createPaymentWithLedger(input: {
   paymentInput: CreatePaymentRecordInput;
   createLedgerPublicId: () => string;
@@ -36,11 +61,22 @@ export async function createPaymentWithLedger(input: {
       client
     );
     const payment = await paymentRepo.createPayment(input.paymentInput);
+    // Serialize with issueInvoice for same lease+period (prevents double AR).
+    if (payment.leaseId) {
+      await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [
+        `invchg:${payment.organizationId}:${payment.leaseId}:${paymentChargePeriod(payment)}`
+      ]);
+    }
+    const skipChargeBecauseIssuedInvoice = await shouldSkipChargeForIssuedInvoice(
+      client,
+      payment
+    );
     await postLedgerAfterPaymentCreated({
       payment,
       ledger,
       createPublicId: input.createLedgerPublicId,
-      createdByUserId: input.createdByUserId
+      createdByUserId: input.createdByUserId,
+      skipChargeBecauseIssuedInvoice
     });
     return payment;
   });
@@ -51,6 +87,16 @@ export async function markPaymentPaidWithLedger(input: {
   createLedgerPublicId: () => string;
   createdByUserId?: string | null;
   env?: Record<string, string | undefined>;
+  /**
+   * NHO-33: run allocate (and optional FX) inside the same TX before ledger post.
+   * Return settlementOverride when tenant_payment should use converted invoice currency.
+   */
+  afterPaidBeforeLedger?: (
+    client: Parameters<Parameters<typeof runFinanceTransactionFromEnv>[1]>[0],
+    payment: Payment
+  ) => Promise<{
+    settlementOverride?: { amount: number; currencyCode: string } | null;
+  } | void>;
 }): Promise<Payment | null> {
   return runFinanceTransactionFromEnv(input.env ?? process.env, async (client) => {
     const paymentRepo = createPostgresPaymentRepository(client);
@@ -61,11 +107,19 @@ export async function markPaymentPaidWithLedger(input: {
     if (!payment || payment.status !== "paid") {
       return payment;
     }
+
+    let settlementOverride: { amount: number; currencyCode: string } | null | undefined;
+    if (input.afterPaidBeforeLedger) {
+      const after = await input.afterPaidBeforeLedger(client, payment);
+      settlementOverride = after?.settlementOverride;
+    }
+
     await postLedgerAfterPaymentMarkedPaid({
       payment,
       ledger,
       createPublicId: input.createLedgerPublicId,
-      createdByUserId: input.createdByUserId
+      createdByUserId: input.createdByUserId,
+      settlementOverride: settlementOverride ?? null
     });
     return payment;
   });
@@ -81,6 +135,13 @@ export async function cancelPaymentWithLedger(input: {
     const paymentRepo = createPostgresPaymentRepository(client);
     const ledger = createPostgresFinanceLedgerRepository(
       client
+    );
+    // NHO-32: reverse invoice application (or claw back void-created credit)
+    // before ops cancel + ledger void. Reuses same TX client.
+    await reversePaymentApplicationOnClient(
+      client,
+      input.paymentId,
+      input.organizationId
     );
     const payment = await paymentRepo.cancelPayment({
       paymentId: input.paymentId,
@@ -172,13 +233,27 @@ export async function postLedgerForPaymentsBatch(input: {
   ledger: FinanceLedgerRepository;
   createPublicId: () => string;
   createdByUserId?: string | null;
+  /**
+   * When provided, NHO-30 skip-charge is evaluated per payment against issued invoices.
+   * Required for generate-recurring / create paths that may race issue-before-collect.
+   */
+  queryable?: Parameters<Parameters<typeof runFinanceTransactionFromEnv>[1]>[0];
 }): Promise<void> {
   for (const payment of input.payments) {
+    if (input.queryable && payment.leaseId) {
+      await input.queryable.query(`select pg_advisory_xact_lock(hashtext($1))`, [
+        `invchg:${payment.organizationId}:${payment.leaseId}:${paymentChargePeriod(payment)}`
+      ]);
+    }
+    const skipChargeBecauseIssuedInvoice = input.queryable
+      ? await shouldSkipChargeForIssuedInvoice(input.queryable, payment)
+      : false;
     await postLedgerAfterPaymentCreated({
       payment,
       ledger: input.ledger,
       createPublicId: input.createPublicId,
-      createdByUserId: input.createdByUserId
+      createdByUserId: input.createdByUserId,
+      skipChargeBecauseIssuedInvoice
     });
   }
 }
@@ -201,7 +276,8 @@ export async function generateMonthlyChargesWithLedger(input: {
     await postLedgerForPaymentsBatch({
       payments: generated.payments,
       ledger,
-      createPublicId: input.createLedgerPublicId
+      createPublicId: input.createLedgerPublicId,
+      queryable: client
     });
     return generated;
   });

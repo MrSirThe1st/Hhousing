@@ -1,5 +1,11 @@
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
-import type { Invoice, Organization } from "@hhousing/domain";
+import type { Invoice, InvoicePaymentApplication, Organization } from "@hhousing/domain";
+
+export interface InvoiceDocumentFxLine {
+  originalAmountLabel: string;
+  rateLabel: string;
+  convertedAmountLabel: string;
+}
 
 export interface InvoiceDocumentContext {
   invoice: Invoice;
@@ -8,6 +14,11 @@ export interface InvoiceDocumentContext {
   organization?: Organization | null;
   issueDateLabel: string;
   dueDateLabel: string;
+  /** NHO-36: optional receipt channel label when known. */
+  paymentMethodLabel?: string | null;
+  /** NHO-33: FX settlement lines when applications stored snapshots. */
+  fxLines?: InvoiceDocumentFxLine[];
+  reportingCurrency?: string | null;
 }
 
 function escapeHtml(input: string): string {
@@ -26,6 +37,32 @@ function formatMoney(value: number, currencyCode: string): string {
   })} ${currencyCode}`;
 }
 
+export function buildFxDocumentLines(
+  applications: readonly InvoicePaymentApplication[],
+  invoiceCurrency: string
+): InvoiceDocumentFxLine[] {
+  const lines: InvoiceDocumentFxLine[] = [];
+  for (const application of applications) {
+    if (
+      application.originalAmount == null ||
+      !application.originalCurrencyCode ||
+      application.appliedRate == null ||
+      application.convertedAmount == null
+    ) {
+      continue;
+    }
+    lines.push({
+      originalAmountLabel: formatMoney(
+        application.originalAmount,
+        application.originalCurrencyCode
+      ),
+      rateLabel: String(application.appliedRate),
+      convertedAmountLabel: formatMoney(application.convertedAmount, invoiceCurrency)
+    });
+  }
+  return lines;
+}
+
 export function buildInvoiceDocumentContext(input: {
   invoice: Invoice;
   lease?: LeaseWithTenantView;
@@ -33,14 +70,23 @@ export function buildInvoiceDocumentContext(input: {
   tenantEmail?: string | null;
   organization?: Organization | null;
   formatDate: (value: string) => string;
+  paymentMethodLabel?: string | null;
+  applications?: readonly InvoicePaymentApplication[];
 }): InvoiceDocumentContext {
+  const fxLines = input.applications
+    ? buildFxDocumentLines(input.applications, input.invoice.currencyCode)
+    : [];
+
   return {
     invoice: input.invoice,
     tenantName: input.lease?.tenantFullName ?? input.tenantName ?? "Locataire",
     tenantEmail: input.lease?.tenantEmail ?? input.tenantEmail ?? null,
     organization: input.organization ?? null,
     issueDateLabel: input.formatDate(input.invoice.issueDate),
-    dueDateLabel: input.formatDate(input.invoice.dueDate)
+    dueDateLabel: input.formatDate(input.invoice.dueDate),
+    paymentMethodLabel: input.paymentMethodLabel ?? null,
+    fxLines,
+    reportingCurrency: input.organization?.reportingCurrency ?? null
   };
 }
 
@@ -233,6 +279,9 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
           <div class="fact"><span class="fact-label">Issue Date :</span><span class="fact-value">${escapeHtml(context.issueDateLabel)}</span></div>
           <div class="fact"><span class="fact-label">Due Date :</span><span class="fact-value">${escapeHtml(context.dueDateLabel)}</span></div>
           <div class="fact"><span class="fact-label">Reference :</span><span class="fact-value">${escapeHtml(invoice.id.slice(0, 8).toUpperCase())}</span></div>
+          ${context.paymentMethodLabel
+            ? `<div class="fact"><span class="fact-label">Payment method :</span><span class="fact-value">${escapeHtml(context.paymentMethodLabel)}</span></div>`
+            : ""}
         </div>
       </section>
 
@@ -280,6 +329,39 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
           </tbody>
         </table>
       </section>
+
+      ${
+        context.fxLines && context.fxLines.length > 0
+          ? `<section style="margin-top:18px;">
+        <p class="bill-title">Règlements multi-devises (FX)</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Montant reçu</th>
+              <th>Taux appliqué</th>
+              <th>Montant converti (${escapeHtml(invoice.currencyCode)})</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${context.fxLines
+              .map(
+                (line) => `<tr>
+              <td>${escapeHtml(line.originalAmountLabel)}</td>
+              <td>${escapeHtml(line.rateLabel)}</td>
+              <td>${escapeHtml(line.convertedAmountLabel)}</td>
+            </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+        ${
+          context.reportingCurrency
+            ? `<p class="small" style="margin-top:8px;">Devise de reporting org: ${escapeHtml(context.reportingCurrency)} (présentation — historique non réécrit).</p>`
+            : ""
+        }
+      </section>`
+          : ""
+      }
 
       <footer class="footer">
         ${organization?.emailSignature ? `<p class="small">${escapeHtml(organization.emailSignature)}</p>` : ""}

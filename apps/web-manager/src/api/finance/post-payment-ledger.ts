@@ -21,6 +21,19 @@ export interface PostLedgerForPaymentEventInput {
   ledger: FinanceLedgerRepository;
   createPublicId: () => string;
   createdByUserId?: string | null;
+  /**
+   * NHO-30: when an issued invoice already posted (or linked) the period charge,
+   * payment create must not double-post a charge. Mark-paid remains settlement-only.
+   */
+  skipChargeBecauseIssuedInvoice?: boolean;
+  /**
+   * NHO-33: when cross-currency FX applied, post tenant_payment in invoice currency
+   * for the converted amount (not the original payment currency/amount).
+   */
+  settlementOverride?: {
+    amount: number;
+    currencyCode: string;
+  } | null;
 }
 
 function sourceIdForPaymentMapping(
@@ -53,10 +66,29 @@ export async function postLedgerForPaymentEvent(
     return null;
   }
 
+  // NHO-30: mark_paid is settlement-only (tenant_payment / deposit_received).
+  // Never post a charge from mark_paid, even if mapper ever changes.
+  if (input.trigger === "mark_paid" && mapping.entryType === "charge") {
+    return null;
+  }
+
+  // Issued-period restraint: skip create→charge when invoice already owns the AR.
+  if (
+    input.trigger === "create" &&
+    mapping.entryType === "charge" &&
+    input.skipChargeBecauseIssuedInvoice
+  ) {
+    return null;
+  }
+
   const effectiveDate =
     input.trigger === "mark_paid"
       ? (input.payment.paidDate ?? input.payment.dueDate)
       : input.payment.dueDate;
+
+  const amount = input.settlementOverride?.amount ?? input.payment.amount;
+  const currencyCode =
+    input.settlementOverride?.currencyCode ?? input.payment.currencyCode;
 
   try {
     return await input.ledger.postEntry({
@@ -71,8 +103,8 @@ export async function postLedgerForPaymentEvent(
       categoryCode: mapping.categoryCode,
       accountCode: mapping.accountCode,
       direction: mapping.direction,
-      amount: input.payment.amount,
-      currencyCode: input.payment.currencyCode,
+      amount,
+      currencyCode,
       effectiveDate,
       createdByUserId: input.createdByUserId ?? null
     });
@@ -218,6 +250,7 @@ export async function voidLedgerEntriesForPaymentCancel(input: {
   organizationId: string;
   paymentId: string;
   ledger: FinanceLedgerRepository;
+  reasonCode?: string;
   reasonText?: string;
 }): Promise<PostedLedgerEntry[]> {
   const existing = await input.ledger.findPostedByPaymentId(
@@ -230,11 +263,80 @@ export async function voidLedgerEntriesForPaymentCancel(input: {
       await input.ledger.voidEntry({
         organizationId: input.organizationId,
         ledgerEventId: entry.ledgerEventId,
-        reasonCode: "payment_cancel",
+        reasonCode: input.reasonCode ?? "payment_cancel",
         reasonText: input.reasonText ?? `Cancel payment ${input.paymentId}`
       })
     );
   }
+  return voided;
+}
+
+/**
+ * NHO-32 helper (mirrors invoice-repo void path): void invoice-owned charge and
+ * optional applied-payment settlements via existing voidEntry primitive.
+ * Prefer repository.voidInvoice for the full unwind+credit path; this is for
+ * callers that already hold a ledger handle.
+ */
+export async function voidLedgerEntriesForInvoice(input: {
+  organizationId: string;
+  invoiceId: string;
+  ledger: FinanceLedgerRepository;
+  ledgerChargeEventId?: number | null;
+  legacyChargeLinked?: boolean;
+  appliedPaymentIds?: readonly string[];
+  reasonText?: string;
+}): Promise<PostedLedgerEntry[]> {
+  const voided: PostedLedgerEntry[] = [];
+  const reasonText = input.reasonText ?? `Void invoice ${input.invoiceId}`;
+
+  if (!input.legacyChargeLinked && input.ledgerChargeEventId != null) {
+    try {
+      voided.push(
+        await input.ledger.voidEntry({
+          organizationId: input.organizationId,
+          ledgerEventId: input.ledgerChargeEventId,
+          reasonCode: "invoice_void",
+          reasonText
+        })
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message !== "LEDGER_ENTRY_NOT_FOUND_OR_NOT_POSTED") {
+        throw error;
+      }
+    }
+  }
+
+  const bySource = await input.ledger.findBySource(
+    input.organizationId,
+    "invoice",
+    `${input.invoiceId}:charge`
+  );
+  for (const entry of bySource) {
+    if (entry.status !== "posted") {
+      continue;
+    }
+    voided.push(
+      await input.ledger.voidEntry({
+        organizationId: input.organizationId,
+        ledgerEventId: entry.ledgerEventId,
+        reasonCode: "invoice_void",
+        reasonText
+      })
+    );
+  }
+
+  for (const paymentId of input.appliedPaymentIds ?? []) {
+    const paymentVoided = await voidLedgerEntriesForPaymentCancel({
+      organizationId: input.organizationId,
+      paymentId,
+      ledger: input.ledger,
+      reasonCode: "invoice_void",
+      reasonText: `Void invoice ${input.invoiceId} settlement for payment ${paymentId}`
+    });
+    voided.push(...paymentVoided);
+  }
+
   return voided;
 }
 

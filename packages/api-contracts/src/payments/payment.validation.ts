@@ -1,3 +1,4 @@
+import type { PaymentMethod } from "@hhousing/domain";
 import type { ApiResult } from "../api-result.types";
 import type { CreatePaymentInput, MarkPaymentPaidInput } from "./payment.types";
 
@@ -26,6 +27,27 @@ function asIsoDate(value: unknown): string | null {
   if (text === null) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   return text;
+}
+
+function asOptionalPaymentMethod(
+  value: unknown
+): { ok: true; value: PaymentMethod | null | undefined } | { ok: false } {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (value === null) {
+    return { ok: true, value: null };
+  }
+  if (
+    value === "cash"
+    || value === "bank_transfer"
+    || value === "mobile_money"
+    || value === "card"
+    || value === "other"
+  ) {
+    return { ok: true, value };
+  }
+  return { ok: false };
 }
 
 export function parseCreatePaymentInput(input: unknown): ApiResult<CreatePaymentInput> {
@@ -87,6 +109,15 @@ export function parseCreatePaymentInput(input: unknown): ApiResult<CreatePayment
     return { success: false, code: "VALIDATION_ERROR", error: "isInitialCharge must be a boolean" };
   }
 
+  const paymentMethod = asOptionalPaymentMethod(input.paymentMethod);
+  if (!paymentMethod.ok) {
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: "paymentMethod must be cash, bank_transfer, mobile_money, card, other, or null"
+    };
+  }
+
   return {
     success: true,
     data: {
@@ -100,7 +131,8 @@ export function parseCreatePaymentInput(input: unknown): ApiResult<CreatePayment
       paymentKind,
       billingFrequency,
       sourceLeaseChargeTemplateId,
-      isInitialCharge
+      isInitialCharge,
+      ...(paymentMethod.value !== undefined ? { paymentMethod: paymentMethod.value } : {})
     }
   };
 }
@@ -119,8 +151,40 @@ export function parseMarkPaymentPaidInput(
     return { success: false, code: "VALIDATION_ERROR", error: "paidDate must be YYYY-MM-DD" };
   }
 
+  const paymentMethod = asOptionalPaymentMethod(input.paymentMethod);
+  if (!paymentMethod.ok) {
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: "paymentMethod must be cash, bank_transfer, mobile_money, card, other, or null"
+    };
+  }
+
+  const exchangeRateId =
+    input.exchangeRateId === undefined || input.exchangeRateId === null
+      ? null
+      : asNonEmptyText(input.exchangeRateId);
+
+  if (
+    input.exchangeRateId !== undefined &&
+    input.exchangeRateId !== null &&
+    exchangeRateId === null
+  ) {
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: "exchangeRateId must be a non-empty string when provided"
+    };
+  }
+
   return {
     success: true,
-    data: { paymentId, organizationId: sessionOrganizationId, paidDate }
+    data: {
+      paymentId,
+      organizationId: sessionOrganizationId,
+      paidDate,
+      exchangeRateId,
+      ...(paymentMethod.value !== undefined ? { paymentMethod: paymentMethod.value } : {})
+    }
   };
 }

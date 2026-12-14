@@ -11,12 +11,14 @@ import {
   parseMarkPaymentPaidInput
 } from "@hhousing/api-contracts";
 import type {
+  AllocatePaymentToInvoiceOutput,
   FinanceLedgerRepository,
   InvoiceRepository,
   OrganizationPropertyUnitRepository,
   PaymentRepository,
   TenantLeaseRepository
 } from "@hhousing/data-access";
+import { allocatePaymentToInvoiceOnClient } from "@hhousing/data-access";
 import type { Payment } from "@hhousing/domain";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import type { TeamPermissionRepository } from "../organizations/permissions";
@@ -98,7 +100,8 @@ export async function createPayment(
     paymentKind: parsed.data.paymentKind ?? "other" as const,
     billingFrequency: parsed.data.billingFrequency ?? "one_time" as const,
     sourceLeaseChargeTemplateId: parsed.data.sourceLeaseChargeTemplateId ?? null,
-    isInitialCharge: parsed.data.isInitialCharge ?? false
+    isInitialCharge: parsed.data.isInitialCharge ?? false,
+    paymentMethod: parsed.data.paymentMethod ?? null
   };
 
   let payment;
@@ -138,6 +141,17 @@ export async function createPayment(
         body: { success: false, code: "NOT_FOUND", error: "Lease not found" }
       };
     }
+    if (error instanceof Error && error.message === "PAYMENT_METHOD_SCHEMA_NOT_READY") {
+      return {
+        status: 503,
+        body: {
+          success: false,
+          code: "INTERNAL_ERROR",
+          error:
+            "paymentMethod requires migration 0078 (apply before deploy). Contact platform ops."
+        }
+      };
+    }
     if (deps.ledger && deps.transactional) {
       return {
         status: 500,
@@ -161,7 +175,8 @@ export async function createPayment(
       tenantId: payment.tenantId,
       amount: payment.amount,
       currencyCode: payment.currencyCode,
-      paymentKind: payment.paymentKind
+      paymentKind: payment.paymentKind,
+      paymentMethod: payment.paymentMethod
     }
   });
 
@@ -222,25 +237,81 @@ export async function markPaymentPaid(
   }
 
   let payment: Awaited<ReturnType<PaymentRepository["markPaymentPaid"]>>;
+  let syncResult: AllocatePaymentToInvoiceOutput | null = null;
+  const exchangeRateId = parsed.data.exchangeRateId ?? null;
+
   try {
     if (deps.ledger && deps.transactional) {
       payment = await markPaymentPaidWithLedger({
         markPaidInput: parsed.data,
         createLedgerPublicId:
           deps.createLedgerPublicId ?? (() => `fle_${parsed.data.paymentId}_paid`),
-        createdByUserId: sessionResult.data.userId
+        createdByUserId: sessionResult.data.userId,
+        afterPaidBeforeLedger: async (client, paidPayment) => {
+          // NHO-31/33: allocate inside same TX; FX settlement overrides tenant_payment currency.
+          const allocated = await allocatePaymentToInvoiceOnClient(client, {
+            organizationId: paidPayment.organizationId,
+            paymentId: paidPayment.id,
+            leaseId: paidPayment.leaseId,
+            tenantId: paidPayment.tenantId,
+            amount: paidPayment.amount,
+            currencyCode: paidPayment.currencyCode,
+            dueDate: paidPayment.dueDate,
+            paidDate: paidPayment.paidDate ?? parsed.data.paidDate,
+            period: paidPayment.chargePeriod,
+            exchangeRateId,
+            rateSelectedByUserId: exchangeRateId
+              ? sessionResult.data.userId
+              : null
+          });
+          syncResult = allocated;
+          if (!allocated.unmatched && allocated.fx) {
+            return {
+              settlementOverride: {
+                amount: allocated.fx.convertedAmount,
+                currencyCode: allocated.fx.settlementCurrencyCode
+              }
+            };
+          }
+          return { settlementOverride: null };
+        }
       });
     } else {
       payment = await deps.repository.markPaymentPaid(parsed.data);
+      if (payment && payment.status === "paid" && deps.invoiceRepository) {
+        syncResult = await deps.invoiceRepository.allocatePaymentToInvoice({
+          organizationId: payment.organizationId,
+          paymentId: payment.id,
+          leaseId: payment.leaseId,
+          tenantId: payment.tenantId,
+          amount: payment.amount,
+          currencyCode: payment.currencyCode,
+          dueDate: payment.dueDate,
+          paidDate: payment.paidDate ?? parsed.data.paidDate,
+          period: payment.chargePeriod,
+          exchangeRateId,
+          rateSelectedByUserId: exchangeRateId
+            ? sessionResult.data.userId
+            : null
+        });
+      }
       if (deps.ledger && payment && payment.status === "paid") {
         const paidPayment = payment;
+        const settlementOverride =
+          syncResult && !syncResult.unmatched && syncResult.fx
+            ? {
+                amount: syncResult.fx.convertedAmount,
+                currencyCode: syncResult.fx.settlementCurrencyCode
+              }
+            : null;
         try {
           await postLedgerAfterPaymentMarkedPaid({
             payment: paidPayment,
             ledger: deps.ledger,
             createPublicId:
               deps.createLedgerPublicId ?? (() => `fle_${paidPayment.id}_paid`),
-            createdByUserId: sessionResult.data.userId
+            createdByUserId: sessionResult.data.userId,
+            settlementOverride
           });
         } catch {
           return {
@@ -255,6 +326,17 @@ export async function markPaymentPaid(
       }
     }
   } catch (error) {
+    if (error instanceof Error && error.message === "PAYMENT_METHOD_SCHEMA_NOT_READY") {
+      return {
+        status: 503,
+        body: {
+          success: false,
+          code: "INTERNAL_ERROR",
+          error:
+            "paymentMethod requires migration 0078 (apply before deploy). Contact platform ops."
+        }
+      };
+    }
     if (deps.ledger && deps.transactional) {
       return {
         status: 500,
@@ -275,32 +357,25 @@ export async function markPaymentPaid(
     };
   }
 
-  if (deps.invoiceRepository && payment.status === "paid") {
-    const syncResult = await deps.invoiceRepository.syncInvoiceForPaidPayment({
-      organizationId: payment.organizationId,
+  if (
+    syncResult &&
+    !syncResult.unmatched &&
+    syncResult.invoice &&
+    deps.notifyPaidInvoice &&
+    deps.tenantRepository &&
+    deps.invoiceRepository
+  ) {
+    await tryNotifyPaidInvoice({
+      invoice: syncResult.invoice,
       paymentId: payment.id,
-      leaseId: payment.leaseId,
+      paymentAmount: syncResult.fx?.convertedAmount ?? payment.amount,
+      organizationId: payment.organizationId,
       tenantId: payment.tenantId,
-      amount: payment.amount,
-      currencyCode: payment.currencyCode,
-      dueDate: payment.dueDate,
-      paidDate: payment.paidDate ?? parsed.data.paidDate,
-      period: payment.chargePeriod
+      invoiceRepository: deps.invoiceRepository,
+      tenantRepository: deps.tenantRepository,
+      organizationRepository: deps.organizationRepository,
+      notifyPaidInvoice: deps.notifyPaidInvoice
     });
-
-    if (deps.notifyPaidInvoice && deps.tenantRepository) {
-      await tryNotifyPaidInvoice({
-        invoice: syncResult.invoice,
-        paymentId: payment.id,
-        paymentAmount: payment.amount,
-        organizationId: payment.organizationId,
-        tenantId: payment.tenantId,
-        invoiceRepository: deps.invoiceRepository,
-        tenantRepository: deps.tenantRepository,
-        organizationRepository: deps.organizationRepository,
-        notifyPaidInvoice: deps.notifyPaidInvoice
-      });
-    }
   }
 
   await logOperatorAuditEvent({

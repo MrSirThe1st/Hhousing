@@ -7,6 +7,7 @@ import LogoutButton from "./logout-button";
 import OperatorProfilePanel from "./operator-profile-panel";
 import OrganizationSettingsForm from "./organization-settings-form";
 import PlatformExperienceSettings from "./platform-experience-settings";
+import ExchangeRateBookPanel from "./exchange-rate-book-panel";
 import { isIndividualExperience } from "../lib/platform-experience";
 
 type ProfileTab = "organisation" | "compte";
@@ -98,7 +99,10 @@ export default function ProfileSettingsView({
             <p className="mt-1 text-sm text-slate-500">{companyDescription}</p>
           </div>
           {organization ? (
-            <OrganizationSettingsForm organization={organization} canEdit={canEditOrganization} />
+            <>
+              <OrganizationSettingsForm organization={organization} canEdit={canEditOrganization} />
+              <ExchangeRateBookPanel canEdit={canEditOrganization} />
+            </>
           ) : (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
               Organisation introuvable.

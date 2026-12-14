@@ -28,6 +28,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     sourceLeaseChargeTemplateId: null,
     isInitialCharge: false,
     chargePeriod: "2026-04",
+    paymentMethod: null,
     createdAtIso: "2026-04-01T00:00:00.000Z",
     ...overrides
   };
@@ -64,6 +65,7 @@ function ledgerMock(postEntry = vi.fn()): FinanceLedgerRepository {
     postEntry,
     postEntries: vi.fn(),
     findBySource: vi.fn(),
+    findBySourcePrefix: vi.fn(),
     findPostedByPaymentId: vi.fn(),
     getLatestEventId: vi.fn(),
     sumLeaseReceivableBalance: vi.fn(),
@@ -110,6 +112,19 @@ describe("postLedgerForPaymentEvent", () => {
       trigger: "create",
       ledger: ledgerMock(postEntry),
       createPublicId: () => "fle-1"
+    });
+    expect(result).toBeNull();
+    expect(postEntry).not.toHaveBeenCalled();
+  });
+
+  it("skips create charge when issued invoice already owns the period", async () => {
+    const postEntry = vi.fn();
+    const result = await postLedgerForPaymentEvent({
+      payment: payment(),
+      trigger: "create",
+      ledger: ledgerMock(postEntry),
+      createPublicId: () => "fle-1",
+      skipChargeBecauseIssuedInvoice: true
     });
     expect(result).toBeNull();
     expect(postEntry).not.toHaveBeenCalled();
@@ -342,6 +357,37 @@ describe("voidAndRepostLedgerForExpense / voidLedgerEntriesForPaymentCancel", ()
 
     expect(voided).toHaveLength(2);
     expect(voidEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it("voids invoice charge and applied payment settlements on invoice void helper", async () => {
+    const { voidLedgerEntriesForInvoice } = await import("./post-payment-ledger");
+    const voidEntry = vi.fn().mockResolvedValue(posted({ status: "voided" }));
+    const findBySource = vi.fn().mockResolvedValue([]);
+    const findPostedByPaymentId = vi.fn().mockResolvedValue([
+      posted({ ledgerEventId: 7, categoryCode: "tenant_payment" })
+    ]);
+
+    const voided = await voidLedgerEntriesForInvoice({
+      organizationId: "org-1",
+      invoiceId: "inv-1",
+      ledgerChargeEventId: 3,
+      legacyChargeLinked: false,
+      appliedPaymentIds: ["pay-1"],
+      ledger: {
+        ...ledgerMock(vi.fn()),
+        voidEntry,
+        findBySource,
+        findPostedByPaymentId
+      }
+    });
+
+    expect(voidEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ ledgerEventId: 3, reasonCode: "invoice_void" })
+    );
+    expect(voidEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ ledgerEventId: 7, reasonCode: "invoice_void" })
+    );
+    expect(voided.length).toBeGreaterThanOrEqual(2);
   });
 });
 

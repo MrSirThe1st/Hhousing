@@ -1,6 +1,6 @@
 import { Pool, type QueryResultRow } from "pg";
 import { getSharedPool } from "../pg-pool";
-import type { Payment, PropertyManagementContext } from "@hhousing/domain";
+import type { Payment, PaymentMethod, PropertyManagementContext } from "@hhousing/domain";
 import type { ListPaymentsFilter } from "@hhousing/api-contracts";
 import { readDatabaseEnv, type DatabaseEnvSource } from "../database/database-env";
 import type {
@@ -35,7 +35,55 @@ interface PaymentRow extends QueryResultRow {
   source_lease_charge_template_id: string | null;
   is_initial_charge: boolean;
   charge_period: string | null;
+  payment_method?: PaymentMethod | null;
   created_at: Date | string;
+}
+
+const PAYMENT_BASE_COLUMNS = `
+  id, organization_id, lease_id, tenant_id,
+  amount, currency_code, due_date, paid_date, status, note,
+  payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
+  charge_period, created_at`;
+
+export interface PaymentQueryable {
+  query<Row extends QueryResultRow>(
+    text: string,
+    values?: readonly unknown[]
+  ): Promise<{ rows: Row[]; rowCount?: number | null }>;
+}
+
+/** Cached probe for prepared migration 0078 (payment_method). */
+let paymentsPaymentMethodColumnPromise: Promise<boolean> | null = null;
+
+async function paymentsHasPaymentMethodColumn(
+  queryable: PaymentQueryable
+): Promise<boolean> {
+  if (!paymentsPaymentMethodColumnPromise) {
+    const loading = (async (): Promise<boolean> => {
+      const result = await queryable.query<{ column_name: string }>(
+        `select column_name
+         from information_schema.columns
+         where table_schema = current_schema()
+           and table_name = 'payments'
+           and column_name = 'payment_method'
+         limit 1`
+      );
+      return result.rows.length > 0;
+    })();
+
+    paymentsPaymentMethodColumnPromise = loading.catch((error: unknown) => {
+      paymentsPaymentMethodColumnPromise = null;
+      throw error;
+    });
+  }
+
+  return paymentsPaymentMethodColumnPromise;
+}
+
+function paymentSelectColumns(includePaymentMethod: boolean): string {
+  return includePaymentMethod
+    ? `${PAYMENT_BASE_COLUMNS}, payment_method`
+    : PAYMENT_BASE_COLUMNS;
 }
 
 function toIso(value: Date | string): string {
@@ -70,17 +118,15 @@ function mapPayment(row: PaymentRow): Payment {
     sourceLeaseChargeTemplateId: row.source_lease_charge_template_id,
     isInitialCharge: row.is_initial_charge,
     chargePeriod: row.charge_period ?? null,
+    paymentMethod: row.payment_method ?? null,
     createdAtIso: toIso(row.created_at)
   };
 }
 
-export interface PaymentQueryable {
-  query<Row extends QueryResultRow>(
-    text: string,
-    values?: readonly unknown[]
-  ): Promise<{ rows: Row[]; rowCount?: number | null }>;
+/** Exported for tests that need to reset the 0078 column probe cache. */
+export function __resetPaymentsPaymentMethodColumnProbeForTests(): void {
+  paymentsPaymentMethodColumnPromise = null;
 }
-
 
 export function createPostgresPaymentRepository(
   client: PaymentQueryable
@@ -89,6 +135,53 @@ export function createPostgresPaymentRepository(
     async createPayment(input: CreatePaymentRecordInput): Promise<Payment> {
       const status = input.status ?? "pending";
       const paidDate = input.paidDate ?? null;
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
+      const wantsMethod = input.paymentMethod !== undefined && input.paymentMethod !== null;
+
+      if (wantsMethod && !hasPaymentMethod) {
+        throw new Error("PAYMENT_METHOD_SCHEMA_NOT_READY");
+      }
+
+      if (hasPaymentMethod) {
+        const result = await client.query<PaymentRow>(
+          `insert into payments (
+            id, organization_id, lease_id, tenant_id,
+            amount, currency_code, due_date, note,
+            payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
+            status, paid_date, payment_method
+          )
+          select
+            $1, $2, l.id, l.tenant_id,
+            $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
+          from leases l
+          where l.id = $3
+            and l.organization_id = $2
+            and l.tenant_id = $4
+          returning ${paymentSelectColumns(true)}`,
+          [
+            input.id,
+            input.organizationId,
+            input.leaseId,
+            input.tenantId,
+            input.amount,
+            input.currencyCode,
+            input.dueDate,
+            input.note,
+            input.paymentKind,
+            input.billingFrequency,
+            input.sourceLeaseChargeTemplateId,
+            input.isInitialCharge,
+            status,
+            paidDate,
+            input.paymentMethod ?? null
+          ]
+        );
+        if (!result.rows[0]) {
+          throw new Error("LEASE_NOT_FOUND");
+        }
+        return mapPayment(result.rows[0]);
+      }
+
       const result = await client.query<PaymentRow>(
         `insert into payments (
           id, organization_id, lease_id, tenant_id,
@@ -103,11 +196,7 @@ export function createPostgresPaymentRepository(
         where l.id = $3
           and l.organization_id = $2
           and l.tenant_id = $4
-        returning
-          id, organization_id, lease_id, tenant_id,
-          amount, currency_code, due_date, paid_date, status, note,
-          payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-          charge_period, created_at`,
+        returning ${paymentSelectColumns(false)}`,
         [
           input.id,
           input.organizationId,
@@ -132,15 +221,30 @@ export function createPostgresPaymentRepository(
     },
 
     async markPaymentPaid(input: MarkPaymentPaidRecordInput): Promise<Payment | null> {
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
+      const wantsMethod = input.paymentMethod !== undefined;
+
+      if (wantsMethod && input.paymentMethod !== null && !hasPaymentMethod) {
+        throw new Error("PAYMENT_METHOD_SCHEMA_NOT_READY");
+      }
+
+      if (hasPaymentMethod && wantsMethod) {
+        const result = await client.query<PaymentRow>(
+          `update payments
+           set status = 'paid', paid_date = $1, payment_method = $4
+           where id = $2 and organization_id = $3 and status != 'cancelled'
+           returning ${paymentSelectColumns(true)}`,
+          [input.paidDate, input.paymentId, input.organizationId, input.paymentMethod ?? null]
+        );
+        if (result.rows.length === 0) return null;
+        return mapPayment(result.rows[0]);
+      }
+
       const result = await client.query<PaymentRow>(
         `update payments
          set status = 'paid', paid_date = $1
          where id = $2 and organization_id = $3 and status != 'cancelled'
-         returning
-           id, organization_id, lease_id, tenant_id,
-           amount, currency_code, due_date, paid_date, status, note,
-           payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-           charge_period, created_at`,
+         returning ${paymentSelectColumns(hasPaymentMethod)}`,
         [input.paidDate, input.paymentId, input.organizationId]
       );
       if (result.rows.length === 0) return null;
@@ -151,15 +255,12 @@ export function createPostgresPaymentRepository(
       paymentId: string;
       organizationId: string;
     }): Promise<Payment | null> {
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
       const result = await client.query<PaymentRow>(
         `update payments
          set status = 'cancelled'
          where id = $1 and organization_id = $2 and status != 'cancelled'
-         returning
-           id, organization_id, lease_id, tenant_id,
-           amount, currency_code, due_date, paid_date, status, note,
-           payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-           charge_period, created_at`,
+         returning ${paymentSelectColumns(hasPaymentMethod)}`,
         [input.paymentId, input.organizationId]
       );
       if (result.rows.length === 0) return null;
@@ -202,12 +303,9 @@ export function createPostgresPaymentRepository(
       }
 
       values.push(limit + 1);
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
       const result = await client.query<PaymentRow>(
-        `select
-           id, organization_id, lease_id, tenant_id,
-            amount, currency_code, due_date, paid_date, status, note,
-            payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-            charge_period, created_at
+        `select ${paymentSelectColumns(hasPaymentMethod)}
          from payments
          where ${conditions.join(" and ")}
          order by due_date desc, id desc
@@ -260,12 +358,9 @@ export function createPostgresPaymentRepository(
         return [];
       }
 
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
       const result = await client.query<PaymentRow>(
-        `select
-           id, organization_id, lease_id, tenant_id,
-           amount, currency_code, due_date, paid_date, status, note,
-           payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-           charge_period, created_at
+        `select ${paymentSelectColumns(hasPaymentMethod)}
          from payments
          where organization_id = $1
            and lease_id = any($2::text[])
@@ -280,12 +375,13 @@ export function createPostgresPaymentRepository(
       tenantAuthUserId: string,
       organizationId: string
     ): Promise<Payment[]> {
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
+      const cols = paymentSelectColumns(hasPaymentMethod)
+        .split(",")
+        .map((part) => `p.${part.trim()}`)
+        .join(", ");
       const result = await client.query<PaymentRow>(
-        `select
-           p.id, p.organization_id, p.lease_id, p.tenant_id,
-            p.amount, p.currency_code, p.due_date, p.paid_date, p.status, p.note,
-            p.payment_kind, p.billing_frequency, p.source_lease_charge_template_id, p.is_initial_charge,
-            p.charge_period, p.created_at
+        `select ${cols}
          from payments p
          join tenants t on t.id = p.tenant_id
          where t.auth_user_id = $1 and p.organization_id = $2
@@ -297,12 +393,9 @@ export function createPostgresPaymentRepository(
     },
 
     async getPaymentById(paymentId: string, organizationId: string): Promise<Payment | null> {
+      const hasPaymentMethod = await paymentsHasPaymentMethodColumn(client);
       const result = await client.query<PaymentRow>(
-        `select
-           id, organization_id, lease_id, tenant_id,
-            amount, currency_code, due_date, paid_date, status, note,
-            payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
-            charge_period, created_at
+        `select ${paymentSelectColumns(hasPaymentMethod)}
          from payments
          where id = $1 and organization_id = $2`,
         [paymentId, organizationId]
@@ -318,6 +411,16 @@ export function createPostgresPaymentRepository(
          order by organization_id asc`
       );
 
+      return result.rows.map((row) => row.organization_id);
+    },
+
+    async listOrganizationsWithPendingPayments(): Promise<string[]> {
+      const result = await client.query<{ organization_id: string }>(
+        `select distinct organization_id
+         from payments
+         where status = 'pending'
+         order by organization_id asc`
+      );
       return result.rows.map((row) => row.organization_id);
     },
 
@@ -503,7 +606,10 @@ export function createPostgresPaymentRepository(
            is_initial_charge, charge_period, created_at`,
         values
       );
-      const payments = result.rows.map(mapPayment);
+      // payment_method is null on generated charges (column optional until 0078).
+      const payments = result.rows.map((row) =>
+        mapPayment({ ...row, payment_method: row.payment_method ?? null })
+      );
       return { count: payments.length, payments };
     },
 

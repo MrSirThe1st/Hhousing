@@ -1,5 +1,33 @@
-import type { Lease, LeaseChargeFrequency, LeaseChargeType, LeaseSigningMethod, LeaseMoveInMode, MoveOut, MoveOutCharge, MoveOutInspection, Tenant } from "@hhousing/domain";
+import type {
+  Lease,
+  LeaseChargeFrequency,
+  LeaseChargeTemplate,
+  LeaseChargeType,
+  LeaseEconomicTerm,
+  LeaseSigningMethod,
+  LeaseMoveInMode,
+  MoveOut,
+  MoveOutCharge,
+  MoveOutInspection,
+  Tenant
+} from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
+
+/** NHO-34: insert effective-dated rent term; updates leases.monthly_rent to latest term. */
+export interface AmendLeaseEconomicsRecordInput {
+  id: string;
+  organizationId: string;
+  leaseId: string;
+  effectiveDate: string;
+  monthlyRentAmount: number;
+  note: string | null;
+  createdByUserId: string | null;
+}
+
+export interface AmendLeaseEconomicsRecordOutput {
+  term: LeaseEconomicTerm;
+  lease: Lease;
+}
 
 export interface CreateTenantInvitationRecordInput {
   id: string;
@@ -274,6 +302,22 @@ export interface TenantLeaseRepository {
   findTenantByNormalizedPhone(phoneNormalized: string): Promise<Tenant | null>;
   findTenantByEmail(email: string): Promise<Tenant | null>;
   getLeaseById(leaseId: string, organizationId: string): Promise<LeaseWithTenantView | null>;
+  listLeaseChargeTemplates(
+    leaseId: string,
+    organizationId: string
+  ): Promise<LeaseChargeTemplate[]>;
+  /**
+   * NHO-34: insert into lease_economic_terms and set leases.monthly_rent_amount
+   * to the latest term by effective_date. Requires migration 0077.
+   */
+  amendLeaseEconomics(
+    input: AmendLeaseEconomicsRecordInput
+  ): Promise<AmendLeaseEconomicsRecordOutput>;
+  /** NHO-34: list effective-dated terms (newest first). Requires migration 0077. */
+  listLeaseEconomicTerms(
+    leaseId: string,
+    organizationId: string
+  ): Promise<LeaseEconomicTerm[]>;
   listMoveOutsByOrganization(organizationId: string): Promise<MoveOutListItem[]>;
   getLatestLedgerEventId(organizationId: string): Promise<number | null>;
   getMoveOutByLeaseId(leaseId: string, organizationId: string): Promise<MoveOutAggregateRecord | null>;
