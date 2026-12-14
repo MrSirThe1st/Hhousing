@@ -92,9 +92,13 @@ Script: `apps/web-manager/scripts/finance-ledger-backfill.mjs` (`--dry-run` / `-
 
 ---
 
-## Production smoke (post-deploy)
+## Production smoke
 
-After app deploy of ledger-primary code:
+**App deploy commit:** `d5c6aaa` on `main` (Vercel production).
+
+**Live DB smoke (post-backfill):** `posted=1154`, `accounts=3`, `active categories=14`, `orgs_with_ledger=12`. Category totals matched ops (diff 0). Lease AR/deposit mismatches: 0/104.
+
+Operator UI smoke after deploy (authenticated):
 
 1. Manager Revenus / Dépenses / Rapports show non-zero multi-currency totals from ledger (not empty).
 2. Owner portal paid income aligns with ledger collected for scoped leases.
