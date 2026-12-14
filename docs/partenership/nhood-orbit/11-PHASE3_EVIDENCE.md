@@ -114,9 +114,9 @@ Operator / SQL smoke after app deploy:
 
 ## Deploy
 
-**App deploy:** push Phase 3 commit to `main` (Vercel production). Record commit SHA below after push.
+**App deploy:** `adf8bdf` on `main` → `origin/main` (Vercel production).
 
 | Field | Value |
 |---|---|
 | Migrate completed | 2026-12-14 |
-| Deploy commit | _(fill after push)_ |
+| Deploy commit | `adf8bdf` |
