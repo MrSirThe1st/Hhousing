@@ -19,6 +19,30 @@ export interface InvoiceDocumentContext {
   /** NHO-33: FX settlement lines when applications stored snapshots. */
   fxLines?: InvoiceDocumentFxLine[];
   reportingCurrency?: string | null;
+  /** Org brand primary (hex). Falls back to legacy Haraka violet. */
+  brandPrimaryColor?: string | null;
+}
+
+const DEFAULT_INVOICE_ACCENT = "#2b36f5";
+const DEFAULT_INVOICE_ACCENT_SOFT = "#5f5ff6";
+
+/** Accept only simple hex colors for inline CSS safety. */
+export function sanitizeBrandAccentColor(
+  value: string | null | undefined,
+  fallback: string = DEFAULT_INVOICE_ACCENT
+): string {
+  const trimmed = value?.trim() ?? "";
+  if (/^#[0-9A-Fa-f]{6}$/.test(trimmed) || /^#[0-9A-Fa-f]{3}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+function softAccentFromPrimary(primary: string): string {
+  if (primary.toLowerCase() === DEFAULT_INVOICE_ACCENT) {
+    return DEFAULT_INVOICE_ACCENT_SOFT;
+  }
+  return primary;
 }
 
 function escapeHtml(input: string): string {
@@ -72,6 +96,7 @@ export function buildInvoiceDocumentContext(input: {
   formatDate: (value: string) => string;
   paymentMethodLabel?: string | null;
   applications?: readonly InvoicePaymentApplication[];
+  brandPrimaryColor?: string | null;
 }): InvoiceDocumentContext {
   const fxLines = input.applications
     ? buildFxDocumentLines(input.applications, input.invoice.currencyCode)
@@ -86,7 +111,8 @@ export function buildInvoiceDocumentContext(input: {
     dueDateLabel: input.formatDate(input.invoice.dueDate),
     paymentMethodLabel: input.paymentMethodLabel ?? null,
     fxLines,
-    reportingCurrency: input.organization?.reportingCurrency ?? null
+    reportingCurrency: input.organization?.reportingCurrency ?? null,
+    brandPrimaryColor: input.brandPrimaryColor ?? null
   };
 }
 
@@ -94,10 +120,12 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
   const { invoice, organization } = context;
   const companyName = organization?.name ?? "Votre organisation";
   const remaining = Math.max(0, invoice.totalAmount - invoice.amountPaid);
+  const accent = sanitizeBrandAccentColor(context.brandPrimaryColor);
+  const accentSoft = softAccentFromPrimary(accent);
 
   const logoBlock = organization?.logoUrl
     ? `<img src="${escapeHtml(organization.logoUrl)}" alt="${escapeHtml(companyName)}" style="max-height:62px;max-width:220px;object-fit:contain;display:block;" />`
-    : `<div style="font-size:26px;font-weight:700;letter-spacing:0.02em;color:#2b36f5;">${escapeHtml(companyName)}</div>`;
+    : `<div style="font-size:26px;font-weight:700;letter-spacing:0.02em;color:${escapeHtml(accent)};">${escapeHtml(companyName)}</div>`;
 
   const periodLabel = invoice.period ? escapeHtml(invoice.period) : "Facture ponctuelle";
 
@@ -111,7 +139,8 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
         --ink: #111827;
         --muted: #6b7280;
         --line: #d1d5db;
-        --brand: #2b36f5;
+        --brand: ${escapeHtml(accent)};
+        --brand-soft: ${escapeHtml(accentSoft)};
         --tableHead: #2b2f38;
         --paper: #ffffff;
       }
@@ -161,7 +190,7 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
         padding: 10px 12px;
       }
       .summary-cell--violet {
-        background: #5f5ff6;
+        background: var(--brand-soft);
         color: #ffffff;
       }
       .summary-cell--dark {
@@ -381,11 +410,14 @@ export function buildInvoiceEmailHtml(input: {
   issueDateLabel?: string;
   periodLabel?: string;
   currencyCode?: string;
+  brandPrimaryColor?: string | null;
 }): string {
   const orgName = input.organization?.name ?? "Votre organisation";
   const issueDateLabel = input.issueDateLabel ?? "-";
   const periodLabel = input.periodLabel ?? "Facture ponctuelle";
   const currencyCode = input.currencyCode ?? "XAF";
+  const accent = sanitizeBrandAccentColor(input.brandPrimaryColor);
+  const accentSoft = softAccentFromPrimary(accent);
 
   return `
     <div style="font-family:Arial,sans-serif;max-width:760px;margin:0 auto;padding:24px;color:#0f172a;background:#f3f4f6;">
@@ -394,15 +426,15 @@ export function buildInvoiceEmailHtml(input: {
         <p style="margin:0 0 10px;color:#374151;font-size:14px;">Bonjour ${escapeHtml(input.tenantName)}, votre facture émise par ${escapeHtml(orgName)} est disponible ci-dessous.</p>
 
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #d1d5db;margin:14px 0;">
-          <div style="background:#5f5ff6;color:#fff;padding:10px 12px;">
+          <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
             <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Invoice No.</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(input.invoiceNumber)}</p>
           </div>
-          <div style="background:#5f5ff6;color:#fff;padding:10px 12px;">
+          <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
             <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Issue date</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(issueDateLabel)}</p>
           </div>
-          <div style="background:#5f5ff6;color:#fff;padding:10px 12px;">
+          <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
             <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Due date</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(input.dueDateLabel)}</p>
           </div>

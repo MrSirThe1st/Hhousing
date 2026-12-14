@@ -5,6 +5,7 @@ import { requirePermission } from "../../../../api/organizations/permissions";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
 
 type PatchUnitBody = {
@@ -77,6 +78,13 @@ export async function GET(
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const repositoryResult = createRepositoryFromEnv();
   if (!repositoryResult.success) {
@@ -127,6 +135,13 @@ export async function PATCH(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const permissionResult = await requirePermission(
@@ -233,6 +248,13 @@ export async function DELETE(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const permissionResult = await requirePermission(

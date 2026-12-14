@@ -6,8 +6,10 @@ import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
+import { useBrand } from "../../contexts/brand-context";
 
 export default function SignupPage(): React.ReactElement {
+  const brand = useBrand();
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -84,6 +86,44 @@ export default function SignupPage(): React.ReactElement {
     }
 
     router.push("/account-type");
+  }
+
+  if (!brand.isHarakaDirect) {
+    return (
+      <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-10">
+        <div className="relative my-auto w-full max-w-md">
+          <div className="mb-5 text-center sm:mb-6">
+            <PlatformLogoLink centered />
+          </div>
+          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/50 sm:p-6">
+            <h1 className="text-xl font-bold text-slate-900">Inscription indisponible</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              La création de compte en libre-service n&apos;est pas ouverte sur {brand.displayName}.
+              Demandez une invitation à votre administrateur
+              {brand.supportEmail ? (
+                <>
+                  {" "}
+                  ou contactez{" "}
+                  <a
+                    href={`mailto:${brand.supportEmail}`}
+                    className="font-semibold text-[#0063fe] hover:underline"
+                  >
+                    {brand.supportEmail}
+                  </a>
+                </>
+              ) : null}
+              .
+            </p>
+            <Link
+              href="/login"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#0063fe] px-4 text-sm font-semibold text-white"
+            >
+              Retour à la connexion
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   return (

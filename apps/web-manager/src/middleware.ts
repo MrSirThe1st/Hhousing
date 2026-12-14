@@ -102,6 +102,20 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  async function hasResellerAdmin(userId: string): Promise<boolean> {
+    try {
+      const { data } = await supabase
+        .from("reseller_admins")
+        .select("user_id")
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .limit(1);
+      return (data?.length ?? 0) > 0;
+    } catch {
+      return false;
+    }
+  }
+
   // Public pages
   if (pathname === "/login" || pathname === "/signup" || pathname === "/invite") {
     if (user !== null) {
@@ -111,6 +125,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
         debugLogs.push(`[middleware] /login: redirecting to /admin`);
         logDebug(debugLogs);
         return NextResponse.redirect(new URL("/admin", request.url));
+      }
+
+      if (await hasResellerAdmin(user.id)) {
+        debugLogs.push(`[middleware] /login: redirecting to /reseller`);
+        logDebug(debugLogs);
+        return NextResponse.redirect(new URL("/reseller", request.url));
       }
 
       const membershipExists = await hasMembership(user.id);
@@ -179,6 +199,20 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  // Reseller partner console
+  if (pathname.startsWith("/reseller")) {
+    if (user === null) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    if (await hasPlatformAdmin(user.id)) {
+      return NextResponse.redirect(new URL("/admin", request.url));
+    }
+    if (!(await hasResellerAdmin(user.id))) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+    return response;
+  }
+
   // Dashboard: operators only (platform admins go to /admin)
   if (pathname.startsWith("/dashboard")) {
     if (user === null) {
@@ -186,6 +220,9 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
     if (await hasPlatformAdmin(user.id)) {
       return NextResponse.redirect(new URL("/admin", request.url));
+    }
+    if (await hasResellerAdmin(user.id)) {
+      return NextResponse.redirect(new URL("/reseller", request.url));
     }
     return response;
   }
@@ -241,6 +278,8 @@ export const config = {
     "/dashboard/:path*",
     "/admin",
     "/admin/:path*",
+    "/reseller",
+    "/reseller/:path*",
     "/owner-portal/:path*",
     "/desktop/auth/complete",
     "/api/mobile/:path*"

@@ -30,7 +30,9 @@ describe("requirePermission (NHO-55)", () => {
         memberships: [{ id: "mem_1", organizationId: "org_1", role: "landlord" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
-      { listMemberFunctions }
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
     );
 
     expect(result.success).toBe(true);
@@ -48,7 +50,9 @@ describe("requirePermission (NHO-55)", () => {
         memberships: [{ id: "mem_pm", organizationId: "org_1", role: "property_manager" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
-      { listMemberFunctions }
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
     );
 
     expect(result).toMatchObject({
@@ -70,7 +74,9 @@ describe("requirePermission (NHO-55)", () => {
         memberships: [{ id: "mem_owner", organizationId: "org_1", role: "property_manager" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
-      { listMemberFunctions }
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
     );
 
     expect(result.success).toBe(true);
@@ -85,7 +91,9 @@ describe("requirePermission (NHO-55)", () => {
         memberships: []
       } as never,
       Permission.CREATE_LEASE,
-      { listMemberFunctions }
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
     );
 
     expect(result).toMatchObject({

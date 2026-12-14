@@ -2,6 +2,7 @@ import { Permission, sendManagedEmailInputSchema } from "@hhousing/api-contracts
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { requirePermission } from "../../../../api/organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { sendDocumentCommunication } from "../../../../lib/notifications/document-communication";
 import {
   resolveDocumentCommunicationPropertyLabel,
@@ -49,6 +50,13 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const permissionResult = await requirePermission(

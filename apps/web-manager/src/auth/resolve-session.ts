@@ -1,6 +1,8 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import {
   createAuthRepositoryFromEnv,
+  createBrandResellerRepositoryFromEnv,
   createMarketplaceRepositoryFromEnv,
   createOrganizationPropertyUnitRepositoryFromEnv,
   createPlatformAdminRepositoryFromEnv
@@ -9,13 +11,18 @@ import type {
   AuthSession,
   MarketplaceAuthSession,
   MembershipAuthSession,
-  PlatformAdminAuthSession
+  PlatformAdminAuthSession,
+  ResellerAdminAuthSession
 } from "@hhousing/api-contracts";
+import type { Organization, OrganizationSubscription } from "@hhousing/domain";
+import { getRequestBrandResolution } from "../lib/brand/resolve-request-brand";
+import { readSelectedOrganizationId } from "../lib/brand/organization-cookie";
+import { selectBrandScopedMembership } from "../lib/brand/select-brand-membership";
 
 /**
  * Resolve AuthSession for an authenticated Supabase user id.
- * Handles platform admins (no org membership), marketplace seekers,
- * suspended accounts, and suspended orgs.
+ * Handles platform admins, reseller admins, marketplace seekers,
+ * brand-scoped memberships, subscription gates, and selected-org cookie.
  * Request-scoped via React cache so layout/page/API helpers share one resolution.
  */
 export const resolveAuthSessionForUserId = cache(async function resolveAuthSessionForUserId(
@@ -44,37 +51,107 @@ export const resolveAuthSessionForUserId = cache(async function resolveAuthSessi
       return session;
     }
 
+    const brandResolution = await getRequestBrandResolution();
+    // repository_unavailable → skip brand filter (pre-0080 interim).
+    // host_not_allowed / inactive → sentinel that matches no org brandId.
+    const brandFilterId =
+      brandResolution.success
+        ? brandResolution.brand.id
+        : brandResolution.code === "repository_unavailable"
+          ? null
+          : "__host_not_allowlisted__";
+
+    try {
+      const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+      const resellerAdmin = await brandRepo.isActiveResellerAdmin(userId);
+      if (resellerAdmin) {
+        const brandOk =
+          (!brandResolution.success && brandResolution.code === "repository_unavailable")
+          || (brandResolution.success && brandResolution.brand.id === resellerAdmin.brandId);
+        if (brandOk) {
+          const session: ResellerAdminAuthSession = {
+            userId,
+            role: "reseller_admin",
+            organizationId: null,
+            resellerId: resellerAdmin.resellerId,
+            brandId: resellerAdmin.brandId,
+            capabilities: { canOwnProperties: false },
+            memberships: []
+          };
+          return session;
+        }
+      }
+    } catch {
+      // Reseller tables missing or lookup failed — continue to memberships.
+    }
+
     const authRepo = createAuthRepositoryFromEnv(process.env);
     const memberships = await authRepo.listMembershipsByUserId(userId);
 
     if (memberships.length > 0) {
       const orgRepoResult = createOrganizationPropertyUnitRepositoryFromEnv(process.env);
-      let usable = memberships;
+      const organizationsById = new Map<string, Organization | null>();
+      const subscriptionsByOrgId = new Map<string, OrganizationSubscription | null>();
 
       if (orgRepoResult.success) {
-        const organizations = await Promise.all(
-          memberships.map((membership) =>
-            orgRepoResult.data.getOrganizationById(membership.organizationId)
-          )
+        await Promise.all(
+          memberships.map(async (membership) => {
+            try {
+              const organization = await orgRepoResult.data.getOrganizationById(
+                membership.organizationId
+              );
+              organizationsById.set(membership.organizationId, organization);
+            } catch {
+              organizationsById.set(membership.organizationId, null);
+            }
+          })
         );
-        usable = memberships.filter((_membership, index) => {
-          const organization = organizations[index];
-          return organization === null || organization.status !== "suspended";
-        });
+
+        const resellerOrgIds = [...organizationsById.entries()]
+          .filter(([, org]) => org?.resellerId != null && org.resellerId !== "")
+          .map(([orgId]) => orgId);
+
+        if (resellerOrgIds.length > 0) {
+          try {
+            const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+            await Promise.all(
+              resellerOrgIds.map(async (orgId) => {
+                try {
+                  const subscription = await brandRepo.getOrganizationSubscription(orgId);
+                  subscriptionsByOrgId.set(orgId, subscription);
+                } catch {
+                  subscriptionsByOrgId.set(orgId, null);
+                }
+              })
+            );
+          } catch {
+            for (const orgId of resellerOrgIds) {
+              subscriptionsByOrgId.set(orgId, null);
+            }
+          }
+        }
       }
 
-      if (usable.length > 0) {
-        const primary = usable[0];
-        if (primary && primary.role !== "platform_admin") {
-          const session: MembershipAuthSession = {
-            userId,
-            role: primary.role,
-            organizationId: primary.organizationId,
-            capabilities: primary.capabilities,
-            memberships
-          };
-          return session;
-        }
+      const cookieStore = await cookies();
+      const selectedOrganizationId = readSelectedOrganizationId(cookieStore);
+
+      const selection = selectBrandScopedMembership({
+        memberships,
+        organizationsById,
+        requestBrandId: brandFilterId,
+        selectedOrganizationId,
+        subscriptionsByOrgId
+      });
+
+      if (selection.primary && selection.primary.role !== "platform_admin") {
+        const session: MembershipAuthSession = {
+          userId,
+          role: selection.primary.role,
+          organizationId: selection.primary.organizationId,
+          capabilities: selection.primary.capabilities,
+          memberships: selection.usable
+        };
+        return session;
       }
     }
 

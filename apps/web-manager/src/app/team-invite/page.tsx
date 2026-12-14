@@ -3,13 +3,14 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { TeamMemberInvitationPreview } from "@hhousing/api-contracts";
-import Link from "next/link";
-import Image from "next/image";
 import { postPublic } from "../../lib/api-client";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import UniversalLoadingState from "../../components/universal-loading-state";
+import PlatformLogoLink from "../../components/platform-logo-link";
+import { useBrand } from "../../contexts/brand-context";
 
 function TeamInvitePageContent(): React.ReactElement {
+  const brand = useBrand();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -149,13 +150,7 @@ function TeamInvitePageContent(): React.ReactElement {
         <div className="grid gap-0 lg:grid-cols-[0.95fr_1.05fr]">
           <div className="border-b border-slate-200 bg-slate-950 px-6 py-8 text-white lg:border-b-0 lg:border-r">
             <div className="mb-6">
-              <Link href="/" className="inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white shadow-sm transition hover:bg-white/10" aria-label="Retour à la page d'accueil">
-                <Image src="/brand/haraka-pay-logo.svg" alt="Haraka Property" width={44} height={44} className="h-11 w-11" />
-                <span className="text-left">
-                  <span className="block text-lg font-semibold tracking-tight text-white">Haraka Property</span>
-                  <span className="block text-xs uppercase tracking-[0.16em] text-slate-400">Gestion de vos locations</span>
-                </span>
-              </Link>
+              <PlatformLogoLink showTagline />
             </div>
             <p className="text-xs uppercase tracking-[0.24em] text-slate-400">Invitation équipe</p>
             <h1 className="mt-3 text-3xl font-semibold">Activez votre accès personnel</h1>
@@ -192,8 +187,8 @@ function TeamInvitePageContent(): React.ReactElement {
             <h2 className="mt-3 text-2xl font-semibold text-slate-950">Finaliser l'invitation</h2>
             <p className="mt-3 text-sm leading-6 text-slate-600">
               {invitation?.accountExists
-                ? "Un compte Haraka Property existe déjà pour cet email. Connectez-vous avec ce compte pour rejoindre l'organisation."
-                : "Aucun compte Haraka Property n'existe encore pour cet email. Créez votre accès puis activez l'invitation."}
+                ? `Un compte ${brand.displayName} existe déjà pour cet email. Connectez-vous avec ce compte pour rejoindre l'organisation.`
+                : `Aucun compte ${brand.displayName} n'existe encore pour cet email. Créez votre accès puis activez l'invitation.`}
             </p>
             {loading ? <UniversalLoadingState minHeightClassName="min-h-28" size="compact" className="mt-6" /> : null}
 

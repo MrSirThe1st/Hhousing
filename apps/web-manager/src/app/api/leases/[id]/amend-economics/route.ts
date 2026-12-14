@@ -1,4 +1,6 @@
 import { amendLeaseEconomics } from "../../../../../api/leases/amend-lease-economics";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
+import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
 import {
   createId,
@@ -12,6 +14,18 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   const { id } = await params;
 
   let body: unknown;
@@ -37,7 +51,7 @@ export async function POST(
     {
       leaseId: id,
       body,
-      session: await extractAuthSessionFromCookies()
+      session: access.data
     },
     {
       repository: createTenantLeaseRepo(),

@@ -127,4 +127,32 @@ describe("resolveOperatorDocumentFile", () => {
       })
     );
   });
+
+  it("returns 404 when file_url path belongs to another organization (poisoned path)", async () => {
+    getDocumentById.mockResolvedValue({
+      id: "doc_1",
+      organizationId: "org_1",
+      fileName: "stolen.pdf",
+      fileUrl: "org_other/lease/lease_x/stolen.pdf",
+      mimeType: "application/pdf",
+      attachmentType: "lease",
+      attachmentId: "lease_1"
+    });
+
+    const result = await resolveOperatorDocumentFile(
+      {
+        documentId: "doc_1",
+        session: { role: "landlord" } as never,
+        scopedPortfolio: scopedPortfolio as never
+      },
+      {
+        repository: { getDocumentById } as never,
+        teamFunctionsRepository: { listMemberFunctions: vi.fn() },
+        createSignedUrl
+      }
+    );
+
+    expect(result.status).toBe(404);
+    expect(createSignedUrl).not.toHaveBeenCalled();
+  });
 });

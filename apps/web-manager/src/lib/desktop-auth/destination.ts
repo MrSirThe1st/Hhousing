@@ -15,6 +15,17 @@ export async function resolveAuthenticatedAppPath(
     return "/admin";
   }
 
+  const { data: resellerAdmins } = await supabase
+    .from("reseller_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .limit(1);
+
+  if (resellerAdmins && resellerAdmins.length > 0) {
+    return "/reseller";
+  }
+
   const { data: memberships } = await supabase
     .from("organization_memberships")
     .select("id")

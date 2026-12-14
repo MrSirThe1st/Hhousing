@@ -3,7 +3,8 @@ import type {
   AuthSession,
   MarketplaceAuthSession,
   MembershipAuthSession,
-  PlatformAdminAuthSession
+  PlatformAdminAuthSession,
+  ResellerAdminAuthSession
 } from "@hhousing/api-contracts";
 
 export type OperatorAuthSession = MembershipAuthSession & {
@@ -35,6 +36,14 @@ export function requireOperatorSession(session: AuthSession | null): ApiResult<O
       success: false,
       code: "FORBIDDEN",
       error: "Platform admins must use the admin console"
+    };
+  }
+
+  if (session.role === "reseller_admin") {
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Reseller admins must use the partner console"
     };
   }
 
@@ -80,6 +89,14 @@ export function requireMarketplaceCapableSession(
       success: false,
       code: "FORBIDDEN",
       error: "Use the mobile app for tenant features"
+    };
+  }
+
+  if (session.role === "reseller_admin") {
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Reseller admins cannot use marketplace features"
     };
   }
 
@@ -133,6 +150,49 @@ export function requirePlatformAdminSession(
       success: false,
       code: "FORBIDDEN",
       error: "Platform admin access required"
+    };
+  }
+
+  return {
+    success: true,
+    data: session
+  };
+}
+
+/**
+ * Require authenticated reseller admin session (partner commercial console).
+ * Host brand must match the admin's reseller brand when brand resolution succeeds.
+ */
+export function requireResellerAdminSession(
+  session: AuthSession | null,
+  options?: { requestBrandId?: string | null }
+): ApiResult<ResellerAdminAuthSession> {
+  if (session === null) {
+    return {
+      success: false,
+      code: "UNAUTHORIZED",
+      error: "Authentication required"
+    };
+  }
+
+  if (session.role !== "reseller_admin") {
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Reseller admin access required"
+    };
+  }
+
+  const requestBrandId = options?.requestBrandId;
+  if (
+    requestBrandId != null
+    && requestBrandId !== ""
+    && session.brandId !== requestBrandId
+  ) {
+    return {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Reseller admin brand does not match request host"
     };
   }
 

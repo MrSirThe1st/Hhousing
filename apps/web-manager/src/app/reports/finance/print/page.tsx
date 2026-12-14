@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
+import type { Organization } from "@hhousing/domain";
 import ReportPrintTrigger from "../../../../components/report-print-trigger";
 import {
   buildFinanceQueryString,
@@ -9,8 +11,10 @@ import {
   subtractCurrencyTotals
 } from "../../../../lib/finance-reporting";
 import { loadFinanceExportDatasets } from "../../../../lib/finance-export-data";
+import { createRepositoryFromEnv } from "../../../api/shared";
 import { getServerAuthSession } from "../../../../lib/session";
 import { redirectIfV1FeatureDeferred } from "../../../../lib/v1-deferred-feature-guard";
+import { sanitizeBrandAccentColor } from "../../../../lib/invoices/invoice-document";
 
 type PrintReportPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -32,15 +36,62 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
   const monthlyNet = buildMonthlyNetBuckets(revenueDataset, expenseDataset);
   const netTotals = subtractCurrencyTotals(revenueDataset.revenueTotals, expenseDataset.expenseTotals);
 
+  const repositoryResult = createRepositoryFromEnv();
+  const organization: Organization | null = repositoryResult.success
+    ? await repositoryResult.data.getOrganizationById(session.organizationId)
+    : null;
+
+  let brandPrimaryColor: string | null = null;
+  if (organization?.brandId) {
+    try {
+      const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+      const brand = await brandRepo.getBrandById(organization.brandId);
+      brandPrimaryColor = brand?.primaryColor ?? null;
+    } catch {
+      brandPrimaryColor = null;
+    }
+  }
+  const accent = sanitizeBrandAccentColor(brandPrimaryColor, "#0063fe");
+
   return (
     <div className="min-h-screen bg-white px-6 py-8 text-[#010a19] print:p-0">
       <div className="mx-auto max-w-5xl">
         <ReportPrintTrigger backHref={backHref} />
 
         <section className="border-b border-gray-200 pb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#0063fe]">Finance · Rapport imprimable</p>
-          <h1 className="mt-2 text-3xl font-semibold">Rapport financier</h1>
-          <p className="mt-2 text-sm text-gray-600">Période du {filters.from} au {filters.to}</p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p
+                className="text-xs font-semibold uppercase tracking-[0.22em]"
+                style={{ color: accent }}
+              >
+                Finance · Rapport imprimable
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold">Rapport financier</h1>
+              <p className="mt-2 text-sm text-gray-600">
+                Période du {filters.from} au {filters.to}
+              </p>
+            </div>
+            {organization ? (
+              <div className="max-w-xs text-right">
+                {organization.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={organization.logoUrl}
+                    alt={organization.name}
+                    className="ml-auto mb-2 max-h-12 max-w-[180px] object-contain"
+                  />
+                ) : null}
+                <p className="text-base font-semibold text-slate-900">{organization.name}</p>
+                {organization.address ? (
+                  <p className="mt-1 text-xs text-slate-500">{organization.address}</p>
+                ) : null}
+                {organization.contactEmail ? (
+                  <p className="mt-0.5 text-xs text-slate-500">{organization.contactEmail}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </section>
 
         <section className="mt-6 grid gap-4 md:grid-cols-4">

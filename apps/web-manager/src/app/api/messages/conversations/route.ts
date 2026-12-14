@@ -2,6 +2,7 @@ import {
   listManagerConversations,
   startManagerConversation
 } from "../../../../api";
+import { rejectIfModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import {
@@ -24,6 +25,15 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+
+  const entitlementDenied = await rejectIfModuleNotEntitled(
+    session.organizationId,
+    "tasks_comms"
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   const deferred = rejectIfV1FeatureDeferred("messaging");
   if (deferred !== null) {
     return jsonResponse(403, deferred);
@@ -60,6 +70,15 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+
+  const entitlementDenied = await rejectIfModuleNotEntitled(
+    session.organizationId,
+    "tasks_comms"
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   const deferred = rejectIfV1FeatureDeferred("messaging");
   if (deferred !== null) {
     return jsonResponse(403, deferred);

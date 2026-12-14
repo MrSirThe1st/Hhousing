@@ -1,18 +1,25 @@
 import Link from "next/link";
 import LegalDocumentPage, { buildLegalMetadata } from "../../components/legal-document-page";
+import { getRequestBrandPresentation } from "../../lib/brand/get-request-brand-presentation";
 import {
   LEGAL_COMPANY_NAME,
   LEGAL_PRIVACY_EMAIL,
-  LEGAL_SITE_NAME,
-  LEGAL_SUPPORT_EMAIL
+  resolveLegalPresentation
 } from "../../lib/legal/site-legal";
 
-export const metadata = buildLegalMetadata(
-  "Suppression des données",
-  "Comment demander la suppression de vos données personnelles sur Haraka Property."
-);
+export async function generateMetadata() {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+  return buildLegalMetadata(
+    "Suppression des données",
+    `Comment demander la suppression de vos données personnelles sur ${legal.siteName}.`
+  );
+}
 
-export default function DataDeletionPage(): React.ReactElement {
+export default async function DataDeletionPage(): Promise<React.ReactElement> {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+
   return (
     <LegalDocumentPage
       title="Suppression des données"
@@ -21,7 +28,7 @@ export default function DataDeletionPage(): React.ReactElement {
       <h2>1. Votre droit à l&apos;effacement</h2>
       <p>
         Conformément à la réglementation applicable en matière de protection des données, vous pouvez demander la
-        suppression de vos données personnelles traitées par {LEGAL_SITE_NAME}, dans les limites prévues par la loi
+        suppression de vos données personnelles traitées par {legal.siteName}, dans les limites prévues par la loi
         (notamment lorsque les données ne sont plus nécessaires, lorsque vous retirez votre consentement, ou lorsque
         le traitement est illicite).
       </p>
@@ -102,7 +109,7 @@ export default function DataDeletionPage(): React.ReactElement {
 
       <h2>8. Autres contacts</h2>
       <p>
-        Questions générales : <a href={`mailto:${LEGAL_SUPPORT_EMAIL}`}>{LEGAL_SUPPORT_EMAIL}</a>
+        Questions générales : <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a>
         <br />
         Politique de confidentialité : <Link href="/politique-de-confidentialite">/politique-de-confidentialite</Link>
         <br />
@@ -110,7 +117,7 @@ export default function DataDeletionPage(): React.ReactElement {
       </p>
 
       <p className="text-sm text-slate-500">
-        {LEGAL_COMPANY_NAME} — {LEGAL_SITE_NAME}
+        {LEGAL_COMPANY_NAME} — {legal.siteName}
       </p>
     </LegalDocumentPage>
   );

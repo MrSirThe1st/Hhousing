@@ -1,5 +1,6 @@
 import { createExpense, listExpenses } from "../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { rejectIfV1FeatureDeferred } from "../../../lib/v1-deferred-feature-guard";
 import { filterExpensesByScope, getScopedPortfolioData } from "../../../lib/operator-scope-portfolio";
@@ -23,6 +24,13 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
   const deferred = rejectIfV1FeatureDeferred("expenses");
   if (deferred !== null) {
     return jsonResponse(403, deferred);
@@ -102,6 +110,13 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
   const deferred = rejectIfV1FeatureDeferred("expenses");
   if (deferred !== null) {
     return jsonResponse(403, deferred);

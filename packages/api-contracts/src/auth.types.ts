@@ -18,6 +18,17 @@ export type PlatformAdminAuthSession = AuthSessionBase & {
   organizationId: null;
 };
 
+/**
+ * Reseller admin: partner commercial console, no organization membership.
+ * Parallel to platform_admin — not stored in organization_memberships.
+ */
+export type ResellerAdminAuthSession = AuthSessionBase & {
+  role: "reseller_admin";
+  organizationId: null;
+  resellerId: string;
+  brandId: string;
+};
+
 /** Catalogue seeker: marketplace profile, no organization required. */
 export type MarketplaceAuthSession = AuthSessionBase & {
   role: "marketplace_user";
@@ -30,4 +41,8 @@ export type MembershipAuthSession = AuthSessionBase & {
   organizationId: string;
 };
 
-export type AuthSession = PlatformAdminAuthSession | MembershipAuthSession | MarketplaceAuthSession;
+export type AuthSession =
+  | PlatformAdminAuthSession
+  | ResellerAdminAuthSession
+  | MembershipAuthSession
+  | MarketplaceAuthSession;

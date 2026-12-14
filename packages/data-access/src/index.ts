@@ -317,6 +317,30 @@ export type {
   GenerateSaasInvoicesResult
 } from "./platform-billing/platform-billing-record.types";
 export {
+  createPostgresBrandResellerRepository,
+  createBrandResellerRepositoryFromEnv,
+  isBrandSchemaUnavailable
+} from "./brands/postgres-brand-reseller.repository";
+export type {
+  BrandResellerQueryable,
+  BrandResellerTransactionClient
+} from "./brands/postgres-brand-reseller.repository";
+export type {
+  ActiveResellerAdminRecord,
+  BrandResellerRepository,
+  CommercialPackageWithEntitlements,
+  CreateCommercialPackageInput,
+  CreateProvisioningRequestInput,
+  FulfillProvisioningRequestInput,
+  FulfillProvisioningRequestResult,
+  GrantResellerAdminInput,
+  ListProvisioningRequestsInput,
+  ResellerCommercialUsageAggregate,
+  ResellerCommercialUsageRow,
+  UpdatePackageEntitlementsInput,
+  UpdateSubscriptionStatusInput
+} from "./brands/brand-reseller-record.types";
+export {
   createPostgresServiceProviderRepository,
   createServiceProviderRepositoryFromEnv
 } from "./service-providers/postgres-service-provider.repository";

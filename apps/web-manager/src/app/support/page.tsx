@@ -1,17 +1,25 @@
 import Link from "next/link";
 import LegalDocumentPage, { buildLegalMetadata } from "../../components/legal-document-page";
-import { LEGAL_COMPANY_NAME, LEGAL_SITE_NAME, LEGAL_SUPPORT_EMAIL } from "../../lib/legal/site-legal";
+import { getRequestBrandPresentation } from "../../lib/brand/get-request-brand-presentation";
+import { resolveLegalPresentation } from "../../lib/legal/site-legal";
 
-export const metadata = buildLegalMetadata(
-  "Support",
-  `Contacter le support ${LEGAL_SITE_NAME} pour l'application locataire et la plateforme de gestion.`
-);
+export async function generateMetadata() {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+  return buildLegalMetadata(
+    "Support",
+    `Contacter le support ${legal.siteName} pour l'application locataire et la plateforme de gestion.`
+  );
+}
 
-export default function SupportPage(): React.ReactElement {
+export default async function SupportPage(): Promise<React.ReactElement> {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+
   return (
     <LegalDocumentPage
       title="Support"
-      description={`Besoin d'aide avec ${LEGAL_SITE_NAME} ? Contactez notre équipe. Nous répondons généralement sous 1 à 2 jours ouvrés.`}
+      description={`Besoin d'aide avec ${legal.siteName} ? Contactez notre équipe. Nous répondons généralement sous 1 à 2 jours ouvrés.`}
     >
       <h2>1. Contacter le support</h2>
       <p>
@@ -19,8 +27,8 @@ export default function SupportPage(): React.ReactElement {
         à :
       </p>
       <p>
-        <a href={`mailto:${LEGAL_SUPPORT_EMAIL}?subject=${encodeURIComponent(`Support — ${LEGAL_SITE_NAME}`)}`}>
-          {LEGAL_SUPPORT_EMAIL}
+        <a href={`mailto:${legal.supportEmail}?subject=${encodeURIComponent(`Support — ${legal.siteName}`)}`}>
+          {legal.supportEmail}
         </a>
       </p>
 
@@ -35,7 +43,7 @@ export default function SupportPage(): React.ReactElement {
       <h2>3. Locataires</h2>
       <p>
         Les demandes liées à votre bail, au loyer ou à la maintenance doivent aussi être adressées à votre bailleur via
-        l&apos;application lorsque c&apos;est possible. Le support {LEGAL_SITE_NAME} peut vous aider pour les problèmes
+        l&apos;application lorsque c&apos;est possible. Le support {legal.siteName} peut vous aider pour les problèmes
         techniques de compte et d&apos;accès.
       </p>
 
@@ -48,7 +56,7 @@ export default function SupportPage(): React.ReactElement {
 
       <h2>5. Éditeur</h2>
       <p>
-        {LEGAL_COMPANY_NAME} — {LEGAL_SITE_NAME}
+        {legal.companyName} — {legal.siteName}
         <br />
         République Démocratique du Congo
       </p>

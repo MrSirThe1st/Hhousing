@@ -1,5 +1,6 @@
 import { deleteExpense, updateExpense } from "../../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import {
@@ -43,6 +44,13 @@ export async function PATCH(
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
   const repository = createExpenseRepo();
 
   const existingExpense = await repository.getExpenseById(id, session.organizationId);
@@ -138,6 +146,13 @@ export async function DELETE(
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(_request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
   const repository = createExpenseRepo();
 
   const existingExpense = await repository.getExpenseById(id, session.organizationId);

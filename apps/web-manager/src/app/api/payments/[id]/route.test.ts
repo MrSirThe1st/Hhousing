@@ -62,6 +62,11 @@ vi.mock("../../../../lib/operator-scope-portfolio", () => ({
   getScopedPortfolioData: getScopedPortfolioDataMock
 }));
 
+vi.mock("../../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
+
 import { GET, PATCH } from "./route";
 
 const landlordSession = {

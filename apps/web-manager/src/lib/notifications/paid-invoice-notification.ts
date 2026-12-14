@@ -40,6 +40,7 @@ export interface BuildPaidInvoiceEmailInput {
   tenantName: string;
   tenantEmail: string;
   organization: Organization | null | undefined;
+  brandPrimaryColor?: string | null;
 }
 
 export function buildPaidInvoiceEmailPayload(input: BuildPaidInvoiceEmailInput): {
@@ -47,13 +48,15 @@ export function buildPaidInvoiceEmailPayload(input: BuildPaidInvoiceEmailInput):
   html: string;
   attachments: ManagedEmailAttachmentInput[];
 } {
+  const brandPrimaryColor = input.brandPrimaryColor ?? null;
   const invoiceDocumentHtml = buildInvoiceDocumentHtml(
     buildInvoiceDocumentContext({
       invoice: input.invoice,
       tenantName: input.tenantName,
       tenantEmail: input.tenantEmail,
       organization: input.organization,
-      formatDate: formatInvoiceDate
+      formatDate: formatInvoiceDate,
+      brandPrimaryColor
     })
   );
 
@@ -73,7 +76,8 @@ export function buildPaidInvoiceEmailPayload(input: BuildPaidInvoiceEmailInput):
       dueDateLabel: formatInvoiceDate(input.invoice.dueDate),
       issueDateLabel: formatInvoiceDate(input.invoice.issueDate),
       periodLabel: input.invoice.period ?? "Facture ponctuelle",
-      currencyCode: input.invoice.currencyCode
+      currencyCode: input.invoice.currencyCode,
+      brandPrimaryColor
     }),
     attachments: [
       {
@@ -114,11 +118,25 @@ export async function notifyPaidInvoice(
   const sendEmail = deps.sendEmail ?? sendRawHtmlEmailFromEnv;
   const sendPaymentConfirmationWhatsApp =
     deps.sendPaymentConfirmationWhatsApp ?? createPaymentConfirmationWhatsAppSenderFromEnv();
+
+  let brandPrimaryColor: string | null = null;
+  if (input.organization?.brandId) {
+    try {
+      const { createBrandResellerRepositoryFromEnv } = await import("@hhousing/data-access");
+      const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+      const brand = await brandRepo.getBrandById(input.organization.brandId);
+      brandPrimaryColor = brand?.primaryColor ?? null;
+    } catch {
+      brandPrimaryColor = null;
+    }
+  }
+
   const emailPayload = buildPaidInvoiceEmailPayload({
     invoice: input.invoice,
     tenantName: input.tenant.fullName,
     tenantEmail: input.tenant.email,
-    organization: input.organization
+    organization: input.organization,
+    brandPrimaryColor
   });
   const whatsappRecipient = resolveTenantWhatsAppRecipient({
     phone: input.tenant.phone,
@@ -134,6 +152,7 @@ export async function notifyPaidInvoice(
         to: input.tenant.email,
         subject: emailPayload.subject,
         html: emailPayload.html,
+        organization: input.organization,
         attachments: emailPayload.attachments
       }),
     sendWhatsApp:

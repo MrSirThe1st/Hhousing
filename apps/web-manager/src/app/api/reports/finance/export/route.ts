@@ -1,6 +1,7 @@
 import { Permission } from "@hhousing/api-contracts";
 import { requirePermission } from "../../../../../api/organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
 import { rejectIfV1FeatureDeferred } from "../../../../../lib/v1-deferred-feature-guard";
 import { buildFinanceReportCsv } from "../../../../../lib/finance-reporting";
@@ -13,6 +14,13 @@ export async function GET(request: Request): Promise<Response> {
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const deferred = rejectIfV1FeatureDeferred("reports");
   if (deferred !== null) {
@@ -22,7 +30,9 @@ export async function GET(request: Request): Promise<Response> {
   const permissionResult = await requirePermission(
     access.data,
     Permission.VIEW_PAYMENTS,
-    createTeamFunctionsRepo()
+    createTeamFunctionsRepo(),
+    true,
+    { moduleKey: "analytics_owner" }
   );
   if (!permissionResult.success) {
     return jsonResponse(403, permissionResult);

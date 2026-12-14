@@ -8,13 +8,17 @@ import {
   captureServerException,
   readPostHogDistinctId
 } from "../../../../lib/posthog-server";
+import {
+  getRequestBrandResolution,
+  isHarakaDirectBrand
+} from "../../../../lib/brand/resolve-request-brand";
 
 function mapErrorCodeToHttpStatus(code: string): number {
   if (code === "UNAUTHORIZED") {
     return 401;
   }
 
-  if (code === "FORBIDDEN") {
+  if (code === "FORBIDDEN" || code === "RESELLER_HOST_SELF_SERVE_DISABLED") {
     return 403;
   }
 
@@ -64,6 +68,32 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const userId = user.id;
+
+  const brandResolution = await getRequestBrandResolution();
+  if (brandResolution.success) {
+    if (!isHarakaDirectBrand(brandResolution.brand)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: "RESELLER_HOST_SELF_SERVE_DISABLED",
+          error:
+            "La création de compte en libre-service n'est pas disponible sur cet hôte. Utilisez une invitation."
+        }),
+        { status: 403, headers: { "Content-Type": "application/json" } }
+      );
+    }
+  } else if (brandResolution.code === "host_not_allowed" || brandResolution.code === "brand_inactive") {
+    return new Response(
+      JSON.stringify({
+        success: false,
+        code: "RESELLER_HOST_SELF_SERVE_DISABLED",
+        error:
+          "La création de compte en libre-service n'est pas disponible sur cet hôte."
+      }),
+      { status: 403, headers: { "Content-Type": "application/json" } }
+    );
+  }
+  // repository_unavailable / hostname_missing → allow interim Haraka self-serve
 
   let input: unknown;
   try {

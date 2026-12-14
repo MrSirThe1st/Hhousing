@@ -22,6 +22,13 @@ vi.mock("../../../api", () => ({
 vi.mock("../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
+vi.mock("../../../lib/entreprise-experience-guard", () => ({
+  rejectIfIndividualExperience: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../shared", () => ({
   createId: (prefix: string) => `${prefix}_123`,
@@ -103,6 +110,13 @@ describe("/api/owner-clients", () => {
   });
 
   it("returns validation error for invalid json", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({
+      userId: "usr_1",
+      role: "property_manager",
+      organizationId: "org_1",
+      capabilities: { canOwnProperties: true },
+      memberships: []
+    });
     parseJsonBodyMock.mockRejectedValue(new Error("invalid json"));
 
     const response = await POST(

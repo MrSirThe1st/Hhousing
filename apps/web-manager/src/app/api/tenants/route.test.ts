@@ -13,6 +13,10 @@ const {
 vi.mock("../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../../../api", async () => {
   const actual = await vi.importActual<typeof import("../../../api")>("../../../api");
@@ -44,9 +48,9 @@ describe("/api/tenants", () => {
   it("returns all organization tenants without scope filtering", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "manager",
+      role: "landlord",
       organizationId: "org-1",
-      membershipId: "membership-1"
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
     });
 
     listTenantsMock.mockResolvedValue({
@@ -79,9 +83,9 @@ describe("/api/tenants", () => {
         organizationId: "org-1",
         session: {
           userId: "user-1",
-          role: "manager",
+          role: "landlord",
           organizationId: "org-1",
-          membershipId: "membership-1"
+          memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
         }
       },
       expect.any(Object)

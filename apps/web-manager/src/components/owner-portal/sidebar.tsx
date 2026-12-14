@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useOptionalBrand } from "../../contexts/brand-context";
 import { isV1DeferredNavHref } from "../../lib/v1-deferred-features";
 import { SidebarIcon, type IconName } from "../sidebar-icons";
 
@@ -25,14 +26,18 @@ function visibleNavItems() {
 
 export default function OwnerPortalSidebar(): React.ReactElement {
   const pathname = usePathname();
+  const brand = useOptionalBrand();
   const items = visibleNavItems();
+  const displayName = brand?.displayName ?? "Haraka Property";
+  const logoSrc = brand?.logoUrl || "/brand/haraka-pay-logo.svg";
 
   return (
     <aside className="hidden md:flex h-full w-56 shrink-0 flex-col overflow-hidden bg-white text-[#010a19] dark:bg-[#0d1526] dark:text-slate-100">
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 px-3 dark:border-slate-800">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/haraka-pay-logo.svg"
-          alt="Haraka Property"
+          src={logoSrc}
+          alt={displayName}
           className="h-7 w-7 shrink-0 rounded-md object-contain bg-white p-0.5 ring-1 ring-slate-200 dark:ring-slate-700"
         />
         <div className="min-w-0 flex-1">
@@ -40,7 +45,7 @@ export default function OwnerPortalSidebar(): React.ReactElement {
             Espace propriétaire
           </p>
           <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
-            Lecture seule
+            {displayName} · lecture seule
           </p>
         </div>
       </div>

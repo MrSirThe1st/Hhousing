@@ -197,3 +197,28 @@ export type {
   ArrearsAgingResult
 } from "./finance/arrears-aging";
 export { computeArrearsAging, daysOverdue } from "./finance/arrears-aging";
+export type {
+  Brand,
+  BrandHost,
+  BrandHostEnvironment,
+  BrandStatus,
+  CommercialPackage,
+  CommercialPackageStatus,
+  CoreModuleKey,
+  OrganizationSubscription,
+  OrganizationSubscriptionStatus,
+  PackageEntitlement,
+  ProvisioningAdminRole,
+  ProvisioningRequest,
+  ProvisioningRequestStatus,
+  Reseller,
+  ResellerAdminStatus,
+  ResellerStatus
+} from "./entities/brand.types";
+export {
+  CORE_MODULE_KEYS,
+  SUBSCRIPTION_STATUSES_ALLOWING_OPERATOR_ACCESS,
+  subscriptionAllowsOperatorAccess,
+  subscriptionShowsPastDueBanner
+} from "./entities/brand.types";
+export { canTransitionSubscriptionStatus } from "./brands/subscription-transitions";

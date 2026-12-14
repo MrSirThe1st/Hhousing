@@ -8,6 +8,7 @@ import type {
   OrganizationPropertyUnitRepository,
   OwnerPortalAccessRepository
 } from "@hhousing/data-access";
+import type { Organization } from "@hhousing/domain";
 import { createHash, randomBytes } from "crypto";
 import { logOperatorAuditEvent } from "../audit-log";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
@@ -47,6 +48,8 @@ export interface InviteOwnerDeps {
     ownerName: string;
     organizationName: string;
     activationLink: string;
+    organization?: Organization | null;
+    brandId?: string | null;
   }) => Promise<void>;
 }
 
@@ -111,7 +114,9 @@ export async function inviteOwner(
       to: invitation.email,
       ownerName: invitation.ownerName,
       organizationName: invitation.organizationName || organization.name,
-      activationLink
+      activationLink,
+      organization,
+      brandId: organization.brandId ?? null
     });
   }
 

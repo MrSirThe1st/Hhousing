@@ -3,6 +3,7 @@ import { logOperatorAuditEvent } from "../../../../api/audit-log";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { requirePermission } from "../../../../api/organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { rejectIfIndividualExperience } from "../../../../lib/entreprise-experience-guard";
 import { createEmailTemplateRepo, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
 
@@ -15,6 +16,13 @@ export async function PATCH(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const experienceDenied = await rejectIfIndividualExperience(access.data);
@@ -103,6 +111,13 @@ export async function DELETE(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(_request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const experienceDenied = await rejectIfIndividualExperience(access.data);

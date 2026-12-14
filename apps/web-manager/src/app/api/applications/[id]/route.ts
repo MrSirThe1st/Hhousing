@@ -3,6 +3,7 @@ import { logOperatorAuditEvent } from "../../../../api/audit-log";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { createListingRepo, jsonResponse, parseJsonBody } from "../../shared";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 
 export async function PATCH(
   request: Request,
@@ -23,6 +24,13 @@ export async function PATCH(
   const sessionResult = requireOperatorSession(await extractAuthSessionFromCookies());
   if (!sessionResult.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(sessionResult.code), sessionResult);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    sessionResult.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const parsed = parseUpdateListingApplicationInput(body);

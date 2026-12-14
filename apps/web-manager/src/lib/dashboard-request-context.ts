@@ -24,7 +24,13 @@ export const getDashboardRequestContext = cache(async function getDashboardReque
     return null;
   }
 
-  if (session.role === "tenant" || session.role === "platform_admin" || !session.organizationId) {
+  if (
+    session.role === "tenant"
+    || session.role === "platform_admin"
+    || session.role === "reseller_admin"
+    || session.role === "marketplace_user"
+    || !session.organizationId
+  ) {
     return null;
   }
 

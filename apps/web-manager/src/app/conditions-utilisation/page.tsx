@@ -1,33 +1,40 @@
 import LegalDocumentPage, { buildLegalMetadata } from "../../components/legal-document-page";
+import { getRequestBrandPresentation } from "../../lib/brand/get-request-brand-presentation";
 import {
   LEGAL_COMPANY_NAME,
   LEGAL_CONTACT_EMAIL,
   LEGAL_JURISDICTION,
   LEGAL_PRIVACY_EMAIL,
-  LEGAL_SITE_NAME,
-  LEGAL_SUPPORT_EMAIL
+  resolveLegalPresentation
 } from "../../lib/legal/site-legal";
 
-export const metadata = buildLegalMetadata(
-  "Conditions d'utilisation",
-  "Conditions générales d'utilisation de la plateforme Haraka Property pour la gestion locative."
-);
+export async function generateMetadata() {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+  return buildLegalMetadata(
+    "Conditions d'utilisation",
+    `Conditions générales d'utilisation de la plateforme ${legal.siteName} pour la gestion locative.`
+  );
+}
 
-export default function TermsOfServicePage(): React.ReactElement {
+export default async function TermsOfServicePage(): Promise<React.ReactElement> {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+
   return (
     <LegalDocumentPage
       title="Conditions d'utilisation"
-      description="En utilisant Haraka Property, vous acceptez les présentes conditions. Veuillez les lire attentivement."
+      description={`En utilisant ${legal.siteName}, vous acceptez les présentes conditions. Veuillez les lire attentivement.`}
     >
       <h2>1. Objet</h2>
       <p>
-        Les présentes conditions régissent l&apos;accès et l&apos;utilisation de {LEGAL_SITE_NAME}, plateforme en ligne
+        Les présentes conditions régissent l&apos;accès et l&apos;utilisation de {legal.siteName}, plateforme en ligne
         de gestion immobilière et locative opérée par {LEGAL_COMPANY_NAME}, accessible via le site web et
         l&apos;application mobile locataire, principalement destinée aux utilisateurs en {LEGAL_JURISDICTION}.
       </p>
 
       <h2>2. Description du service</h2>
-      <p>Haraka Property permet notamment de :</p>
+      <p>{legal.siteName} permet notamment de :</p>
       <ul>
         <li>gérer des portefeuilles de biens, unités et baux ;</li>
         <li>suivre les locataires, les paiements, les factures et la maintenance ;</li>
@@ -80,7 +87,7 @@ export default function TermsOfServicePage(): React.ReactElement {
         reconnaissez en avoir pris connaissance.
       </p>
       <p>
-        Les organisations utilisant Haraka Property agissent en qualité de responsables de traitement pour les données
+        Les organisations utilisant {legal.siteName} agissent en qualité de responsables de traitement pour les données
         de leurs locataires et clients. {LEGAL_COMPANY_NAME} agit principalement en tant que sous-traitant technique
         pour l&apos;hébergement et l&apos;exploitation de la plateforme.
       </p>
@@ -110,7 +117,7 @@ export default function TermsOfServicePage(): React.ReactElement {
       <p>
         Nous visons une haute disponibilité mais ne garantissons pas un fonctionnement ininterrompu. Des maintenances,
         mises à jour ou incidents chez nos prestataires peuvent entraîner des interruptions temporaires. Le support est
-        fourni dans la mesure du possible via <a href={`mailto:${LEGAL_SUPPORT_EMAIL}`}>{LEGAL_SUPPORT_EMAIL}</a>.
+        fourni dans la mesure du possible via <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a>.
       </p>
 
       <h2>10. Limitation de responsabilité</h2>

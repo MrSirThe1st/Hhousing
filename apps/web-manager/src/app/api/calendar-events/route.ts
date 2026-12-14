@@ -1,5 +1,6 @@
 import { parseCreateCalendarEventInput } from "@hhousing/api-contracts";
 import { logOperatorAuditEvent } from "../../../api/audit-log";
+import { rejectIfModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { rejectIfIndividualExperience } from "../../../lib/entreprise-experience-guard";
@@ -14,6 +15,14 @@ export async function GET(): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+
+  const entitlementDenied = await rejectIfModuleNotEntitled(
+    session.organizationId,
+    "tasks_comms"
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const experienceDenied = await rejectIfIndividualExperience(session);
   if (experienceDenied !== null) {
@@ -43,6 +52,14 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+
+  const entitlementDenied = await rejectIfModuleNotEntitled(
+    session.organizationId,
+    "tasks_comms"
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const experienceDenied = await rejectIfIndividualExperience(session);
   if (experienceDenied !== null) {

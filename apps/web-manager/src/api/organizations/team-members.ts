@@ -330,6 +330,7 @@ async function createAndSendTeamMemberInvitation(params: {
     to: string;
     organizationName: string;
     activationLink: string;
+    organizationId?: string | null;
   }) => Promise<void>;
   organizationId: string;
   email: string;
@@ -363,7 +364,8 @@ async function createAndSendTeamMemberInvitation(params: {
     await params.sendInvitationEmail({
       to: invitation.email,
       organizationName: invitation.organizationName,
-      activationLink
+      activationLink,
+      organizationId: params.organizationId
     });
   }
 
@@ -491,6 +493,7 @@ export interface InvitePropertyManagerDeps {
     to: string;
     organizationName: string;
     activationLink: string;
+    organizationId?: string | null;
   }) => Promise<void>;
 }
 

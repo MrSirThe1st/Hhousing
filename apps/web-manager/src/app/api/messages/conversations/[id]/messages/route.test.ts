@@ -15,6 +15,10 @@ const {
 vi.mock("../../../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../../../../shared", async () => {
   const actual = await vi.importActual<typeof import("../../../../shared")>("../../../../shared");
@@ -71,6 +75,12 @@ describe("POST /api/messages/conversations/[id]/messages", () => {
   });
 
   it("returns validation error for invalid json", async () => {
+    extractAuthSessionFromCookiesMock.mockResolvedValue({
+      userId: "user-1",
+      role: "landlord",
+      organizationId: "org-1",
+      memberships: [{ id: "m-1", organizationId: "org-1", role: "landlord" }]
+    });
     const response = await POST(
       new Request("http://localhost/api/messages/conversations/conv-1/messages", {
         method: "POST",

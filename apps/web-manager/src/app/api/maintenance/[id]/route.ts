@@ -1,4 +1,5 @@
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import {
   getOperatorMaintenanceRequest,
   updateOperatorMaintenanceRequest
@@ -22,6 +23,13 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(_request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const deferred = rejectIfV1FeatureDeferred("maintenance");
@@ -50,6 +58,13 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const deferred = rejectIfV1FeatureDeferred("maintenance");

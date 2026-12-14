@@ -3,22 +3,31 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useOptionalBrand } from "../contexts/brand-context";
 
 const DEFAULT_PROPERTY_ID = "6a732b3e2502921d483ec339";
 const DEFAULT_WIDGET_ID = "1jvgcml3v";
 
 /**
  * Loads Tawk.to on public + operator surfaces.
- * Hidden on /admin — platform ops use the Tawk dashboard, not the widget.
+ * Prefer brand.tawk* when present.
+ * Haraka (or missing brand chrome): env / Haraka defaults.
+ * Non-Haraka brands without DB Tawk IDs: widget disabled (ops must set brands.tawk_*).
+ * Hidden on /admin and /reseller — platform/partner ops use their consoles, not the widget.
  * Hidden in the Electron desktop shell — Tawk's session API rejects the
  * 127.0.0.1 renderer origin (CORS / 400), and support already falls back to mailto.
  */
 export default function TawkToWidget(): React.ReactElement | null {
   const pathname = usePathname();
+  const brand = useOptionalBrand();
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin") || window.desktop) {
+    if (
+      pathname.startsWith("/admin")
+      || pathname.startsWith("/reseller")
+      || window.desktop
+    ) {
       setEnabled(false);
       return;
     }
@@ -30,8 +39,33 @@ export default function TawkToWidget(): React.ReactElement | null {
     return null;
   }
 
-  const propertyId = process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID?.trim() || DEFAULT_PROPERTY_ID;
-  const widgetId = process.env.NEXT_PUBLIC_TAWK_WIDGET_ID?.trim() || DEFAULT_WIDGET_ID;
+  const brandPropertyId = brand?.tawkPropertyId?.trim() || null;
+  const brandWidgetId = brand?.tawkWidgetId?.trim() || null;
+  const isHarakaDirect = brand?.isHarakaDirect !== false;
+
+  let propertyId: string | null = brandPropertyId;
+  let widgetId: string | null = brandWidgetId;
+
+  if (!propertyId || !widgetId) {
+    if (isHarakaDirect) {
+      propertyId =
+        propertyId
+        || process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID?.trim()
+        || DEFAULT_PROPERTY_ID;
+      widgetId =
+        widgetId
+        || process.env.NEXT_PUBLIC_TAWK_WIDGET_ID?.trim()
+        || DEFAULT_WIDGET_ID;
+    } else {
+      // Synthetic Orbit / reseller brands: no Haraka fallback — ops sets DB IDs.
+      return null;
+    }
+  }
+
+  if (!propertyId || !widgetId) {
+    return null;
+  }
+
   const src = `https://embed.tawk.to/${propertyId}/${widgetId}`;
 
   return (

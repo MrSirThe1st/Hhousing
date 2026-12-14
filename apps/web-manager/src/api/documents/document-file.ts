@@ -4,6 +4,7 @@ import type { DocumentRepository } from "@hhousing/data-access";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import {
+  assertObjectPathInOrganization,
   createSignedStorageUrl,
   DOCUMENTS_BUCKET,
   extractStorageObjectPath
@@ -71,6 +72,13 @@ export async function resolveOperatorDocumentFile(
         code: "VALIDATION_ERROR",
         error: "Document storage path could not be resolved"
       }
+    };
+  }
+
+  if (!assertObjectPathInOrganization(objectPath, organizationId)) {
+    return {
+      status: 404,
+      body: { success: false, code: "NOT_FOUND", error: "Document not found" }
     };
   }
 

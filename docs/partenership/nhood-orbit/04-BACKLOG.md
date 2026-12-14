@@ -218,7 +218,9 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 3 — Leases, invoices and FX
 
-**Phase 3 completed 2026-12-14 (migrate + deploy).** Evidence: `11-PHASE3_EVIDENCE.md`. Migrations `0073`–`0079` **applied** on production; no money-modifying historical backfill required. NHO-2 remains Partial. WhatsApp deferred. Phase 4 not started (Marc gate).
+**Phase 3 completed 2026-12-14 (migrate + deploy).** Evidence: `11-PHASE3_EVIDENCE.md`. Migrations `0073`–`0079` **applied** on production; no money-modifying historical backfill required. NHO-2 remains Partial. WhatsApp deferred.
+
+**Phase 4 in progress (2026-12-14):** schema `0080`/`0081` applied; app deploy + acceptance evidence in flight. Evidence: `12-PHASE4_EVIDENCE.md`. NHO-12 Partial. Phase 5 not started.
 
 | ID | Type | Priority | Depends on | Covers | Specialist | Status |
 |---|---|---|---|---|---|---|
@@ -304,15 +306,17 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 4 — White-label and reseller architecture
 
-| ID | Type | Priority | Depends on | Covers | Specialist |
-|---|---|---|---|---|---|
-| NHO-10 | NEW | P0 | NHO-0 | REQ-WL-01, REQ-RSL-01 | backend-specialist + web-specialist |
-| NHO-11 | ADJUST | P0 | NHO-10 | white-label surfaces | web-specialist + backend-specialist |
-| NHO-12 | CONFIG + ACCEPT | P0 | NHO-10 or env interim | scenario 9 | web-specialist + ops/vendor |
-| NHO-13 | NEW | P0 | NHO-10 | REQ-RSL-02/03/06 | backend-specialist + security-auditor |
-| NHO-14 | NEW | P0 | NHO-10 | packaging/entitlements | backend-specialist |
-| NHO-15 | NEW / ADJUST | P1 | NHO-13, NHO-14 | REQ-RSL-07 | backend-specialist + web-specialist |
-| NHO-43 | ACCEPT | P0 | NHO-13 (**with** implementation) | scenario 7 reseller; REQ-SEC-02/07 | security-auditor + qa-reviewer |
+**Distinguish:** Implemented (code) / Deployed (prod schema or app) / Acceptance-verified (scenario evidence). See `12-PHASE4_EVIDENCE.md`.
+
+| ID | Type | Priority | Depends on | Covers | Specialist | Status |
+|---|---|---|---|---|---|---|
+| NHO-10 | NEW | P0 | NHO-0 | REQ-WL-01, REQ-RSL-01 | backend-specialist + web-specialist | **Implemented + schema deployed**; app deploy in flight; accept Partial |
+| NHO-11 | ADJUST | P0 | NHO-10 | white-label surfaces | web-specialist + backend-specialist | **Implemented**; app deploy in flight; accept Partial |
+| NHO-12 | CONFIG + ACCEPT | P0 | NHO-10 or env interim | scenario 9 | web-specialist + ops/vendor | **Partial** — code ready; Orbit Tawk IDs + scenario 9 **not** verified |
+| NHO-13 | NEW | P0 | NHO-10 | REQ-RSL-02/03/06 | backend-specialist + security-auditor | **Implemented + schema seed**; accept Partial (`reseller_admins` empty) |
+| NHO-14 | NEW | P0 | NHO-10 | packaging/entitlements | backend-specialist | **Implemented + package seed**; app deploy in flight; accept Partial |
+| NHO-15 | NEW / ADJUST | P1 | NHO-13, NHO-14 | REQ-RSL-07 | backend-specialist + web-specialist | **Implemented**; accept Partial |
+| NHO-43 | ACCEPT | P0 | NHO-13 (**with** implementation) | scenario 7 reseller; REQ-SEC-02/07 | security-auditor + qa-reviewer | **Automated Implemented**; live scenario 7 accept Partial |
 
 ### NHO-10 — Configurable brands + reseller-scoped organizations
 
@@ -322,6 +326,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Orbit brand selectable without removing Haraka; org can associate to partner; architecture matches approved option.
 - **Verification:** SCI + smoke on two brands; security-auditor glances at tenancy model.
 - **Specialist:** backend-specialist + web-specialist
+- **Status (2026-12-14):** **Implemented + schema deployed** (`0080`). Strict host allowlist live in DB. App revision deploy in flight. Acceptance Partial until post-deploy brand smoke.
 
 ### NHO-11 — Brand surfaces (login, invites/recovery, email, reports)
 
@@ -331,6 +336,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Orbit and Haraka surfaces correct; invite/recovery branded; receipts/emails use brand tokens.
 - **Verification:** Manual brand checklist; qa-reviewer evidence.
 - **Specialist:** web-specialist + backend-specialist
+- **Status (2026-12-14):** **Implemented**; app deploy in flight; acceptance Partial.
 
 ### NHO-12 — Orbit Tawk helpdesk evidence
 
@@ -340,6 +346,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Scenario 9 evidence captured on Orbit-branded Tawk.
 - **Verification:** ACCEPT evidence pack.
 - **Specialist:** web-specialist + ops/vendor
+- **Status (2026-12-14):** **Partial.** Widget brand-aware; `brand_orbit_synthetic.tawk_*` null; scenario 9 **not** acceptance-verified.
 
 ### NHO-13 — Partner provisioning (≠ platform_admin)
 
@@ -349,6 +356,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Partner cannot act as unrestricted platform admin; suspend scoped; sibling customers not manageable cross-partner.
 - **Verification:** Authz tests; security-auditor review.
 - **Specialist:** backend-specialist + security-auditor
+- **Status (2026-12-14):** **Implemented** (+ synthetic reseller seed). Live accept Partial until reseller admin granted and provision/fulfill smoked.
 
 ### NHO-14 — Partner packaging / entitlements
 
@@ -358,6 +366,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Partner can package/entitle customer orgs per approved model.
 - **Verification:** SCI + smoke; qa-reviewer.
 - **Specialist:** backend-specialist
+- **Status (2026-12-14):** **Implemented** + Core Pilot package/entitlements seeded; API path gates in code; accept Partial pending post-deploy smoke.
 
 ### NHO-15 — Partner usage / commercial account reporting
 
@@ -367,6 +376,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Partner sees only own customer usage; no cross-partner leakage.
 - **Verification:** Isolation-minded tests; security-auditor spot-check.
 - **Specialist:** backend-specialist + web-specialist
+- **Status (2026-12-14):** **Implemented**; accept Partial.
 
 ### NHO-43 — Reseller isolation tests with implementation (strengthened)
 
@@ -376,6 +386,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Automated reseller isolation suite green; scenario 7 reseller evidence.
 - **Verification:** ACCEPT + security-auditor review.
 - **Specialist:** security-auditor + qa-reviewer
+- **Status (2026-12-14):** Automated suite **Implemented** (green). Live scenario 7 evidence **Partial** (capture when reseller admin + Orbit host config permit).
 
 ---
 

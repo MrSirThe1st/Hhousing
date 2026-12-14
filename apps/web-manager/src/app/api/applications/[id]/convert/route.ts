@@ -6,6 +6,7 @@ import {
 } from "../../../../../lib/posthog-server";
 import { createId, createListingRepo, createTenantLeaseRepo, jsonResponse, parseJsonBody } from "../../../shared";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
 
 function readOrganizationId(body: unknown): string | null {
   if (typeof body !== "object" || body === null) {
@@ -35,6 +36,13 @@ export async function POST(
   const sessionResult = requireOperatorSession(await extractAuthSessionFromCookies());
   if (!sessionResult.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(sessionResult.code), sessionResult);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    sessionResult.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const organizationId = readOrganizationId(body);

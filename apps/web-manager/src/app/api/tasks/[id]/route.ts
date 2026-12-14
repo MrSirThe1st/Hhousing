@@ -1,5 +1,6 @@
 import { parseUpdateTaskInput } from "@hhousing/api-contracts";
 import { logOperatorAuditEvent } from "../../../../api/audit-log";
+import { rejectIfModuleNotEntitled, rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { filterTasksByScope, getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
@@ -23,6 +24,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+
+  const entitlementDenied = await rejectIfModuleNotEntitled(
+    session.organizationId,
+    "tasks_comms"
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const { id } = await params;
   const repository = createTaskRepo();
@@ -99,6 +108,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(_request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const { id } = await params;
   const deleted = await createTaskRepo().deleteTask(id, session.organizationId);

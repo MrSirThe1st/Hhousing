@@ -66,6 +66,10 @@ vi.mock("@hhousing/data-access", async (importOriginal) => {
   };
 });
 
+vi.mock("../../api/entitlements/require-module-entitlement", () => ({
+  getEnabledCoreModulesForOrganization: vi.fn().mockResolvedValue(null)
+}));
+
 vi.mock("../../components/sidebar", () => ({
   default: () => "sidebar"
 }));
@@ -84,6 +88,10 @@ vi.mock("../../components/dashboard-account-menu", () => ({
 
 vi.mock("./dashboard-overdue-billing-banner", () => ({
   default: async () => null
+}));
+
+vi.mock("../../components/organization-switcher", () => ({
+  default: () => null
 }));
 
 vi.mock("../api/shared", () => ({

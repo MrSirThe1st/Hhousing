@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
 import type { Invoice, LeaseCreditBalance, Organization } from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
+import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import { listInvoices, listLeases } from "../../../api";
 import { createInvoiceRepo, createRepositoryFromEnv, createTeamFunctionsRepo, createTenantLeaseRepo } from "../../api/shared";
 import { filterLeasesByScope, getScopedPortfolioData } from "../../../lib/operator-scope-portfolio";
@@ -55,11 +55,28 @@ export default async function InvoicesPage(): Promise<React.ReactElement> {
     ? await repositoryResult.data.getOrganizationById(session.organizationId)
     : null;
 
+  let brandPrimaryColor: string | null = null;
+  if (organization?.brandId) {
+    try {
+      const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+      const brand = await brandRepo.getBrandById(organization.brandId);
+      brandPrimaryColor = brand?.primaryColor ?? null;
+    } catch {
+      brandPrimaryColor = null;
+    }
+  }
+
   return (
     <>
       {!access.financesWritable && <ReadOnlyBanner />}
       <div id="invoices-container">
-        <InvoiceManagementPanel invoices={invoices} leases={leases} credits={scopedCredits} organization={organization} />
+        <InvoiceManagementPanel
+          invoices={invoices}
+          leases={leases}
+          credits={scopedCredits}
+          organization={organization}
+          brandPrimaryColor={brandPrimaryColor}
+        />
       </div>
     </>
   );

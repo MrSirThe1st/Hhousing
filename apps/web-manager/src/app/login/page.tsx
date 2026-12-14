@@ -6,8 +6,10 @@ import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
+import { useBrand } from "../../contexts/brand-context";
 
 export default function LoginPage(): React.ReactElement {
+  const brand = useBrand();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -195,14 +197,29 @@ export default function LoginPage(): React.ReactElement {
             Google
           </button>
 
-          <div className="mt-4 pt-4 border-t border-slate-100">
-            <p className="text-center text-xs text-slate-600">
-              Pas de compte ?{" "}
-              <Link href="/signup" className="font-semibold text-[#0063fe] hover:text-[#0052d4] transition">
-                Créer un compte
-              </Link>
-            </p>
-          </div>
+          {brand.isHarakaDirect ? (
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="text-center text-xs text-slate-600">
+                Pas de compte ?{" "}
+                <Link href="/signup" className="font-semibold text-[#0063fe] transition hover:text-[#0052d4]">
+                  Créer un compte
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <p className="text-center text-xs text-slate-600">
+                Accès sur invitation uniquement. Contactez votre administrateur ou{" "}
+                <a
+                  href={`mailto:${brand.supportEmail ?? ""}`}
+                  className="font-semibold text-[#0063fe] transition hover:text-[#0052d4]"
+                >
+                  le support
+                </a>
+                .
+              </p>
+            </div>
+          )}
         </div>
 
         <p className="mt-4 text-center text-[10px] text-slate-500">

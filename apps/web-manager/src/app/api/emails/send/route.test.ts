@@ -23,6 +23,10 @@ const {
 vi.mock("../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../../../../lib/operator-scope-portfolio", () => ({
   getScopedPortfolioData: getScopedPortfolioDataMock,

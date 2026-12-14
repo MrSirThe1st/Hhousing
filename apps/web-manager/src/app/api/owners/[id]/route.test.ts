@@ -22,6 +22,10 @@ vi.mock("../../../../api", () => ({
 vi.mock("../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../../shared", () => ({
   createRepositoryFromEnv: createRepositoryFromEnvMock,
@@ -149,6 +153,13 @@ describe("/api/owners/[id]", () => {
 
   describe("DELETE", () => {
     it("deletes owner successfully", async () => {
+      extractAuthSessionFromCookiesMock.mockResolvedValue({
+        userId: "usr_1",
+        role: "property_manager",
+        organizationId: "org_1",
+        capabilities: { canOwnProperties: true },
+        memberships: []
+      });
       deleteOwnerMock.mockResolvedValue({
         status: 200,
         body: {
@@ -168,6 +179,13 @@ describe("/api/owners/[id]", () => {
     });
 
     it("returns error from service", async () => {
+      extractAuthSessionFromCookiesMock.mockResolvedValue({
+        userId: "usr_1",
+        role: "property_manager",
+        organizationId: "org_1",
+        capabilities: { canOwnProperties: true },
+        memberships: []
+      });
       deleteOwnerMock.mockResolvedValue({
         status: 404,
         body: {
@@ -187,3 +205,4 @@ describe("/api/owners/[id]", () => {
     });
   });
 });
+

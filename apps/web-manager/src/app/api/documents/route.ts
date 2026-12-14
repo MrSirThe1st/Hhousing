@@ -1,5 +1,6 @@
 import { createDocument, listDocuments } from "../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import {
   filterDocumentsByScope,
@@ -18,6 +19,13 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   let body: unknown;
   try {
@@ -94,6 +102,13 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
 
   const result = await listDocuments(
     {

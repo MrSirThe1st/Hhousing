@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { Organization } from "@hhousing/domain";
+import type { CoreModuleKey, Organization } from "@hhousing/domain";
 import { isNavHrefHiddenInIndividualExperience } from "../lib/individual-experience";
+import { isDashboardNavHrefEntitled } from "../lib/entitlements/core-module-coverage";
 import { isV1DeferredNavHref } from "../lib/v1-deferred-features";
 import { SIDEBAR_SET_COLLAPSED_EVENT, SIDEBAR_STORAGE_KEY } from "./sidebar-collapse";
 import { SidebarIcon, type IconName } from "./sidebar-icons";
@@ -39,6 +40,8 @@ interface SidebarProps {
   isIndividualExperience: boolean;
   initialOrganization?: Organization | null;
   initialBadgeCounts?: SidebarBadgeCounts;
+  /** null/undefined = show all Core modules (Haraka-direct or unresolved). */
+  enabledCoreModules?: readonly CoreModuleKey[] | null;
 }
 
 interface SidebarBadgeCounts {
@@ -60,7 +63,8 @@ export default function Sidebar({
   access,
   isIndividualExperience,
   initialOrganization = null,
-  initialBadgeCounts
+  initialBadgeCounts,
+  enabledCoreModules = null
 }: SidebarProps): React.ReactElement {
   const pathname = usePathname();
   const [organization, setOrganization] = useState<Organization | null>(initialOrganization);
@@ -68,6 +72,8 @@ export default function Sidebar({
     initialBadgeCounts ?? createEmptyBadgeCounts
   );
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const enabledModuleSet =
+    enabledCoreModules == null ? null : new Set<CoreModuleKey>(enabledCoreModules);
   const baseNavSections: NavSection[] = [
     {
       title: "Tableau de bord",
@@ -157,6 +163,9 @@ export default function Sidebar({
         return false;
       }
       if (isIndividualExperience && isNavHrefHiddenInIndividualExperience(item.href)) {
+        return false;
+      }
+      if (!isDashboardNavHrefEntitled(item.href, enabledModuleSet)) {
         return false;
       }
       return true;

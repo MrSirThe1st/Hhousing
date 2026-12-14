@@ -1,18 +1,25 @@
 import LegalDocumentPage, { buildLegalMetadata } from "../../components/legal-document-page";
+import { getRequestBrandPresentation } from "../../lib/brand/get-request-brand-presentation";
 import {
   LEGAL_COMPANY_NAME,
   LEGAL_JURISDICTION,
   LEGAL_PRIVACY_EMAIL,
-  LEGAL_SITE_NAME,
-  LEGAL_SUPPORT_EMAIL
+  resolveLegalPresentation
 } from "../../lib/legal/site-legal";
 
-export const metadata = buildLegalMetadata(
-  "Politique de confidentialité",
-  "Comment Haraka Property collecte, utilise et protège les données personnelles des gestionnaires, propriétaires et locataires."
-);
+export async function generateMetadata() {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+  return buildLegalMetadata(
+    "Politique de confidentialité",
+    `Comment ${legal.siteName} collecte, utilise et protège les données personnelles des gestionnaires, propriétaires et locataires.`
+  );
+}
 
-export default function PrivacyPolicyPage(): React.ReactElement {
+export default async function PrivacyPolicyPage(): Promise<React.ReactElement> {
+  const brand = await getRequestBrandPresentation();
+  const legal = resolveLegalPresentation(brand);
+
   return (
     <LegalDocumentPage
       title="Politique de confidentialité"
@@ -20,7 +27,7 @@ export default function PrivacyPolicyPage(): React.ReactElement {
     >
       <h2>1. Qui sommes-nous ?</h2>
       <p>
-        {LEGAL_COMPANY_NAME} ({LEGAL_SITE_NAME}) est une plateforme logicielle de gestion immobilière et locative
+        {LEGAL_COMPANY_NAME} ({legal.siteName}) est une plateforme logicielle de gestion immobilière et locative
         destinée aux gestionnaires, propriétaires et locataires, principalement en {LEGAL_JURISDICTION}.
       </p>
       <p>
@@ -165,7 +172,7 @@ export default function PrivacyPolicyPage(): React.ReactElement {
 
       <h2>13. Contact</h2>
       <p>
-        Questions générales : <a href={`mailto:${LEGAL_SUPPORT_EMAIL}`}>{LEGAL_SUPPORT_EMAIL}</a>
+        Questions générales : <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a>
         <br />
         Données personnelles et confidentialité :{" "}
         <a href={`mailto:${LEGAL_PRIVACY_EMAIL}`}>{LEGAL_PRIVACY_EMAIL}</a>

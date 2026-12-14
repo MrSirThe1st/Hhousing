@@ -262,6 +262,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
     },
 
     async getOrganizationUsage(organizationId: string): Promise<OrganizationUsageSnapshot | null> {
+      // Haraka-direct SaaS billing only — reseller portfolio orgs excluded.
       const result = await pool.query<UsageRow>(
         `select
            o.id as "organizationId",
@@ -270,7 +271,8 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
               join properties p on p.id = u.property_id
               where p.organization_id = o.id) as "unitCount"
          from organizations o
-         where o.id = $1`,
+         where o.id = $1
+           and o.reseller_id is null`,
         [organizationId]
       );
       const row = result.rows[0];
@@ -278,6 +280,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
     },
 
     async listOrganizationUsage(): Promise<OrganizationUsageSnapshot[]> {
+      // Haraka-direct SaaS billing only — reseller portfolio orgs are billed by the partner.
       const result = await pool.query<UsageRow>(
         `select
            o.id as "organizationId",
@@ -287,6 +290,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
               where p.organization_id = o.id) as "unitCount"
          from organizations o
          where o.status = 'active'
+           and o.reseller_id is null
          order by o.created_at asc`
       );
       return result.rows.map(mapUsage);
@@ -406,6 +410,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
            limit 1
          ) inv on true
          where o.status = 'active'
+           and o.reseller_id is null
          order by
            case
              when inv.id is not null and inv.due_at < now() then 0
@@ -488,7 +493,8 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
            o.name as "organizationName"
          from platform_subscription_invoices inv
          join organizations o on o.id = inv.organization_id
-         where ($1::text is null or inv.organization_id = $1)
+         where o.reseller_id is null
+           and ($1::text is null or inv.organization_id = $1)
            and ($2::text is null or inv.period = $2)
            and ($3::text is null or inv.status = $3)
            and (
@@ -568,6 +574,21 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
       const client = await pool.connect();
       try {
         await client.query("begin");
+
+        const orgGuard = await client.query<{ reseller_id: string | null }>(
+          `select reseller_id
+           from organizations
+           where id = $1
+           limit 1`,
+          [input.organizationId]
+        );
+        if (!orgGuard.rows[0]) {
+          throw new Error("ORGANIZATION_NOT_FOUND");
+        }
+        if (orgGuard.rows[0].reseller_id != null) {
+          throw new Error("RESELLER_ORG_EXCLUDED_FROM_SAAS_BILLING");
+        }
+
         const existing = await client.query(
           `select 1 from platform_subscription_invoices
            where organization_id = $1 and period = $2

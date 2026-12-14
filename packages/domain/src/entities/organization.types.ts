@@ -24,4 +24,8 @@ export interface Organization {
   zipCode?: string | null;
   /** Presentation currency (0075); does not rewrite historical operational rows. */
   reportingCurrency?: string;
+  /** Platform/reseller brand chrome (0080). Haraka-direct orgs use brand_haraka. */
+  brandId?: string;
+  /** Null = Haraka-direct customer; set for reseller portfolio customers. */
+  resellerId?: string | null;
 }

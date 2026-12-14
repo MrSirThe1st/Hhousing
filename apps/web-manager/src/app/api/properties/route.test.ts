@@ -19,6 +19,10 @@ vi.mock("../../../api", () => ({
 vi.mock("../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../shared", () => ({
   createId: (prefix: string) => `${prefix}_123`,

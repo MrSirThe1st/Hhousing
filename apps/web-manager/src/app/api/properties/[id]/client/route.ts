@@ -5,6 +5,7 @@ import { rejectIfIndividualExperience } from "../../../../../lib/entreprise-expe
 import { getScopedPortfolioData } from "../../../../../lib/operator-scope-portfolio";
 import { requirePermission } from "../../../../../api/organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
 import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../../shared";
 
 type PatchPropertyClientBody = {
@@ -45,6 +46,13 @@ export async function PATCH(
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
   const experienceDenied = await rejectIfIndividualExperience(access.data);

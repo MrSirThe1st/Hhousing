@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { OwnerInvitationPreview } from "@hhousing/api-contracts";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { useBrand } from "@/contexts/brand-context";
+import PlatformLogoLink from "@/components/platform-logo-link";
 
 interface ApiResult<T> {
   success: boolean;
@@ -20,6 +22,7 @@ function LoadingPanel(): React.ReactElement {
 }
 
 function OwnerInviteContent(): React.ReactElement {
+  const brand = useBrand();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -166,6 +169,9 @@ function OwnerInviteContent(): React.ReactElement {
       <div className="mx-auto max-w-5xl rounded-4xl border border-slate-200 bg-white shadow-[0_24px_70px_-40px_rgba(15,23,42,0.35)]">
         <div className="grid gap-0 lg:grid-cols-[0.95fr_1.05fr]">
           <section className="border-b border-slate-200 bg-slate-950 px-6 py-8 text-white lg:border-b-0 lg:border-r">
+            <div className="mb-6">
+              <PlatformLogoLink showTagline />
+            </div>
             <p className="text-xs uppercase tracking-[0.24em] text-slate-400">Invitation owner</p>
             <h1 className="mt-3 text-3xl font-semibold">Activez votre accès lecture seule</h1>
             <p className="mt-4 text-sm leading-6 text-slate-300">
@@ -188,8 +194,8 @@ function OwnerInviteContent(): React.ReactElement {
             <h2 className="mt-3 text-2xl font-semibold text-slate-950">Finaliser l'invitation</h2>
             <p className="mt-3 text-sm leading-6 text-slate-600">
               {invitation?.accountExists
-                ? "Un compte Haraka Property existe déjà pour cet email. Connectez-vous avec ce compte, puis activez votre accès owner."
-                : "Aucun compte Haraka Property n'existe encore pour cet email. Créez votre mot de passe puis activez votre accès owner."}
+                ? `Un compte ${brand.displayName} existe déjà pour cet email. Connectez-vous avec ce compte, puis activez votre accès owner.`
+                : `Aucun compte ${brand.displayName} n'existe encore pour cet email. Créez votre mot de passe puis activez votre accès owner.`}
             </p>
 
             {loading ? <LoadingPanel /> : null}

@@ -32,6 +32,8 @@ interface OrganizationRow extends QueryResultRow {
   state: string | null;
   zip_code: string | null;
   platform_experience: "entreprise" | "individual";
+  brand_id?: string | null;
+  reseller_id?: string | null;
 }
 
 interface OrganizationMembershipRow extends QueryResultRow {
@@ -94,7 +96,9 @@ function mapOrganization(row: OrganizationRow): Organization {
     country: row.country,
     city: row.city,
     state: row.state,
-    zipCode: row.zip_code
+    zipCode: row.zip_code,
+    brandId: row.brand_id ?? undefined,
+    resellerId: row.reseller_id ?? null
   };
 }
 
@@ -471,7 +475,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
         const organizationResult = await client.query<OrganizationRow>(
           `insert into organizations (id, name, platform_experience)
            values ($1, $2, $3)
-           returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience`,
+           returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id`,
           [input.organizationId, input.organizationName, input.platformExperience]
         );
 

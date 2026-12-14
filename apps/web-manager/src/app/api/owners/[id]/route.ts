@@ -1,4 +1,6 @@
 import { updateOwner, deleteOwner } from "../../../../api";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
+import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../../shared";
 
@@ -6,6 +8,18 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   let body: unknown;
   try {
     body = await parseJsonBody(request);
@@ -28,7 +42,7 @@ export async function PATCH(
     {
       ownerId: id,
       body,
-      session: await extractAuthSessionFromCookies()
+      session: access.data
     },
     {
       repository: repositoryResult.data
@@ -42,6 +56,18 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   const repositoryResult = createRepositoryFromEnv();
   if (!repositoryResult.success) {
     return jsonResponse(500, repositoryResult);
@@ -52,7 +78,7 @@ export async function DELETE(
   const result = await deleteOwner(
     {
       ownerId: id,
-      session: await extractAuthSessionFromCookies()
+      session: access.data
     },
     {
       repository: repositoryResult.data

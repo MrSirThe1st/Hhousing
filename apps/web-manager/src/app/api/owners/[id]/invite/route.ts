@@ -1,4 +1,6 @@
 import { inviteOwner } from "../../../../../api";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
+import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
 import { rejectIfIndividualExperience } from "../../../../../lib/entreprise-experience-guard";
 import { createOwnerInvitationEmailSenderFromEnv } from "../../../../../lib/email/resend";
@@ -14,7 +16,18 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
-  const session = await extractAuthSessionFromCookies();
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+  const session = access.data;
   const experienceDenied = await rejectIfIndividualExperience(session);
   if (experienceDenied !== null) {
     return experienceDenied;
@@ -41,7 +54,7 @@ export async function POST(
     {
       ownerId: id,
       body,
-      session: await extractAuthSessionFromCookies()
+      session
     },
     {
       repository: createOwnerPortalAccessRepositoryFromEnv(process.env),

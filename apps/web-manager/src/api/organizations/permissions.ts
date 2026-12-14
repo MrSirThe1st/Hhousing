@@ -5,11 +5,51 @@
 
 import { type ApiResult, type AuthSession, Permission } from "@hhousing/api-contracts";
 import type { TeamFunction } from "@hhousing/api-contracts";
+import type { CoreModuleKey } from "@hhousing/domain";
 import { isAccountOwner } from "../../lib/operator-context";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
+import {
+  rejectIfModuleNotEntitled,
+  type OrganizationModuleEntitlementDeps
+} from "../entitlements/require-module-entitlement";
 
 export interface TeamPermissionRepository {
   listMemberFunctions(memberId: string): Promise<TeamFunction[]>;
+}
+
+/**
+ * Map RBAC permissions to commercial Core modules (entitlement deny-gate only).
+ * Invoices/expenses/units reuse payment/property permissions (no separate Permission enum).
+ * VIEW_ORG_BILLING / MANAGE_ORG_BILLING are Haraka SaaS subscription — intentionally unmapped.
+ * MANAGE_TEAM / MANAGE_ORG are org admin — not Core commercial modules.
+ */
+const PERMISSION_MODULE_KEY: Partial<Record<Permission, CoreModuleKey>> = {
+  [Permission.VIEW_PROPERTIES]: "portfolio",
+  [Permission.MANAGE_PROPERTIES]: "portfolio",
+  [Permission.CREATE_LEASE]: "leases",
+  [Permission.EDIT_LEASE]: "leases",
+  [Permission.VIEW_LEASE]: "leases",
+  [Permission.MANAGE_TENANTS]: "occupants",
+  [Permission.VIEW_TENANTS]: "occupants",
+  [Permission.VIEW_PAYMENTS]: "billing",
+  [Permission.RECORD_PAYMENT]: "billing",
+  [Permission.EXPORT_PAYMENT_REPORTS]: "analytics_owner",
+  [Permission.VIEW_INCOME_REPORTS]: "analytics_owner",
+  [Permission.MANAGE_MAINTENANCE]: "maintenance",
+  [Permission.ASSIGN_VENDORS]: "maintenance",
+  [Permission.VIEW_MAINTENANCE]: "maintenance",
+  [Permission.UPDATE_MAINTENANCE_STATUS]: "maintenance",
+  [Permission.MESSAGE_TENANTS]: "tasks_comms",
+  [Permission.VIEW_DOCUMENTS]: "documents",
+  [Permission.UPLOAD_DOCUMENTS]: "documents",
+  [Permission.VIEW_REPORTS]: "analytics_owner"
+};
+
+export interface RequirePermissionOptions {
+  /** Override commercial entitlement deps (tests). null skips commercial check. */
+  entitlementDeps?: OrganizationModuleEntitlementDeps | null;
+  /** Override auto-mapped module; set null to skip entitlement for this call. */
+  moduleKey?: CoreModuleKey | null;
 }
 
 function isMissingTeamFunctionsSchema(error: unknown): boolean {
@@ -35,12 +75,16 @@ function asMembershipSession(session: AuthSession): MembershipAuthSession | null
  *
  * NHO-55: Empty team-functions no longer grant write to non-owner property_managers.
  * Landlords and founding account owners retain full write when functions are empty (aligned with dashboard-access).
+ *
+ * NHO-14: When the permission maps to a Core module, commercial entitlements are
+ * checked as an additional deny-gate. Entitlements never grant extra RBAC.
  */
 export async function requirePermission(
   session: AuthSession,
   permission: Permission,
   teamFunctionsRepo: TeamPermissionRepository,
-  writeOnly: boolean = true
+  writeOnly: boolean = true,
+  options?: RequirePermissionOptions
 ): Promise<ApiResult<AuthSession>> {
   // Only operator roles are eligible.
   if (session.role !== "property_manager" && session.role !== "landlord") {
@@ -51,7 +95,23 @@ export async function requirePermission(
     };
   }
 
-  // Read operations: always allow any authenticated operator.
+  const moduleKey =
+    options?.moduleKey === undefined
+      ? PERMISSION_MODULE_KEY[permission]
+      : options.moduleKey ?? undefined;
+
+  if (moduleKey && session.organizationId) {
+    const denied = await rejectIfModuleNotEntitled(
+      session.organizationId,
+      moduleKey,
+      options?.entitlementDeps
+    );
+    if (denied) {
+      return denied;
+    }
+  }
+
+  // Read operations: always allow any authenticated operator (after entitlement).
   if (!writeOnly) {
     return { success: true, data: session };
   }

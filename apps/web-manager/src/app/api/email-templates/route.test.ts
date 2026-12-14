@@ -16,6 +16,15 @@ vi.mock("../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
 
+vi.mock("../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
+
+vi.mock("../../../lib/entreprise-experience-guard", () => ({
+  rejectIfIndividualExperience: vi.fn().mockResolvedValue(null)
+}));
+
 vi.mock("../shared", async () => {
   const actual = await vi.importActual<typeof import("../shared")>("../shared");
   return {
@@ -86,7 +95,7 @@ describe("/api/email-templates", () => {
       }
     ]);
 
-    const response = await GET();
+    const response = await GET(new Request("http://localhost/api/email-templates"));
     const json = await response.json();
 
     expect(response.status).toBe(200);

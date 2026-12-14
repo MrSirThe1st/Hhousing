@@ -27,6 +27,7 @@ type InvoiceManagementPanelProps = {
   leases: LeaseWithTenantView[];
   credits: LeaseCreditBalance[];
   organization: Organization | null;
+  brandPrimaryColor?: string | null;
 };
 
 const STATUS_STYLES: Record<Invoice["status"], string> = {
@@ -61,7 +62,8 @@ export default function InvoiceManagementPanel({
   invoices,
   leases,
   credits,
-  organization
+  organization,
+  brandPrimaryColor = null
 }: InvoiceManagementPanelProps): React.ReactElement {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
@@ -105,7 +107,8 @@ export default function InvoiceManagementPanel({
       lease,
       organization,
       formatDate,
-      applications
+      applications,
+      brandPrimaryColor
     });
     const documentHtml = buildInvoiceDocumentHtml(context);
 

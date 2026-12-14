@@ -17,6 +17,14 @@ const {
 vi.mock("../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
+vi.mock("../../../../api/entitlements/require-module-entitlement", () => ({
+  rejectIfApiPathModuleNotEntitled: vi.fn().mockResolvedValue(null),
+  rejectIfModuleNotEntitled: vi.fn().mockResolvedValue(null)
+}));
+
+vi.mock("../../../../lib/entreprise-experience-guard", () => ({
+  rejectIfIndividualExperience: vi.fn().mockResolvedValue(null)
+}));
 
 vi.mock("../../shared", async () => {
   const actual = await vi.importActual<typeof import("../../shared")>("../../shared");

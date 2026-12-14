@@ -1,5 +1,6 @@
 import { deleteDocument } from "../../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
+import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { getScopedPortfolioData, isDocumentAttachmentInScope } from "../../../../lib/operator-scope-portfolio";
 import { createDocumentRepo, createTeamFunctionsRepo, jsonResponse } from "../../shared";
@@ -14,6 +15,13 @@ export async function DELETE(
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
   const session = access.data;
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    session.organizationId,
+    new URL(_request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
   const repository = createDocumentRepo();
 
   const document = await repository.getDocumentById(params.id, session.organizationId);

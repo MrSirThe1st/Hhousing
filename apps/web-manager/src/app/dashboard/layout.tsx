@@ -4,12 +4,15 @@ import { redirect } from "next/navigation";
 import Sidebar from "../../components/sidebar";
 import BottomNavigation from "../../components/bottom-navigation";
 import FloatingActionButton from "../../components/floating-action-button";
+import OrganizationSwitcher from "../../components/organization-switcher";
 import { getDashboardRequestContext } from "../../lib/dashboard-request-context";
 import { getServerAuthSession } from "../../lib/session";
 import { getServerOperatorContext } from "../../lib/operator-context";
 import { isIndividualExperience } from "../../lib/platform-experience";
 import DashboardAccountMenu from "../../components/dashboard-account-menu";
 import DashboardOverdueBillingBanner from "./dashboard-overdue-billing-banner";
+import { getEnabledCoreModulesForOrganization } from "../../api/entitlements/require-module-entitlement";
+import { createRepositoryFromEnv } from "../api/shared";
 
 export const metadata: Metadata = {
   title: "hhousing — Tableau de bord",
@@ -50,6 +53,10 @@ export default async function DashboardLayout({
     redirect("/admin");
   }
 
+  if (session.role === "reseller_admin") {
+    redirect("/reseller");
+  }
+
   if (!session.organizationId) {
     redirect("/account-type");
   }
@@ -63,13 +70,40 @@ export default async function DashboardLayout({
 
   // Keep the shell critical path thin: badges load client-side via
   // /api/sidebar/badge-counts; billing banner streams in Suspense.
-  const operatorContext = await getServerOperatorContext(context.session);
+  const [operatorContext, enabledCoreModules] = await Promise.all([
+    getServerOperatorContext(context.session),
+    getEnabledCoreModulesForOrganization(context.session.organizationId)
+  ]);
   const isIndividual = isIndividualExperience(operatorContext.experience);
   const roleLabel = getRoleLabel(
     context.session.role === "landlord" || context.session.role === "property_manager"
       ? context.session.role
       : "property_manager"
   );
+
+  const switcherOptions: { organizationId: string; name: string }[] = [];
+  if (context.session.memberships.length > 1) {
+    const orgRepo = createRepositoryFromEnv();
+    if (orgRepo.success) {
+      const orgs = await Promise.all(
+        context.session.memberships.map(async (membership) => {
+          try {
+            const org = await orgRepo.data.getOrganizationById(membership.organizationId);
+            return {
+              organizationId: membership.organizationId,
+              name: org?.name ?? membership.organizationId
+            };
+          } catch {
+            return {
+              organizationId: membership.organizationId,
+              name: membership.organizationId
+            };
+          }
+        })
+      );
+      switcherOptions.push(...orgs);
+    }
+  }
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-gray-50 overflow-hidden w-full max-w-full dark:bg-[#0a1120]">
@@ -78,6 +112,9 @@ export default async function DashboardLayout({
         access={sidebarAccess}
         isIndividualExperience={isIndividual}
         initialOrganization={organization}
+        enabledCoreModules={
+          enabledCoreModules == null ? null : Array.from(enabledCoreModules)
+        }
       />
       <main className="flex-1 overflow-y-auto pb-32 md:pb-0 min-w-0 max-w-full overflow-x-hidden">
         <div className="sticky top-0 z-10 flex h-14 items-center border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-[#0d1526]">
@@ -91,6 +128,12 @@ export default async function DashboardLayout({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {switcherOptions.length > 1 ? (
+                <OrganizationSwitcher
+                  currentOrganizationId={context.session.organizationId}
+                  options={switcherOptions}
+                />
+              ) : null}
               <div className="hidden md:block">
                 <DashboardAccountMenu
                   organizationProfileHref={
@@ -106,6 +149,7 @@ export default async function DashboardLayout({
         <Suspense fallback={null}>
           <DashboardOverdueBillingBanner
             organizationId={context.session.organizationId}
+            organization={organization}
             enabled={sidebarAccess.billing}
           />
         </Suspense>

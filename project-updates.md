@@ -4,6 +4,66 @@ Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-14
 - Type: Feature + Deploy
+- Description: Phase 4 operational readiness GO → applied migrations `0080`/`0081` on production; integrity PASS (15 Haraka-direct orgs, 43 memberships, 1157 ledger entries, 16 SaaS invoices, documents Storage writes membership-scoped, no documents authenticated SELECT). Host allowlist seeds Haraka www/apex (+ apex→www). Deploying Phase 4 app via `main`. NHO-12 remains Partial (Orbit Tawk IDs + scenario 9 not verified). Scenario 7 live evidence pending reseller admin + Orbit host. External config still required: Tawk Orbit IDs, Resend domain/from for Orbit, custom domain + Supabase Auth callbacks + `brand_hosts`. NHO-2 Partial; WhatsApp deferred; Phase 5 not started.
+- Impact: prod schema brands/resellers/packages + documents RLS; web-manager brand/reseller/entitlements; `12-PHASE4_EVIDENCE.md`; `04-BACKLOG.md` Phase 4 statuses.
+- Tests: focused reseller-idor/org-idor/document-file/resolve-brand 23 passed; prior typecheck/build green.
+
+## 2026-12-14
+- Type: Fix + Feature
+- Description: NHO-14 entitlement coverage gap closed (app code only; migrations **not** applied). Core operator routes that previously used only `requireOperatorSession` now call `rejectIfApiPathModuleNotEntitled` (pathname from `request.url`) after session. Covers payments/expenses/invoices/documents/maintenance/prestataires/units/leases/properties/tenants/applications/messages/[id]/owners/owner-clients/exchange-rates/move-outs/emails (+ existing tasks/calendar). Haraka SaaS `/api/billing/*` left ungated by Core modules. Dashboard nav soft-hides disabled modules; SaaS billing link stays visible. Evidence: NHO-14 module deny on Core API prefixes; NHO-12 still Partial.
+- Impact: `apps/web-manager` Core `app/api/**` routes, permissions map notes, sidebar + dashboard layout, `12-PHASE4_EVIDENCE.md`.
+- Tests: payments route FEATURE_DISABLED vitest; entitlements + nav helper; permissions unit tests pass `entitlementDeps: null`.
+
+## 2026-12-14
+- Type: Feature
+- Description: Phase 4 NHO-13/14 reseller administration APIs + entitlement enforcement (app code only; migrations **not** applied). Reseller `/api/reseller/*` (me, customers/usage, packages+entitlements, provisioning requests, subscription status) scoped by session.resellerId with brand-host match and cross-reseller 404. Platform `GET/POST` provisioning list/fulfill + optional `POST /api/admin/reseller-admins` with `platform_audit_logs`. NHO-14 Core module coverage matrix + `assertOrganizationModuleEntitled` (Haraka-direct allow-all; past_due soft; suspended denies); wired via `requirePermission` permission→module map and tasks/messages/calendar/reports route gates. Minimal FR `/reseller` UI (customers, packages, provisioning); Tawk hidden on `/reseller`. Repo extended: createPackage, updatePackageEntitlements, listProvisioningRequests, grantResellerAdmin, getOrganizationById.
+- Impact: `packages/data-access` brands repo; `apps/web-manager` entitlements lib, reseller/admin APIs+UI, permissions gate, middleware `/reseller`; `docs/partenership/nhood-orbit/12-ENTITLEMENT_MATRIX.md`.
+- Tests: web-manager entitlement + reseller isolation/auth/fulfill + permissions.entitlements; data-access brand-reseller still green; web-manager typecheck clean. Migrations 0080/0081 still **not** applied; no deploy.
+
+## 2026-12-14
+- Type: Feature
+- Description: Phase 4 NHO-11/12 white-label surfaces (app code only; migrations **not** applied). Resend emails use brand displayName/from-name (org.brandId → getBrandById or caller tokens); org logo header kept. Team/owner invite copy + PlatformLogoLink via BrandProvider. Login hides self-serve signup on non-Haraka; /signup blocked with support mailto. Finance print shows org identity + brand primary accent. Invoice document/email accent from org brand primaryColor. Owner-portal logo/sidebar brand-aware. Tawk: non-Haraka without DB IDs does not fall back to Haraka (ops sets brands.tawk_*). Privacy/terms/suppression use brand.supportEmail; marketing landing stays Haraka-only. Draft evidence `12-PHASE4_EVIDENCE.md` scenario 9 stub.
+- Impact: `apps/web-manager` email/invite/login/signup/print/invoice/owner-portal/legal/tawk; `docs/partenership/nhood-orbit/12-PHASE4_EVIDENCE.md`.
+- Tests: email-brand 5; invoice-document.brand 2; resolve-request-brand 9 (16 focused).
+
+## 2026-12-14
+- Type: Fix
+- Description: Phase 4 operational readiness — fixed production build failure. Client `sidebar` imported `isDashboardNavHrefEntitled` from a module that pulled `@hhousing/data-access`/`pg` into the browser bundle. Moved nav helper to client-safe `core-module-coverage.ts`. `pnpm build` green. Preflight DB (read-only): 15 orgs / 43 memberships / 1157 ledger / 16 SaaS invoices; brands tables absent; documents still on 0067 prefix policies.
+- Impact: `core-module-coverage.ts`, `organization-enabled-modules.ts`, `sidebar.tsx`; `apply-phase4-brand-migrations.mjs` prepared.
+- Tests: entitlement nav tests; typecheck clean; build OK.
+
+## 2026-12-14
+- Type: Security
+- Description: Phase 4 security-review follow-ups (no migrate/deploy). Reseller orgs without subscription row fail closed in session/select-org (no Haraka-null allow). `0080` reseller_admins policy = SELECT own active row for middleware (removed restrictive deny-all). Fulfill uses `FOR UPDATE` + rejects idempotent retry with wrong adminUserId. Unknown/inactive host chrome uses neutral presentation (not Haraka). NHO-14 Core path entitlement gates already from prior slice.
+- Impact: `select-brand-membership.ts`, `select-organization`, `0080`, fulfill repo, brand presentation, provisioning error map, evidence note.
+- Tests: select-brand-membership missing-subscription case; focused brand/reseller suites.
+
+## 2026-12-14
+- Type: Feature + Test
+- Description: Phase 4 NHO-43 reseller isolation hub (`reseller-idor.test.ts`) + evidence draft expansion (`12-PHASE4_EVIDENCE.md`). Covers reseller≠platform_admin, cross-reseller 404, brand spoof, package mismatch, fulfill gate, subscription transition rules. NHO-15 commercial usage already on `/reseller` (counts/packages/status; no ledger). Independent security/QA reviews requested before complete declaration.
+- Impact: `apps/web-manager/src/api/security/reseller-idor.test.ts`; `12-PHASE4_EVIDENCE.md`.
+- Tests: reseller-idor 9; reseller-admin 10; entitlements 5 passed.
+
+## 2026-12-14
+- Type: Feature + Security
+- Description: Phase 4 foundation migrations prepared (not applied) + documents path defense. `0080_brands_resellers_packages.sql` (brands/hosts/resellers/packages/subscriptions/provisioning, org brand_id/reseller_id, integrity triggers, synthetic Orbit/Nhood seed, deny-client RLS). `0081_documents_storage_org_scoped_writes.sql` scopes documents Storage authenticated writes to `user_org_ids()` (closes 0067 cross-org Storage write gap). BFF `resolveOperatorDocumentFile` now asserts object path org prefix before signing.
+- Impact: `db/migrations/0080*`, `0081*`; `document-file.ts` path assert. **Marc must separately approve apply.** No prod deploy.
+- Tests: document-file + org-idor focused (poisoned path 404).
+
+## 2026-12-14
+- Type: Feature
+- Description: Phase 4 web-manager brand resolution + session org cookie + white-label plumbing (app code only; migrations **not** applied). Strict host allowlisting via brand_hosts (x-forwarded-host/host); unknown hosts never fall back to Haraka; 0080 missing → repository_unavailable. Session filters memberships by request brand, rejects forged `hh_selected_organization_id`, gates reseller subscriptions (active/past_due only). ResellerAdminAuthSession + requireResellerAdminSession. create-account blocked on non-Haraka hosts (`RESELLER_HOST_SELF_SERVE_DISABLED`). Soft past_due banner; SaaS overdue banner hidden for reseller orgs. BrandProvider feeds PlatformLogoLink/Tawk; support/legal use brand.supportEmail/displayName. Org switcher + POST /api/auth/select-organization. getBrandHostByHostname added to BrandResellerRepository.
+- Impact: `apps/web-manager` brand/session/UI; `packages/api-contracts` ResellerAdminAuthSession; `packages/data-access` getBrandHostByHostname; `.env.example` brand_hosts notes.
+- Tests: focused web-manager brand/membership/create-account/reseller-admin; data-access getBrandHostByHostname.
+
+## 2026-12-14
+- Type: Feature
+- Description: Phase 4 brand/reseller data-access + domain exports (app code only). Domain exports brand types, CORE_MODULE_KEYS helpers, subscriptionAllowsOperatorAccess, canTransitionSubscriptionStatus. New BrandResellerRepository: hostname/id brand lookup, reseller admin check, packages/entitlements, provisioning create (idempotent) + transactional fulfill (org brand_id/reseller_id, membership, active subscription), subscription status transitions, commercial usage aggregates (no money). Platform SaaS billing excludes reseller_id IS NOT NULL orgs from usage/generate/list overdue/createInvoice. Org mappers include brand_id/reseller_id. Migrations 0080/0081 still **not** applied; no deploy.
+- Impact: `packages/domain` brand exports; `packages/data-access` brands repo + platform-billing exclusion + org mappers.
+- Tests: domain 54; data-access 50 (brand-reseller + SaaS exclusion).
+
+## 2026-12-14
+- Type: Feature + Deploy
 - Description: Phase 3 operational readiness + controlled deploy. Pre-checks: WAL OK; legacy period invoice link exact match 1/1 (0 mismatches); money backfill dry-run PASS (0 ledger rewrites); concurrent issue/create/recurring AR guarded by skip-charge + `invchg` advisory locks; FX reverse retains applications and uses `converted_amount`; issue posts per-line ledger categories (deposit excluded from AR). Applied `0073`–`0079`; metadata-linked 1 legacy invoice; 0079 set allocation_status on 897 payments. No Phase 4; NHO-2 Partial / WhatsApp deferred.
 - Impact: prod schema Phase 3; domain/data-access/web-manager invoice/FX/amend/aging/method; `11-PHASE3_EVIDENCE.md`; backlog Done.
 - Tests: domain 49; data-access 40; focused web-manager 18; typecheck clean; dry-run PASS.

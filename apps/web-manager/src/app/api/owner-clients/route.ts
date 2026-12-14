@@ -1,11 +1,24 @@
 import { createOwner, listOwners } from "../../../api";
+import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
+import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { rejectIfIndividualExperience } from "../../../lib/entreprise-experience-guard";
 import { createId, createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../shared";
 
 export async function POST(request: Request): Promise<Response> {
-  const session = await extractAuthSessionFromCookies();
-  const experienceDenied = await rejectIfIndividualExperience(session);
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
+  const experienceDenied = await rejectIfIndividualExperience(access.data);
   if (experienceDenied !== null) {
     return experienceDenied;
   }
@@ -29,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
   const result = await createOwner(
     {
       body,
-      session
+      session: access.data
     },
     {
       repository: repositoryResult.data,
@@ -42,6 +55,18 @@ export async function POST(request: Request): Promise<Response> {
 
 export async function GET(request: Request): Promise<Response> {
   const { searchParams } = new URL(request.url);
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+  const entitlementDenied = await rejectIfApiPathModuleNotEntitled(
+    access.data.organizationId,
+    new URL(request.url).pathname
+  );
+  if (entitlementDenied) {
+    return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
   const repositoryResult = createRepositoryFromEnv();
   if (!repositoryResult.success) {
     return jsonResponse(500, repositoryResult);
@@ -50,7 +75,7 @@ export async function GET(request: Request): Promise<Response> {
   const result = await listOwners(
     {
       organizationId: searchParams.get("organizationId"),
-      session: await extractAuthSessionFromCookies()
+      session: access.data
     },
     {
       repository: repositoryResult.data
