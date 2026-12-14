@@ -1,5 +1,6 @@
-import { createExpenseRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { createExpenseRepo, createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
+import type { ExpenseCategory } from "@hhousing/domain";
 import type {
   CurrencyTotal,
   ExpenseDataset,
@@ -24,13 +25,19 @@ function formatMonthLabel(month: string): string {
   }).format(new Date(Date.UTC(year, monthIndex, 1)));
 }
 
+function asExpenseCategory(value: string | null): ExpenseCategory {
+  return (value ?? "other") as ExpenseCategory;
+}
+
 export type ExpensesPageData = ExpenseDataset & {
   nextCursor: string | null;
   editingExpense: ExpenseLedgerEntry | null;
+  ledgerEmpty: boolean;
 };
 
 /**
- * SQL-first expenses page loader — no portfolio dump, no payments, no JS aggregation.
+ * Ledger-primary expenses page loader — money totals from finance_ledger_entries.
+ * Editing still loads the operational expense row.
  */
 export async function loadExpensesPageData(
   session: MembershipAuthSession,
@@ -42,6 +49,7 @@ export async function loadExpensesPageData(
   const editExpenseId =
     typeof searchParams?.editExpenseId === "string" ? searchParams.editExpenseId : null;
 
+  const ledger = createFinanceLedgerRepo();
   const expenseRepo = createExpenseRepo();
   const propertyRepo = createRepositoryFromEnv();
   if (!propertyRepo.success) {
@@ -59,34 +67,41 @@ export async function loadExpensesPageData(
     propertyRepo.data.listPropertyOptions(session.organizationId),
     propertyRepo.data.listPropertyUnitOptions(session.organizationId)
   ]);
-  const summary = await expenseRepo.sumExpenses(financeFilters);
-  const page = await expenseRepo.listExpensesPage({
-    ...financeFilters,
-    limit: PAGE_LIMIT,
-    cursor
-  });
+  const [summary, page] = await Promise.all([
+    ledger.sumOperatingExpenses(financeFilters),
+    ledger.listExpenseLedgerPage({
+      ...financeFilters,
+      limit: PAGE_LIMIT,
+      cursor
+    })
+  ]);
   const editingExpenseRecord = editExpenseId
     ? await expenseRepo.getExpenseById(editExpenseId, session.organizationId)
     : null;
 
-  const ledger: ExpenseLedgerEntry[] = page.rows.map((row) => ({
-    expenseId: row.expense.id,
-    propertyId: row.expense.propertyId,
+  const ledgerRows: ExpenseLedgerEntry[] = page.rows.map((row) => ({
+    expenseId: row.expenseId ?? row.publicId,
+    propertyId: row.propertyId,
     propertyName: row.propertyName,
-    unitId: row.expense.unitId,
+    unitId: row.unitId,
     unitLabel: row.unitLabel,
-    title: row.expense.title,
-    category: row.expense.category,
-    vendorName: row.expense.vendorName,
-    payeeName: row.expense.payeeName,
-    expenseDate: row.expense.expenseDate,
-    currencyCode: row.expense.currencyCode,
-    amount: row.expense.amount,
-    note: row.expense.note
+    title: row.title,
+    category: asExpenseCategory(row.category),
+    vendorName: row.vendorName,
+    payeeName: row.payeeName,
+    expenseDate: row.expenseDate,
+    currencyCode: row.currencyCode,
+    amount: row.amount,
+    note: row.note
   }));
 
   const expenseTotals: CurrencyTotal[] = summary.totals;
-  const propertyExpenses: PropertyExpenseSummary[] = summary.propertyExpenses;
+  const propertyExpenses: PropertyExpenseSummary[] = summary.propertyExpenses.map((item) => ({
+    propertyId: item.propertyId,
+    propertyName: item.propertyName,
+    expenseCount: item.entryCount,
+    totals: item.totals
+  }));
   const monthlyExpenses: FinanceMonthlyBucket[] = summary.monthlyExpenses.map((item) => ({
     month: item.month,
     label: formatMonthLabel(item.month),
@@ -129,10 +144,11 @@ export async function loadExpensesPageData(
     expenseTotals,
     monthlyExpenses,
     propertyExpenses,
-    ledger,
+    ledger: ledgerRows,
     recordedExpenseCount: summary.recordedExpenseCount,
     nextCursor: page.nextCursor,
-    editingExpense
+    editingExpense,
+    ledgerEmpty: summary.recordedExpenseCount === 0
   };
 }
 

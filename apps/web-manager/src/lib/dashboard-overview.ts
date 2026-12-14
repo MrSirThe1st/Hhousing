@@ -1,5 +1,6 @@
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import {
+  createFinanceLedgerRepo,
   createMaintenanceRepo,
   createPaymentRepo,
   createRepositoryFromEnv,
@@ -204,13 +205,21 @@ export async function loadDashboardInitial(
   const { monthStart, monthEndExclusive } = getCurrentMonthBounds();
   const todayIsoDate = getTodayUtcIsoDate();
   const paymentRepo = createPaymentRepo();
+  const ledger = createFinanceLedgerRepo();
   const leaseRepo = createTenantLeaseRepo();
 
   try {
     // Two waves to avoid opening too many cold pooler connections at once.
     // Wave 1: KPI cards (must succeed for a useful first paint).
-    const [paymentFinance, portfolioCounts, leaseSnapshot] = await Promise.all([
+    // Paid MTD is ledger-primary; overdue remains operational (payments).
+    const [paymentFinance, ledgerPaidAmount, portfolioCounts, leaseSnapshot] = await Promise.all([
       paymentRepo.getDashboardPaymentFinanceSnapshot(
+        session.organizationId,
+        selectedCurrency,
+        monthStart,
+        monthEndExclusive
+      ),
+      ledger.sumDashboardCollectedInPeriod(
         session.organizationId,
         selectedCurrency,
         monthStart,
@@ -241,7 +250,7 @@ export async function loadDashboardInitial(
         })
     ]);
 
-    const paid = { currencyCode: selectedCurrency, amount: paymentFinance.paidAmount };
+    const paid = { currencyCode: selectedCurrency, amount: ledgerPaidAmount };
     const overdue = { currencyCode: selectedCurrency, amount: paymentFinance.overdueAmount };
     const occupancyRate =
       portfolioCounts.unitCount > 0
@@ -296,27 +305,39 @@ export async function loadDashboardTrends(
   const monthKeys = getRecentMonthKeys(TREND_MONTHS);
 
   try {
-    const rows = await createPaymentRepo().sumDashboardRentTrendByMonth(
-      session.organizationId,
-      selectedCurrency,
-      fromDate,
-      toDateExclusive
+    const paymentRepo = createPaymentRepo();
+    const ledger = createFinanceLedgerRepo();
+    // Collected = ledger tenant_payment credits; expected stays ops (workflow).
+    const [opsRows, ledgerCollected] = await Promise.all([
+      paymentRepo.sumDashboardRentTrendByMonth(
+        session.organizationId,
+        selectedCurrency,
+        fromDate,
+        toDateExclusive
+      ),
+      ledger.sumDashboardCollectedByMonth(
+        session.organizationId,
+        selectedCurrency,
+        fromDate,
+        toDateExclusive
+      )
+    ]);
+
+    const expectedByMonth = new Map(opsRows.map((row) => [row.month, row.expectedAmount]));
+    const collectedByMonth = new Map(
+      ledgerCollected.map((row) => [row.month, row.collectedAmount])
     );
 
-    const byMonth = new Map(rows.map((row) => [row.month, row]));
-
-    return monthKeys.map((month) => {
-      const match = byMonth.get(month);
-      return {
-        month,
-        label: formatTrendMonthLabel(month),
-        currencyCode: selectedCurrency,
-        collectedAmount: match?.collectedAmount ?? 0,
-        expectedAmount: match?.expectedAmount ?? 0
-      };
-    });
+    return monthKeys.map((month) => ({
+      month,
+      label: formatTrendMonthLabel(month),
+      currencyCode: selectedCurrency,
+      collectedAmount: collectedByMonth.get(month) ?? 0,
+      expectedAmount: expectedByMonth.get(month) ?? 0
+    }));
   } catch (error) {
     console.error("Failed to load dashboard trends", error);
+    // Fail closed on money series — zeros, no payments fallback for collected.
     return monthKeys.map((month) => ({
       month,
       label: formatTrendMonthLabel(month),

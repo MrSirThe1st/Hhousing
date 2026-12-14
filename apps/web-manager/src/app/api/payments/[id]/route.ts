@@ -6,6 +6,8 @@ import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter"
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import { createPaidInvoiceNotificationDepsFromEnv } from "../../../../lib/notifications/payment-confirmation-notifiers";
 import {
+  createFinanceLedgerRepo,
+  createId,
   createInvoiceRepo,
   createPaymentRepo,
   createRepositoryFromEnv,
@@ -130,7 +132,10 @@ export async function PATCH(
       invoiceRepository: createInvoiceRepo(),
       tenantRepository: createTenantLeaseRepo(),
       organizationRepository: organizationRepositoryResult.success ? organizationRepositoryResult.data : undefined,
-      notifyPaidInvoice: paidInvoiceNotificationDeps.notifyPaidInvoice
+      notifyPaidInvoice: paidInvoiceNotificationDeps.notifyPaidInvoice,
+      ledger: createFinanceLedgerRepo(),
+      createLedgerPublicId: () => createId("fle"),
+      transactional: true
     }
   );
 

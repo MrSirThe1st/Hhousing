@@ -1,6 +1,8 @@
 import { processPawapayDepositCallback } from "../../../../../api/payments/process-pawapay-deposit-callback";
 import { createPaidInvoiceNotificationDepsFromEnv } from "../../../../../lib/notifications/payment-confirmation-notifiers";
 import {
+  createFinanceLedgerRepo,
+  createId,
   createInvoiceRepo,
   createPaymentRepo,
   createPawapayTransactionRepo,
@@ -25,7 +27,9 @@ export async function POST(request: Request): Promise<Response> {
     organizationRepository: organizationRepositoryResult.success
       ? organizationRepositoryResult.data
       : undefined,
-    notifyPaidInvoice: paidInvoiceNotificationDeps.notifyPaidInvoice
+    notifyPaidInvoice: paidInvoiceNotificationDeps.notifyPaidInvoice,
+    ledger: createFinanceLedgerRepo(),
+    createLedgerPublicId: () => createId("fle")
   });
 
   return jsonResponse(result.status, result.body);

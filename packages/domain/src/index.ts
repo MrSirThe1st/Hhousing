@@ -100,5 +100,34 @@ export type {
   PlatformBillingEstimate
 } from "./entities/platform-billing.types";
 export { resolvePlatformBillingDisplayStatus } from "./entities/platform-billing.types";
-export type { MonthlyProrationInput, MonthlyProrationResult } from "./proration/monthly-proration.types";
-export { calculateMonthlyProration } from "./proration/calculate-monthly-proration";
+export type {
+  MonthlyEndProrationInput,
+  MonthlyProrationInput,
+  MonthlyProrationResult
+} from "./proration/monthly-proration.types";
+export {
+  calculateMonthlyProration,
+  calculateMonthlyProrationForEnd
+} from "./proration/calculate-monthly-proration";
+export type {
+  DepositLiabilityBalance,
+  LedgerAccountCode,
+  LedgerCategoryCode,
+  LedgerDirection,
+  LedgerEntryStatus,
+  LedgerEntryType,
+  LedgerPostMapping,
+  LeaseLedgerBalance,
+  MapPaymentKindToLedgerPostInput,
+  PaymentLedgerPostTrigger,
+  PostedLedgerEntry,
+  PostLedgerBatchInput,
+  PostLedgerEntryInput,
+  ReconciliationResult
+} from "./finance/ledger.types";
+export { mapPaymentKindToLedgerPost } from "./finance/map-payment-kind-to-ledger-post";
+export {
+  RECONCILIATION_EPSILON,
+  reconcileDepositLiability,
+  reconcileLeaseOperationalBalance
+} from "./finance/reconcile-lease-balances";

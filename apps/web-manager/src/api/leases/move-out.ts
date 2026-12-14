@@ -4,10 +4,16 @@ import type {
   LeaseMoveOutView,
   MoveOutDepositContext
 } from "@hhousing/api-contracts";
-import type { PaymentRepository, TenantLeaseRepository } from "@hhousing/data-access";
+import type {
+  FinanceLedgerRepository,
+  PaymentRepository,
+  TenantLeaseRepository
+} from "@hhousing/data-access";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
 import type { Payment } from "@hhousing/domain";
 import { logOperatorAuditEvent } from "../audit-log";
+import { buildMoveOutProrationSuggestion } from "../finance/move-out-proration";
+import { postMoveOutCompletionLedger } from "../finance/post-payment-ledger";
 
 function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
@@ -15,7 +21,9 @@ function getTodayIsoDate(): string {
 
 export function buildMoveOutDepositContext(
   lease: LeaseWithTenantView,
-  payments: Payment[]
+  payments: Payment[],
+  departureDate?: string | null,
+  options?: { ledgerDepositLiability?: number | null }
 ): MoveOutDepositContext {
   let paidDepositAmount = 0;
   for (const payment of payments) {
@@ -25,40 +33,122 @@ export function buildMoveOutDepositContext(
   }
 
   const leaseDepositAmount = lease.depositAmount;
-  const suggestedHeldAmount = paidDepositAmount > 0 ? paidDepositAmount : leaseDepositAmount;
+  // Prefer ledger deposit liability when queried (including 0 — fail closed / empty ledger).
+  const suggestedHeldAmount =
+    options && "ledgerDepositLiability" in options && options.ledgerDepositLiability != null
+      ? Math.max(0, options.ledgerDepositLiability)
+      : paidDepositAmount > 0
+        ? paidDepositAmount
+        : leaseDepositAmount;
   const equivalentMonths =
     lease.monthlyRentAmount > 0
       ? Math.round((suggestedHeldAmount / lease.monthlyRentAmount) * 10) / 10
       : null;
+
+  const prorationEndDate = departureDate ?? lease.endDate ?? getTodayIsoDate();
+  const proration = buildMoveOutProrationSuggestion(lease, prorationEndDate);
 
   return {
     currencyCode: lease.currencyCode,
     paidDepositAmount,
     leaseDepositAmount,
     suggestedHeldAmount,
-    equivalentMonths
+    equivalentMonths,
+    prorationSuggestion: {
+      isProrated: proration.isProrated,
+      proratedAmount: proration.proratedAmount,
+      coveredDayCount: proration.coveredDayCount,
+      totalDayCount: proration.totalDayCount,
+      label: proration.label
+    }
   };
 }
 
 export async function buildLeaseMoveOutView(
   lease: LeaseWithTenantView,
   repository: TenantLeaseRepository,
-  paymentRepository: PaymentRepository
+  paymentRepository: PaymentRepository,
+  ledger?: FinanceLedgerRepository
 ): Promise<GetLeaseMoveOutOutput> {
   const [aggregate, payments] = await Promise.all([
     repository.getMoveOutByLeaseId(lease.id, lease.organizationId),
     paymentRepository.listPayments({ organizationId: lease.organizationId, leaseId: lease.id })
   ]);
 
+  const departureDate =
+    aggregate?.moveOut.departureEffectiveDate ?? lease.endDate ?? null;
+
+  let ledgerDepositLiability: number | null = null;
+  if (ledger) {
+    const balance = await ledger.sumDepositLiabilityBalance(
+      lease.organizationId,
+      lease.id,
+      lease.currencyCode
+    );
+    ledgerDepositLiability = balance?.liabilityBalance ?? 0;
+  }
+
   return {
     moveOut: aggregate?.moveOut ?? null,
-    depositContext: buildMoveOutDepositContext(lease, payments)
+    depositContext: buildMoveOutDepositContext(lease, payments, departureDate, {
+      ledgerDepositLiability
+    })
   };
+}
+
+export interface MoveOutLedgerDeps {
+  ledger: FinanceLedgerRepository;
+  createLedgerPublicId: () => string;
+  createdByUserId?: string | null;
+}
+
+async function completePlannedMoveOutWithLedger(
+  lease: LeaseWithTenantView,
+  moveOutId: string,
+  depositRefundAmount: number,
+  currencyCode: string,
+  effectiveDate: string,
+  repository: TenantLeaseRepository,
+  ledgerDeps?: MoveOutLedgerDeps
+) {
+  let closure: {
+    closureLedgerEventId?: number | null;
+    finalizedStatementSnapshot?: unknown | null;
+    finalizedStatementHash?: string | null;
+  } = {};
+
+  if (ledgerDeps) {
+    const snapshot = await postMoveOutCompletionLedger({
+      organizationId: lease.organizationId,
+      leaseId: lease.id,
+      tenantId: lease.tenantId,
+      moveOutId,
+      depositRefundAmount,
+      currencyCode,
+      effectiveDate,
+      ledger: ledgerDeps.ledger,
+      createPublicId: ledgerDeps.createLedgerPublicId,
+      createdByUserId: ledgerDeps.createdByUserId ?? null
+    });
+    closure = {
+      closureLedgerEventId: snapshot.closureLedgerEventId,
+      finalizedStatementSnapshot: snapshot.snapshot,
+      finalizedStatementHash: snapshot.hash
+    };
+  }
+
+  return repository.applyMoveOutDeparture({
+    moveOutId,
+    organizationId: lease.organizationId,
+    leaseId: lease.id,
+    ...closure
+  });
 }
 
 export async function lazyApplyDueMoveOutsForLease(
   lease: LeaseWithTenantView,
-  repository: TenantLeaseRepository
+  repository: TenantLeaseRepository,
+  ledgerDeps?: MoveOutLedgerDeps
 ): Promise<void> {
   const today = getTodayIsoDate();
   const aggregate = await repository.getMoveOutByLeaseId(lease.id, lease.organizationId);
@@ -67,19 +157,46 @@ export async function lazyApplyDueMoveOutsForLease(
   }
 
   if (aggregate.moveOut.departureEffectiveDate <= today) {
-    await repository.applyMoveOutDeparture({
-      moveOutId: aggregate.moveOut.id,
-      organizationId: lease.organizationId,
-      leaseId: lease.id
-    });
+    await completePlannedMoveOutWithLedger(
+      lease,
+      aggregate.moveOut.id,
+      aggregate.moveOut.depositRefundAmount ?? 0,
+      aggregate.moveOut.currencyCode ?? lease.currencyCode,
+      aggregate.moveOut.departureEffectiveDate,
+      repository,
+      ledgerDeps
+    );
   }
 }
 
 export async function lazyApplyDueMoveOutsForOrganization(
   organizationId: string,
-  repository: TenantLeaseRepository
+  repository: TenantLeaseRepository,
+  ledgerDeps?: MoveOutLedgerDeps
 ): Promise<void> {
-  await repository.applyDueMoveOutsForOrganization(organizationId, getTodayIsoDate());
+  const today = getTodayIsoDate();
+  const items = await repository.listMoveOutsByOrganization(organizationId);
+
+  for (const item of items) {
+    if (item.status !== "planned" || item.departureEffectiveDate > today) {
+      continue;
+    }
+
+    const lease = await repository.getLeaseById(item.leaseId, organizationId);
+    if (!lease) {
+      continue;
+    }
+
+    await completePlannedMoveOutWithLedger(
+      lease,
+      item.moveOutId,
+      item.depositRefundAmount ?? 0,
+      item.currencyCode ?? lease.currencyCode,
+      item.departureEffectiveDate,
+      repository,
+      ledgerDeps
+    );
+  }
 }
 
 export async function createLeaseMoveOut(
@@ -88,7 +205,8 @@ export async function createLeaseMoveOut(
   initiatedByUserId: string,
   actorMemberId: string | null,
   repository: TenantLeaseRepository,
-  createId: (prefix: string) => string
+  createId: (prefix: string) => string,
+  ledgerDeps?: MoveOutLedgerDeps
 ): Promise<LeaseMoveOutView> {
   if (lease.status !== "active") {
     throw new Error("LEASE_NOT_ACTIVE");
@@ -105,9 +223,37 @@ export async function createLeaseMoveOut(
   const today = getTodayIsoDate();
   const status = input.departureEffectiveDate <= today ? "completed" : "planned";
   const depositRefundAmount = Math.max(0, input.depositHeldAmount - input.depositRetentionAmount);
+  const moveOutId = createId("mvo");
+
+  let closure: {
+    closureLedgerEventId?: number | null;
+    finalizedStatementSnapshot?: unknown | null;
+    finalizedStatementHash?: string | null;
+  } = {};
+
+  if (status === "completed" && ledgerDeps) {
+    // Retention is NOT posted as rent_charge in this slice (Phase 3 / settlement follow-up).
+    const snapshot = await postMoveOutCompletionLedger({
+      organizationId: lease.organizationId,
+      leaseId: lease.id,
+      tenantId: lease.tenantId,
+      moveOutId,
+      depositRefundAmount,
+      currencyCode: input.currencyCode,
+      effectiveDate: input.departureEffectiveDate,
+      ledger: ledgerDeps.ledger,
+      createPublicId: ledgerDeps.createLedgerPublicId,
+      createdByUserId: ledgerDeps.createdByUserId ?? initiatedByUserId
+    });
+    closure = {
+      closureLedgerEventId: snapshot.closureLedgerEventId,
+      finalizedStatementSnapshot: snapshot.snapshot,
+      finalizedStatementHash: snapshot.hash
+    };
+  }
 
   const moveOut = await repository.createSimpleMoveOut({
-    id: createId("mvo"),
+    id: moveOutId,
     organizationId: lease.organizationId,
     leaseId: lease.id,
     initiatedByUserId,
@@ -124,7 +270,8 @@ export async function createLeaseMoveOut(
     depositRetentionReasonCode: input.depositRetentionReasonCode ?? null,
     depositRetentionNote: input.depositRetentionNote ?? null,
     depositRefundAmount,
-    currencyCode: input.currencyCode
+    currencyCode: input.currencyCode,
+    ...closure
   });
 
   await logOperatorAuditEvent({
@@ -141,6 +288,8 @@ export async function createLeaseMoveOut(
     }
   });
 
+  const proration = buildMoveOutProrationSuggestion(lease, input.departureEffectiveDate);
+
   return {
     moveOut,
     depositContext: {
@@ -148,7 +297,14 @@ export async function createLeaseMoveOut(
       paidDepositAmount: input.depositHeldAmount,
       leaseDepositAmount: lease.depositAmount,
       suggestedHeldAmount: input.depositHeldAmount,
-      equivalentMonths: null
+      equivalentMonths: null,
+      prorationSuggestion: {
+        isProrated: proration.isProrated,
+        proratedAmount: proration.proratedAmount,
+        coveredDayCount: proration.coveredDayCount,
+        totalDayCount: proration.totalDayCount,
+        label: proration.label
+      }
     }
   };
 }
@@ -156,18 +312,23 @@ export async function createLeaseMoveOut(
 export async function confirmLeaseMoveOutDeparture(
   lease: LeaseWithTenantView,
   actorMemberId: string | null,
-  repository: TenantLeaseRepository
+  repository: TenantLeaseRepository,
+  ledgerDeps?: MoveOutLedgerDeps
 ): Promise<LeaseMoveOutView> {
   const aggregate = await repository.getMoveOutByLeaseId(lease.id, lease.organizationId);
   if (!aggregate || aggregate.moveOut.status !== "planned") {
     throw new Error("MOVE_OUT_NOT_PLANNED");
   }
 
-  const moveOut = await repository.applyMoveOutDeparture({
-    moveOutId: aggregate.moveOut.id,
-    organizationId: lease.organizationId,
-    leaseId: lease.id
-  });
+  const moveOut = await completePlannedMoveOutWithLedger(
+    lease,
+    aggregate.moveOut.id,
+    aggregate.moveOut.depositRefundAmount ?? 0,
+    aggregate.moveOut.currencyCode ?? lease.currencyCode,
+    aggregate.moveOut.departureEffectiveDate,
+    repository,
+    ledgerDeps
+  );
 
   if (!moveOut) {
     throw new Error("MOVE_OUT_APPLY_FAILED");
@@ -182,6 +343,11 @@ export async function confirmLeaseMoveOutDeparture(
     metadata: { leaseId: lease.id }
   });
 
+  const proration = buildMoveOutProrationSuggestion(
+    lease,
+    moveOut.departureEffectiveDate
+  );
+
   return {
     moveOut,
     depositContext: {
@@ -189,7 +355,14 @@ export async function confirmLeaseMoveOutDeparture(
       paidDepositAmount: moveOut.depositHeldAmount ?? 0,
       leaseDepositAmount: lease.depositAmount,
       suggestedHeldAmount: moveOut.depositHeldAmount ?? 0,
-      equivalentMonths: null
+      equivalentMonths: null,
+      prorationSuggestion: {
+        isProrated: proration.isProrated,
+        proratedAmount: proration.proratedAmount,
+        coveredDayCount: proration.coveredDayCount,
+        totalDayCount: proration.totalDayCount,
+        label: proration.label
+      }
     }
   };
 }
@@ -222,6 +395,11 @@ export async function cancelLeaseMoveOut(
     metadata: { leaseId: lease.id }
   });
 
+  const proration = buildMoveOutProrationSuggestion(
+    lease,
+    moveOut.departureEffectiveDate
+  );
+
   return {
     moveOut,
     depositContext: {
@@ -229,7 +407,14 @@ export async function cancelLeaseMoveOut(
       paidDepositAmount: moveOut.depositHeldAmount ?? 0,
       leaseDepositAmount: lease.depositAmount,
       suggestedHeldAmount: moveOut.depositHeldAmount ?? 0,
-      equivalentMonths: null
+      equivalentMonths: null,
+      prorationSuggestion: {
+        isProrated: proration.isProrated,
+        proratedAmount: proration.proratedAmount,
+        coveredDayCount: proration.coveredDayCount,
+        totalDayCount: proration.totalDayCount,
+        label: proration.label
+      }
     }
   };
 }

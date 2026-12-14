@@ -2,6 +2,42 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-14
+- Type: Feature
+- Description: COMPLETE ledger-primary financial cutover (Marc-approved, no prolonged dual-run). Extended finance ledger repo with void/reverse + reporting aggregates; transactional ops+ledger writes for payment/expense/recurring/cancel; fail-hard expense posts (0071 live); READ paths (revenues/expenses/reports/export/dashboard paid/owner income/move-out suggested held) read ledger with no silent payments fallback for money KPIs. Ops payments tables kept for workflow lists/status. NHO-32 void/cancel brought forward; Phase 3 invoice/FX not started.
+- Impact: `packages/data-access/src/finance/*`; `apps/web-manager/src/api/finance/*`; payment/expense/recurring routes; page data loaders; owner portal; move-out deposit context.
+- Tests: domain/data-access + focused web-manager vitest; web-manager typecheck (see agent run).
+
+## 2026-12-14
+- Type: Feature + Deploy
+- Description: Completed Phase 2 ledger-primary transition. Discovered missing 0035 catalog seed → applied `0072` restore. Dry-run + applied historical backfill (1154 posts; reconcile diff 0). Cut manager/owner money KPIs to ledger; transactional posts + NHO-32 void slice for expense update/delete and payment cancel. Updated finance-controls.md. NHO-2 Partial and WhatsApp deferred; Phase 3 not started.
+- Impact: live ledger 1154 rows; `0072_restore_finance_ledger_catalog.sql`; backfill script; ledger reporting repos; revenues/expenses/reports/dashboard/owner cutover; `10-PHASE2_EVIDENCE.md`.
+- Tests: domain 16; data-access 24; focused web-manager 31; typecheck clean; live post-backfill reconcile OK.
+
+## 2026-12-14
+- Type: Deploy
+- Description: Applied migration `0071_finance_ledger_posting_guards.sql` under Marc approval. Verified idempotency unique index `uq_finance_ledger_entries_posted_source_idempotency`, account `operating_expense`, and category `operating_expense_charge` live. No app deploy or financial backfill. Phase 3 not started.
+- Impact: live `finance_ledger_*` catalog/index; Phase 2 evidence/backlog/README updated.
+- Tests: live SQL verification queries (index + account + category).
+
+## 2026-12-14
+- Type: Feature + Docs
+- Description: Phase 2 (NHO-20–24) ledger foundation implemented in workspace — posting service, dual-write wiring, deposit liability, move-out closure/proration, dual-run reconcile. Evidence `10-PHASE2_EVIDENCE.md` + backlog/README updated. Migration `0071` prepared only; no production apply/deploy/backfill. Expense posts soft-skip until 0071. NHO-2 Partial and WhatsApp deferred preserved. Phase 3 not started.
+- Impact: domain/data-access finance packages; web-manager finance dual-write paths; `0071_finance_ledger_posting_guards.sql`; `10-PHASE2_EVIDENCE.md`; `04-BACKLOG.md` Phase 2 statuses.
+- Tests: domain 16; data-access 18; focused web-manager vitest 37; web-manager typecheck clean.
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-21–24 Phase 2 dual-write wiring — shared ledger posting helpers (payment/expense/move-out refund + closure snapshot hash); wire createPayment/markPaymentPaid, lease initial charges + external deposit, PawaPay finalize, generateMonthlyCharges RETURNING+charge posts, createExpense, move-out V1 completion snapshot; deposit exclusion on dashboard/owner paid totals; dual-run reconcile helper. Migration `0071` still not applied (expense category depends on it). Void/adjust and retention-as-revenue deferred (NHO-32 / Phase 3).
+- Impact: `apps/web-manager/src/api/finance/*`, payment/expense/lease/move-out/pawapay/generate-recurring routes; `packages/data-access` payment generate + move-out closure columns; owner portal + dashboard snapshot deposit filters; `finance-ledger-reconcile.ts`.
+- Tests: domain/data-access + focused web-manager vitest (posting, reconcile, move-out, generate-recurring, owner deposit exclusion).
+
+## 2026-12-14
+- Type: Feature
+- Description: NHO-20 Phase 2 finance posting foundation on existing `finance_ledger_*` — domain post types/helpers (payment→ledger mapping, deposit liability invariant, ops↔ledger reconciliation), move-out end-date proration, data-access ledger repository with org-scoped idempotent post/batch, prepared migration `0071` (idempotency unique index + operating_expense account/category). No call-site wiring (NHO-21+); migration not applied.
+- Impact: `packages/domain/src/finance/*`, proration end helper, `packages/data-access/src/finance/*`, `db/migrations/0071_finance_ledger_posting_guards.sql`, domain vitest script.
+- Tests: `pnpm -C packages/domain test` 16 passed; `pnpm -C packages/data-access test` 18 passed.
+
 ## 2026-12-13
 - Type: Security
 - Description: Defense-in-depth repository inserts for `createPayment` and `createExpense`: payments insert only when lease id, organization_id, and tenant_id align; expenses insert only when property (and optional unit) belong to the organization, with org-level expenses gated on organizations row.

@@ -113,6 +113,7 @@ export {
   createPayment,
   markPaymentPaid,
   listPayments,
+  cancelPaymentAndVoidLedger,
   type CreatePaymentDeps,
   type CreatePaymentRequest,
   type CreatePaymentResponse,
@@ -121,7 +122,8 @@ export {
   type MarkPaymentPaidResponse,
   type ListPaymentsDeps,
   type ListPaymentsRequest,
-  type ListPaymentsResponse
+  type ListPaymentsResponse,
+  type CancelPaymentServiceInput
 } from "./payments/payment";
 export {
   listInvoices,

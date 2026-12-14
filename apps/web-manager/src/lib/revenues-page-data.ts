@@ -1,4 +1,4 @@
-import { createPaymentRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import type {
   CurrencyTotal,
@@ -25,6 +25,8 @@ function formatMonthLabel(month: string): string {
 
 export type RevenuesPageData = RevenueDataset & {
   nextCursor: string | null;
+  /** True when ledger returned no collected rows for the filter window. */
+  ledgerEmpty: boolean;
 };
 
 export async function loadRevenuesPageData(
@@ -35,7 +37,7 @@ export async function loadRevenuesPageData(
   const cursorValue = searchParams?.cursor;
   const cursor = typeof cursorValue === "string" && cursorValue.length > 0 ? cursorValue : null;
 
-  const paymentRepo = createPaymentRepo();
+  const ledger = createFinanceLedgerRepo();
   const propertyRepo = createRepositoryFromEnv();
   if (!propertyRepo.success) {
     throw new Error(propertyRepo.error);
@@ -49,24 +51,39 @@ export async function loadRevenuesPageData(
   };
 
   const propertyOptions = await propertyRepo.data.listPropertyOptions(session.organizationId);
-  const summary = await paymentRepo.sumRevenuePayments(financeFilters);
-  const page = await paymentRepo.listRevenuePaymentsPage({
-    ...financeFilters,
-    limit: PAGE_LIMIT,
-    cursor
-  });
+  const [collected, depositActivity, page] = await Promise.all([
+    ledger.sumCollectedRevenue(financeFilters),
+    ledger.sumDepositLiabilityActivity(financeFilters),
+    ledger.listRevenueLedgerPage({
+      ...financeFilters,
+      limit: PAGE_LIMIT,
+      cursor
+    })
+  ]);
 
-  const monthlyRevenue: FinanceMonthlyBucket[] = summary.monthlyRevenue.map((item) => ({
+  const monthlyRevenue: FinanceMonthlyBucket[] = collected.monthlyRevenue.map((item) => ({
     month: item.month,
     label: formatMonthLabel(item.month),
     totals: item.totals
   }));
 
-  const propertyRevenue: PropertyRevenueSummary[] = summary.propertyRevenue;
-  const ledger: RevenueLedgerEntry[] = page.rows;
+  const propertyRevenue: PropertyRevenueSummary[] = collected.propertyRevenue;
+  const ledgerRows: RevenueLedgerEntry[] = page.rows.map((row) => ({
+    paymentId: row.paymentId ?? row.publicId,
+    propertyId: row.propertyId,
+    propertyName: row.propertyName,
+    unitNumber: row.unitNumber,
+    tenantName: row.tenantName,
+    paidDate: row.paidDate,
+    dueDate: row.dueDate,
+    paymentKind: row.paymentKind,
+    currencyCode: row.currencyCode,
+    amount: row.amount,
+    note: row.note
+  }));
   const typedPropertyOptions: FinancePropertyOption[] = propertyOptions;
-  const revenueTotals: CurrencyTotal[] = summary.revenueTotals;
-  const depositLiabilityTotals: CurrencyTotal[] = summary.depositLiabilityTotals;
+  const revenueTotals: CurrencyTotal[] = collected.revenueTotals;
+  const depositLiabilityTotals: CurrencyTotal[] = depositActivity.depositLiabilityTotals;
 
   return {
     filters,
@@ -75,9 +92,11 @@ export async function loadRevenuesPageData(
     depositLiabilityTotals,
     monthlyRevenue,
     propertyRevenue,
-    ledger,
-    recordedPaymentCount: summary.recordedPaymentCount,
-    recordedDepositCount: summary.recordedDepositCount,
-    nextCursor: page.nextCursor
+    ledger: ledgerRows,
+    recordedPaymentCount: collected.recordedPaymentCount,
+    recordedDepositCount: depositActivity.recordedDepositCount,
+    nextCursor: page.nextCursor,
+    ledgerEmpty:
+      collected.recordedPaymentCount === 0 && depositActivity.recordedDepositCount === 0
   };
 }

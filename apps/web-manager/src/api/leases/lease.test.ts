@@ -62,6 +62,7 @@ function createPaymentRepositoryMock(): PaymentRepository {
       createdAtIso: "2026-03-31T00:00:00.000Z"
     }),
     markPaymentPaid: vi.fn(),
+    cancelPayment: vi.fn(),
     listPayments: vi.fn(),
     listPaymentsPage: vi.fn().mockResolvedValue({ payments: [], nextCursor: null }),
     getPaymentStatusCounts: vi.fn().mockResolvedValue({

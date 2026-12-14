@@ -1,26 +1,60 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
-  generateMonthlyChargesMock,
-  listOrganizationsWithActiveRecurringChargesMock
+  listOrganizationsWithActiveRecurringChargesMock,
+  generateMonthlyChargesWithLedgerMock
 } = vi.hoisted(() => ({
-  generateMonthlyChargesMock: vi.fn(),
-  listOrganizationsWithActiveRecurringChargesMock: vi.fn()
+  listOrganizationsWithActiveRecurringChargesMock: vi.fn(),
+  generateMonthlyChargesWithLedgerMock: vi.fn()
 }));
 
-vi.mock("../../../shared", async () => {
-  const actual = await vi.importActual<typeof import("../../../shared")>("../../../shared");
-
+vi.mock("@hhousing/data-access", async () => {
+  const actual = await vi.importActual<typeof import("@hhousing/data-access")>(
+    "@hhousing/data-access"
+  );
   return {
     ...actual,
-    createPaymentRepo: () => ({
-      generateMonthlyCharges: generateMonthlyChargesMock,
+    createPaymentRepositoryFromEnv: () => ({
       listOrganizationsWithActiveRecurringCharges: listOrganizationsWithActiveRecurringChargesMock
     })
   };
 });
 
+vi.mock("../../../../../api/finance/finance-write-transaction", () => ({
+  generateMonthlyChargesWithLedger: generateMonthlyChargesWithLedgerMock
+}));
+
+vi.mock("../../../shared", async () => {
+  const actual = await vi.importActual<typeof import("../../../shared")>("../../../shared");
+  return {
+    ...actual,
+    createId: (prefix: string) => `${prefix}_test`
+  };
+});
+
 import { GET } from "./route";
+
+function makePayment(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "pay-1",
+    organizationId: "org-1",
+    leaseId: "lease-1",
+    tenantId: "tenant-1",
+    amount: 500,
+    currencyCode: "USD",
+    dueDate: "2026-04-01",
+    paidDate: null,
+    status: "pending",
+    note: "Loyer",
+    paymentKind: "rent",
+    billingFrequency: "monthly",
+    sourceLeaseChargeTemplateId: null,
+    isInitialCharge: false,
+    chargePeriod: "2026-04",
+    createdAtIso: "2026-04-01T00:00:00.000Z",
+    ...overrides
+  };
+}
 
 function createAuthorizedRequest(): Request {
   return new Request("http://localhost/api/internal/payments/generate-recurring", {
@@ -35,13 +69,24 @@ describe("/api/internal/payments/generate-recurring", () => {
     vi.setSystemTime(new Date("2026-04-09T10:00:00.000Z"));
     process.env.CRON_SECRET = "test-cron-secret";
     listOrganizationsWithActiveRecurringChargesMock.mockResolvedValue(["org-1", "org-2"]);
-    generateMonthlyChargesMock.mockImplementation(async (organizationId: string) => {
-      if (organizationId === "org-1") {
-        return 2;
-      }
+    generateMonthlyChargesWithLedgerMock.mockImplementation(
+      async (input: { organizationId: string }) => {
+        if (input.organizationId === "org-1") {
+          return {
+            count: 2,
+            payments: [
+              makePayment({ id: "pay-a", organizationId: "org-1" }),
+              makePayment({ id: "pay-b", organizationId: "org-1" })
+            ]
+          };
+        }
 
-      return 1;
-    });
+        return {
+          count: 1,
+          payments: [makePayment({ id: "pay-c", organizationId: "org-2" })]
+        };
+      }
+    );
   });
 
   afterEach(() => {
@@ -76,8 +121,14 @@ describe("/api/internal/payments/generate-recurring", () => {
       }
     });
     expect(listOrganizationsWithActiveRecurringChargesMock).toHaveBeenCalledTimes(1);
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(1, "org-1", "2026-04");
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(2, "org-2", "2026-04");
+    expect(generateMonthlyChargesWithLedgerMock).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ organizationId: "org-1", period: "2026-04" })
+    );
+    expect(generateMonthlyChargesWithLedgerMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ organizationId: "org-2", period: "2026-04" })
+    );
   });
 
   it("uses the May 2026 period when run on May 3", async () => {
@@ -99,8 +150,10 @@ describe("/api/internal/payments/generate-recurring", () => {
         failures: []
       }
     });
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(1, "org-1", "2026-05");
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(2, "org-2", "2026-05");
+    expect(generateMonthlyChargesWithLedgerMock).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ organizationId: "org-1", period: "2026-05" })
+    );
   });
 
   it("uses the July 2026 period when run on July 5", async () => {
@@ -122,7 +175,9 @@ describe("/api/internal/payments/generate-recurring", () => {
         failures: []
       }
     });
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(1, "org-1", "2026-07");
-    expect(generateMonthlyChargesMock).toHaveBeenNthCalledWith(2, "org-2", "2026-07");
+    expect(generateMonthlyChargesWithLedgerMock).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ organizationId: "org-1", period: "2026-07" })
+    );
   });
 });

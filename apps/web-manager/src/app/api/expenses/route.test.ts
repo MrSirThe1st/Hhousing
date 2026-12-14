@@ -30,7 +30,10 @@ vi.mock("../shared", async () => {
   return {
     ...actual,
     createExpenseRepo: () => ({}),
-    createTeamFunctionsRepo: () => ({})
+    createTeamFunctionsRepo: () => ({}),
+    createFinanceLedgerRepo: () => ({
+      postEntry: vi.fn().mockResolvedValue(null)
+    })
   };
 });
 

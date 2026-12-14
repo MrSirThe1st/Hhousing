@@ -13,7 +13,23 @@ import { requirePermission } from "../../../../../api/organizations/permissions"
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../../lib/operator-scope-portfolio";
-import { createId, createPaymentRepo, createTeamFunctionsRepo, createTenantLeaseRepo, jsonResponse, parseJsonBody } from "../../../shared";
+import {
+  createFinanceLedgerRepo,
+  createId,
+  createPaymentRepo,
+  createTeamFunctionsRepo,
+  createTenantLeaseRepo,
+  jsonResponse,
+  parseJsonBody
+} from "../../../shared";
+
+function moveOutLedgerDeps(userId?: string | null) {
+  return {
+    ledger: createFinanceLedgerRepo(),
+    createLedgerPublicId: () => createId("fle"),
+    createdByUserId: userId ?? null
+  };
+}
 
 export async function GET(
   _request: Request,
@@ -47,12 +63,13 @@ export async function GET(
     return jsonResponse(404, { success: false, code: "NOT_FOUND", error: "Lease not found" });
   }
 
-  await lazyApplyDueMoveOutsForLease(lease, repository);
+  await lazyApplyDueMoveOutsForLease(lease, repository, moveOutLedgerDeps(access.data.userId));
   const refreshedLease = await repository.getLeaseById(id, access.data.organizationId);
   const data: GetLeaseMoveOutOutput = await buildLeaseMoveOutView(
     refreshedLease ?? lease,
     repository,
-    paymentRepository
+    paymentRepository,
+    createFinanceLedgerRepo()
   );
 
   return jsonResponse(200, { success: true, data });
@@ -112,10 +129,13 @@ export async function POST(
       access.data.userId,
       access.data.memberships.find((membership) => membership.organizationId === access.data.organizationId)?.id ?? null,
       repository,
-      createId
+      createId,
+      moveOutLedgerDeps(access.data.userId)
     );
 
-    const depositContext = (await buildLeaseMoveOutView(lease, repository, paymentRepository)).depositContext;
+    const depositContext = (
+      await buildLeaseMoveOutView(lease, repository, paymentRepository, createFinanceLedgerRepo())
+    ).depositContext;
 
     return jsonResponse(200, {
       success: true,

@@ -31,9 +31,12 @@ export default async function OwnerPortalReportsPage(): Promise<React.ReactEleme
     return <div className="text-sm text-slate-500">Session owner introuvable.</div>;
   }
 
-  const view = buildOwnerPortfolioView(await loadOwnerPortfolio(session));
+  const portfolio = await loadOwnerPortfolio(session);
+  const view = buildOwnerPortfolioView(portfolio, portfolio.ledgerIncome);
   const allStatementRows = buildOwnerStatementRows(view, null);
-  const statementSummary = buildOwnerStatementSummary(allStatementRows);
+  const statementSummary = buildOwnerStatementSummary(allStatementRows, {
+    ledgerPaidAmount: portfolio.ledgerIncome.paidAmount
+  });
 
   const topMetrics = [
     { label: "Biens couverts", value: String(view.propertyCount) },

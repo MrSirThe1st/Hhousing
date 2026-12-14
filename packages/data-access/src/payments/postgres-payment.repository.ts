@@ -147,6 +147,25 @@ export function createPostgresPaymentRepository(
       return mapPayment(result.rows[0]);
     },
 
+    async cancelPayment(input: {
+      paymentId: string;
+      organizationId: string;
+    }): Promise<Payment | null> {
+      const result = await client.query<PaymentRow>(
+        `update payments
+         set status = 'cancelled'
+         where id = $1 and organization_id = $2 and status != 'cancelled'
+         returning
+           id, organization_id, lease_id, tenant_id,
+           amount, currency_code, due_date, paid_date, status, note,
+           payment_kind, billing_frequency, source_lease_charge_template_id, is_initial_charge,
+           charge_period, created_at`,
+        [input.paymentId, input.organizationId]
+      );
+      if (result.rows.length === 0) return null;
+      return mapPayment(result.rows[0]);
+    },
+
     async listPayments(filter: ListPaymentsFilter & { limit?: number }): Promise<Payment[]> {
       const page = await repository.listPaymentsPage({
         organizationId: filter.organizationId,
@@ -318,12 +337,12 @@ export function createPostgresPaymentRepository(
       organizationId: string,
       period: string,
       managementContext?: PropertyManagementContext
-    ): Promise<number> {
+    ): Promise<{ count: number; payments: Payment[] }> {
       void managementContext;
       const managementContextClause = "";
       const values: readonly unknown[] = [organizationId, period];
 
-      const result = await client.query(
+      const result = await client.query<PaymentRow>(
         `with period_bounds as (
            select
              to_date($2 || '-01', 'YYYY-MM-DD') as period_start,
@@ -476,10 +495,16 @@ export function createPostgresPaymentRepository(
            source_lease_charge_template_id,
            is_initial_charge,
            charge_period
-         from recurring_templates`,
+         from recurring_templates
+         returning
+           id, organization_id, lease_id, tenant_id,
+           amount, currency_code, due_date, paid_date, status, note,
+           payment_kind, billing_frequency, source_lease_charge_template_id,
+           is_initial_charge, charge_period, created_at`,
         values
       );
-      return result.rowCount ?? 0;
+      const payments = result.rows.map(mapPayment);
+      return { count: payments.length, payments };
     },
 
     async getDashboardPaymentFinanceSnapshot(
@@ -496,13 +521,21 @@ export function createPostgresPaymentRepository(
         `select
            coalesce(sum(case
              when status = 'paid'
+              and payment_kind <> 'deposit'
               and paid_date is not null
               and paid_date >= $3::date
               and paid_date < $4::date
              then amount
            end), 0) as paid_amount,
-           coalesce(sum(case when status = 'overdue' then amount end), 0) as overdue_amount,
-           count(*) filter (where status = 'overdue') as overdue_count
+           coalesce(sum(case
+             when status = 'overdue'
+              and payment_kind <> 'deposit'
+             then amount
+           end), 0) as overdue_amount,
+           count(*) filter (
+             where status = 'overdue'
+               and payment_kind <> 'deposit'
+           ) as overdue_count
          from payments
          where organization_id = $1
            and currency_code = $2`,

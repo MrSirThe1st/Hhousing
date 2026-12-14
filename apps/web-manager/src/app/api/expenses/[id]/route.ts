@@ -2,7 +2,14 @@ import { deleteExpense, updateExpense } from "../../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
-import { createExpenseRepo, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
+import {
+  createExpenseRepo,
+  createFinanceLedgerRepo,
+  createId,
+  createTeamFunctionsRepo,
+  jsonResponse,
+  parseJsonBody
+} from "../../shared";
 
 function isExpenseInScope(
   propertyId: string | null,
@@ -111,7 +118,10 @@ export async function PATCH(
     },
     {
       repository,
-      teamFunctionsRepository: createTeamFunctionsRepo()
+      teamFunctionsRepository: createTeamFunctionsRepo(),
+      ledger: createFinanceLedgerRepo(),
+      createLedgerPublicId: () => createId("fle"),
+      transactional: true
     }
   );
 
@@ -155,7 +165,9 @@ export async function DELETE(
     },
     {
       repository,
-      teamFunctionsRepository: createTeamFunctionsRepo()
+      teamFunctionsRepository: createTeamFunctionsRepo(),
+      ledger: createFinanceLedgerRepo(),
+      transactional: true
     }
   );
 

@@ -50,6 +50,9 @@ vi.mock("../../shared", async () => {
       syncInvoiceForPaidPayment: vi.fn().mockResolvedValue(undefined),
       markInvoiceEmailSent: vi.fn().mockResolvedValue(undefined),
       markInvoiceEmailFailed: vi.fn().mockResolvedValue(undefined)
+    }),
+    createFinanceLedgerRepo: () => ({
+      postEntry: vi.fn().mockResolvedValue(null)
     })
   };
 });

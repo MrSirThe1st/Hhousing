@@ -6,7 +6,14 @@ import {
   captureServerEvent,
   readPostHogDistinctId
 } from "../../../lib/posthog-server";
-import { createId, createPaymentRepo, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../shared";
+import {
+  createFinanceLedgerRepo,
+  createId,
+  createPaymentRepo,
+  createTeamFunctionsRepo,
+  jsonResponse,
+  parseJsonBody
+} from "../shared";
 
 export async function POST(request: Request): Promise<Response> {
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
@@ -49,7 +56,10 @@ export async function POST(request: Request): Promise<Response> {
     {
       repository: createPaymentRepo(),
       createId: () => createId("pay"),
-      teamFunctionsRepository: createTeamFunctionsRepo()
+      teamFunctionsRepository: createTeamFunctionsRepo(),
+      ledger: createFinanceLedgerRepo(),
+      createLedgerPublicId: () => createId("fle"),
+      transactional: true
     }
   );
 

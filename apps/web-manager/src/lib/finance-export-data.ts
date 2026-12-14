@@ -1,5 +1,6 @@
-import { createExpenseRepo, createPaymentRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
+import type { ExpenseCategory } from "@hhousing/domain";
 import type {
   ExpenseDataset,
   ExpenseLedgerEntry,
@@ -23,13 +24,16 @@ function formatMonthLabel(month: string): string {
   }).format(new Date(Date.UTC(year, monthIndex, 1)));
 }
 
+function asExpenseCategory(value: string | null): ExpenseCategory {
+  return (value ?? "other") as ExpenseCategory;
+}
+
 export async function loadFinanceExportDatasets(
   session: MembershipAuthSession,
   searchParams: Record<string, string | string[] | undefined> | undefined
 ): Promise<{ filters: FinanceFilters; revenueDataset: RevenueDataset; expenseDataset: ExpenseDataset }> {
   const filters = normalizeFinanceFilters(searchParams);
-  const paymentRepo = createPaymentRepo();
-  const expenseRepo = createExpenseRepo();
+  const ledger = createFinanceLedgerRepo();
   const propertyRepo = createRepositoryFromEnv();
   if (!propertyRepo.success) {
     throw new Error(propertyRepo.error);
@@ -42,22 +46,38 @@ export async function loadFinanceExportDatasets(
     propertyId: filters.propertyId
   };
 
-  const [revenueSummary, expenseSummary, propertyOptions, propertyUnitOptions] = await Promise.all([
-    paymentRepo.sumRevenuePayments(financeFilters),
-    expenseRepo.sumExpenses(financeFilters),
-    propertyRepo.data.listPropertyOptions(session.organizationId),
-    propertyRepo.data.listPropertyUnitOptions(session.organizationId)
-  ]);
+  const [collected, depositActivity, expenseSummary, propertyOptions, propertyUnitOptions] =
+    await Promise.all([
+      ledger.sumCollectedRevenue(financeFilters),
+      ledger.sumDepositLiabilityActivity(financeFilters),
+      ledger.sumOperatingExpenses(financeFilters),
+      propertyRepo.data.listPropertyOptions(session.organizationId),
+      propertyRepo.data.listPropertyUnitOptions(session.organizationId)
+    ]);
 
   const revenueLedger: RevenueLedgerEntry[] = [];
   let revenueCursor: string | null = null;
   for (let pageIndex = 0; pageIndex < MAX_EXPORT_PAGES; pageIndex += 1) {
-    const page = await paymentRepo.listRevenuePaymentsPage({
+    const page = await ledger.listRevenueLedgerPage({
       ...financeFilters,
       limit: PAGE_LIMIT,
       cursor: revenueCursor
     });
-    revenueLedger.push(...page.rows);
+    revenueLedger.push(
+      ...page.rows.map((row) => ({
+        paymentId: row.paymentId ?? row.publicId,
+        propertyId: row.propertyId,
+        propertyName: row.propertyName,
+        unitNumber: row.unitNumber,
+        tenantName: row.tenantName,
+        paidDate: row.paidDate,
+        dueDate: row.dueDate,
+        paymentKind: row.paymentKind,
+        currencyCode: row.currencyCode,
+        amount: row.amount,
+        note: row.note
+      }))
+    );
     revenueCursor = page.nextCursor;
     if (!revenueCursor) break;
   }
@@ -65,33 +85,33 @@ export async function loadFinanceExportDatasets(
   const expenseLedger: ExpenseLedgerEntry[] = [];
   let expenseCursor: string | null = null;
   for (let pageIndex = 0; pageIndex < MAX_EXPORT_PAGES; pageIndex += 1) {
-    const page = await expenseRepo.listExpensesPage({
+    const page = await ledger.listExpenseLedgerPage({
       ...financeFilters,
       limit: PAGE_LIMIT,
       cursor: expenseCursor
     });
     expenseLedger.push(
       ...page.rows.map((row) => ({
-        expenseId: row.expense.id,
-        propertyId: row.expense.propertyId,
+        expenseId: row.expenseId ?? row.publicId,
+        propertyId: row.propertyId,
         propertyName: row.propertyName,
-        unitId: row.expense.unitId,
+        unitId: row.unitId,
         unitLabel: row.unitLabel,
-        title: row.expense.title,
-        category: row.expense.category,
-        vendorName: row.expense.vendorName,
-        payeeName: row.expense.payeeName,
-        expenseDate: row.expense.expenseDate,
-        currencyCode: row.expense.currencyCode,
-        amount: row.expense.amount,
-        note: row.expense.note
+        title: row.title,
+        category: asExpenseCategory(row.category),
+        vendorName: row.vendorName,
+        payeeName: row.payeeName,
+        expenseDate: row.expenseDate,
+        currencyCode: row.currencyCode,
+        amount: row.amount,
+        note: row.note
       }))
     );
     expenseCursor = page.nextCursor;
     if (!expenseCursor) break;
   }
 
-  const monthlyRevenue: FinanceMonthlyBucket[] = revenueSummary.monthlyRevenue.map((item) => ({
+  const monthlyRevenue: FinanceMonthlyBucket[] = collected.monthlyRevenue.map((item) => ({
     month: item.month,
     label: formatMonthLabel(item.month),
     totals: item.totals
@@ -105,13 +125,13 @@ export async function loadFinanceExportDatasets(
   const revenueDataset: RevenueDataset = {
     filters,
     propertyOptions,
-    revenueTotals: revenueSummary.revenueTotals,
-    depositLiabilityTotals: revenueSummary.depositLiabilityTotals,
+    revenueTotals: collected.revenueTotals,
+    depositLiabilityTotals: depositActivity.depositLiabilityTotals,
     monthlyRevenue,
-    propertyRevenue: revenueSummary.propertyRevenue,
+    propertyRevenue: collected.propertyRevenue,
     ledger: revenueLedger,
-    recordedPaymentCount: revenueSummary.recordedPaymentCount,
-    recordedDepositCount: revenueSummary.recordedDepositCount
+    recordedPaymentCount: collected.recordedPaymentCount,
+    recordedDepositCount: depositActivity.recordedDepositCount
   };
 
   const expenseDataset: ExpenseDataset = {
@@ -120,7 +140,12 @@ export async function loadFinanceExportDatasets(
     propertyUnitOptions,
     expenseTotals: expenseSummary.totals,
     monthlyExpenses,
-    propertyExpenses: expenseSummary.propertyExpenses,
+    propertyExpenses: expenseSummary.propertyExpenses.map((item) => ({
+      propertyId: item.propertyId,
+      propertyName: item.propertyName,
+      expenseCount: item.entryCount,
+      totals: item.totals
+    })),
     ledger: expenseLedger,
     recordedExpenseCount: expenseSummary.recordedExpenseCount
   };

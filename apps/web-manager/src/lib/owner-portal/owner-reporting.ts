@@ -32,6 +32,8 @@ export function buildOwnerStatementRows(
   period: string | null
 ): OwnerStatementRow[] {
   return view.paymentRows
+    // Deposits are liability, not owner revenue (NHO-24).
+    .filter((row) => row.payment.paymentKind !== "deposit")
     .map((row) => {
       const rowPeriod = row.payment.chargePeriod ?? row.payment.dueDate.slice(0, 7);
       return {
@@ -51,16 +53,26 @@ export function buildOwnerStatementRows(
     .sort((left, right) => right.dueDate.localeCompare(left.dueDate));
 }
 
-export function buildOwnerStatementSummary(rows: OwnerStatementRow[]): OwnerStatementSummary {
-  const paidAmount = rows
-    .filter((row) => row.status === "paid")
-    .reduce((sum, row) => sum + row.amount, 0);
+export function buildOwnerStatementSummary(
+  rows: OwnerStatementRow[],
+  options?: { ledgerPaidAmount?: number | null }
+): OwnerStatementSummary {
+  // Pending/overdue remain operational workflow amounts.
   const pendingAmount = rows
     .filter((row) => row.status === "pending")
     .reduce((sum, row) => sum + row.amount, 0);
   const overdueAmount = rows
     .filter((row) => row.status === "overdue")
     .reduce((sum, row) => sum + row.amount, 0);
+
+  // Paid/income: prefer explicit ledger total when provided (including 0).
+  // Do not silently fall back to payments sums when ledger overlay was requested.
+  const paidAmount =
+    options && "ledgerPaidAmount" in options && options.ledgerPaidAmount != null
+      ? options.ledgerPaidAmount
+      : rows
+          .filter((row) => row.status === "paid")
+          .reduce((sum, row) => sum + row.amount, 0);
 
   return {
     paidAmount,

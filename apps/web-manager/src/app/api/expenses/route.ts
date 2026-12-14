@@ -3,7 +3,14 @@ import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/s
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { rejectIfV1FeatureDeferred } from "../../../lib/v1-deferred-feature-guard";
 import { filterExpensesByScope, getScopedPortfolioData } from "../../../lib/operator-scope-portfolio";
-import { createExpenseRepo, createId, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../shared";
+import {
+  createExpenseRepo,
+  createFinanceLedgerRepo,
+  createId,
+  createTeamFunctionsRepo,
+  jsonResponse,
+  parseJsonBody
+} from "../shared";
 
 function getPayloadText(payload: Record<string, unknown>, key: string): string | null {
   const value = payload[key];
@@ -78,7 +85,10 @@ export async function POST(request: Request): Promise<Response> {
     {
       repository: createExpenseRepo(),
       createId: () => createId("exp"),
-      teamFunctionsRepository: createTeamFunctionsRepo()
+      teamFunctionsRepository: createTeamFunctionsRepo(),
+      ledger: createFinanceLedgerRepo(),
+      createLedgerPublicId: () => createId("fle"),
+      transactional: true
     }
   );
 

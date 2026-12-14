@@ -1,4 +1,5 @@
 import type {
+  FinanceLedgerRepository,
   InvoiceRepository,
   OrganizationPropertyUnitRepository,
   PaymentRepository,
@@ -10,6 +11,7 @@ import { getNow } from "../../lib/time";
 import { logOperatorAuditEvent } from "../audit-log";
 import { tryNotifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
 import type { notifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
+import { postLedgerAfterPaymentMarkedPaid } from "../finance/post-payment-ledger";
 
 export async function finalizePaidPayment(params: {
   payment: Payment;
@@ -19,6 +21,8 @@ export async function finalizePaidPayment(params: {
   tenantRepository: TenantLeaseRepository;
   organizationRepository?: OrganizationPropertyUnitRepository;
   notifyPaidInvoice?: typeof notifyPaidInvoice;
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
 }): Promise<Payment | null> {
   const paidPayment = await params.paymentRepository.markPaymentPaid({
     paymentId: params.payment.id,
@@ -56,6 +60,15 @@ export async function finalizePaidPayment(params: {
     });
   }
 
+  if (params.ledger) {
+    await postLedgerAfterPaymentMarkedPaid({
+      payment: paidPayment,
+      ledger: params.ledger,
+      createPublicId: params.createLedgerPublicId ?? (() => `fle_${paidPayment.id}_paid`),
+      createdByUserId: null
+    });
+  }
+
   return paidPayment;
 }
 
@@ -68,6 +81,8 @@ export async function completePawapayDepositTransaction(params: {
   tenantRepository: TenantLeaseRepository;
   organizationRepository?: OrganizationPropertyUnitRepository;
   notifyPaidInvoice?: typeof notifyPaidInvoice;
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
 }): Promise<{ completed: boolean; alreadyProcessed: boolean }> {
   const transaction = await params.pawapayTransactionRepository.getTransactionById(params.transactionId);
   if (!transaction) {
@@ -97,7 +112,9 @@ export async function completePawapayDepositTransaction(params: {
       invoiceRepository: params.invoiceRepository,
       tenantRepository: params.tenantRepository,
       organizationRepository: params.organizationRepository,
-      notifyPaidInvoice: params.notifyPaidInvoice
+      notifyPaidInvoice: params.notifyPaidInvoice,
+      ledger: params.ledger,
+      createLedgerPublicId: params.createLedgerPublicId
     });
   }
 

@@ -7,11 +7,16 @@ import type {
 } from "@hhousing/api-contracts";
 import { Permission, parseCreateLeaseInput, validateTenantPhoneForLease } from "@hhousing/api-contracts";
 import { calculateMonthlyProration, type SkippableInitialChargeType } from "@hhousing/domain";
-import type { PaymentRepository, TenantLeaseRepository } from "@hhousing/data-access";
+import type {
+  FinanceLedgerRepository,
+  PaymentRepository,
+  TenantLeaseRepository
+} from "@hhousing/data-access";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import { logOperatorAuditEvent } from "../audit-log";
 import { createTenantInvitation, type CreateTenantInvitationDeps } from "../tenants/tenant-invitations";
+import { postLedgerAfterPaymentCreated } from "../finance/post-payment-ledger";
 
 export interface CreateLeaseRequest {
   body: unknown;
@@ -29,6 +34,8 @@ export interface CreateLeaseDeps {
   teamFunctionsRepository: TeamPermissionRepository;
   createId: () => string;
   createPaymentId: () => string;
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
   invitationDeps?: Pick<
     CreateTenantInvitationDeps,
     "organizationRepository" | "sendInvitationEmail" | "sendInvitationWhatsApp" | "notificationChannels" | "inviteLinkBaseUrl"
@@ -233,7 +240,7 @@ export async function createLease(
       parsed.data.skipInitialChargeTypes ?? []
     );
 
-    await Promise.all(initialCharges.map((charge) => deps.paymentRepository.createPayment({
+    const createdPayments = await Promise.all(initialCharges.map((charge) => deps.paymentRepository.createPayment({
       id: deps.createPaymentId(),
       organizationId: parsed.data.organizationId,
       leaseId: lease.id,
@@ -249,7 +256,7 @@ export async function createLease(
     })));
 
     if (externalDepositAmount !== null && externalDepositAmount !== undefined) {
-      await deps.paymentRepository.createPayment({
+      const externalDepositPayment = await deps.paymentRepository.createPayment({
         id: deps.createPaymentId(),
         organizationId: parsed.data.organizationId,
         leaseId: lease.id,
@@ -265,6 +272,29 @@ export async function createLease(
         status: "paid",
         paidDate: parsed.data.externalDepositPaidDate ?? parsed.data.startDate
       });
+      createdPayments.push(externalDepositPayment);
+    }
+
+    if (deps.ledger) {
+      try {
+        for (const payment of createdPayments) {
+          await postLedgerAfterPaymentCreated({
+            payment,
+            ledger: deps.ledger,
+            createPublicId: deps.createLedgerPublicId ?? deps.createPaymentId,
+            createdByUserId: sessionResult.data.userId
+          });
+        }
+      } catch {
+        return {
+          status: 500,
+          body: {
+            success: false,
+            code: "INTERNAL_ERROR",
+            error: "Ledger posting failed after lease payment create"
+          }
+        };
+      }
     }
 
     let invitationSent = false;

@@ -11,17 +11,28 @@ import {
   parseMarkPaymentPaidInput
 } from "@hhousing/api-contracts";
 import type {
+  FinanceLedgerRepository,
   InvoiceRepository,
   OrganizationPropertyUnitRepository,
   PaymentRepository,
   TenantLeaseRepository
 } from "@hhousing/data-access";
+import type { Payment } from "@hhousing/domain";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import type { TeamPermissionRepository } from "../organizations/permissions";
 import { requirePermission } from "../organizations/permissions";
 import { logOperatorAuditEvent } from "../audit-log";
 import { tryNotifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
 import type { notifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
+import {
+  postLedgerAfterPaymentCreated,
+  postLedgerAfterPaymentMarkedPaid
+} from "../finance/post-payment-ledger";
+import {
+  cancelPaymentWithLedger,
+  createPaymentWithLedger,
+  markPaymentPaidWithLedger
+} from "../finance/finance-write-transaction";
 
 export interface CreatePaymentRequest {
   body: unknown;
@@ -37,6 +48,11 @@ export interface CreatePaymentDeps {
   repository: PaymentRepository;
   createId: () => string;
   teamFunctionsRepository: TeamPermissionRepository;
+  /** Ledger dual-write / cutover. Optional for tests. */
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
+  /** When true (production routes), ops+ledger share one DB transaction. */
+  transactional?: boolean;
 }
 
 export async function createPayment(
@@ -70,27 +86,66 @@ export async function createPayment(
     };
   }
 
+  const paymentInput = {
+    id: deps.createId(),
+    organizationId: parsed.data.organizationId,
+    leaseId: parsed.data.leaseId,
+    tenantId: parsed.data.tenantId,
+    amount: parsed.data.amount,
+    currencyCode: parsed.data.currencyCode,
+    dueDate: parsed.data.dueDate,
+    note: parsed.data.note,
+    paymentKind: parsed.data.paymentKind ?? "other" as const,
+    billingFrequency: parsed.data.billingFrequency ?? "one_time" as const,
+    sourceLeaseChargeTemplateId: parsed.data.sourceLeaseChargeTemplateId ?? null,
+    isInitialCharge: parsed.data.isInitialCharge ?? false
+  };
+
   let payment;
   try {
-    payment = await deps.repository.createPayment({
-      id: deps.createId(),
-      organizationId: parsed.data.organizationId,
-      leaseId: parsed.data.leaseId,
-      tenantId: parsed.data.tenantId,
-      amount: parsed.data.amount,
-      currencyCode: parsed.data.currencyCode,
-      dueDate: parsed.data.dueDate,
-      note: parsed.data.note,
-      paymentKind: parsed.data.paymentKind ?? "other",
-      billingFrequency: parsed.data.billingFrequency ?? "one_time",
-      sourceLeaseChargeTemplateId: parsed.data.sourceLeaseChargeTemplateId ?? null,
-      isInitialCharge: parsed.data.isInitialCharge ?? false
-    });
+    if (deps.ledger && deps.transactional) {
+      payment = await createPaymentWithLedger({
+        paymentInput,
+        createLedgerPublicId: deps.createLedgerPublicId ?? deps.createId,
+        createdByUserId: sessionResult.data.userId
+      });
+    } else {
+      payment = await deps.repository.createPayment(paymentInput);
+      if (deps.ledger) {
+        try {
+          await postLedgerAfterPaymentCreated({
+            payment,
+            ledger: deps.ledger,
+            createPublicId: deps.createLedgerPublicId ?? deps.createId,
+            createdByUserId: sessionResult.data.userId
+          });
+        } catch {
+          return {
+            status: 500,
+            body: {
+              success: false,
+              code: "INTERNAL_ERROR",
+              error: "Ledger posting failed after payment create"
+            }
+          };
+        }
+      }
+    }
   } catch (error) {
     if (error instanceof Error && error.message === "LEASE_NOT_FOUND") {
       return {
         status: 404,
         body: { success: false, code: "NOT_FOUND", error: "Lease not found" }
+      };
+    }
+    if (deps.ledger && deps.transactional) {
+      return {
+        status: 500,
+        body: {
+          success: false,
+          code: "INTERNAL_ERROR",
+          error: "Ledger posting failed after payment create"
+        }
       };
     }
     throw error;
@@ -131,6 +186,11 @@ export interface MarkPaymentPaidDeps {
   tenantRepository?: TenantLeaseRepository;
   organizationRepository?: OrganizationPropertyUnitRepository;
   notifyPaidInvoice?: typeof notifyPaidInvoice;
+  /** Ledger dual-write / cutover. Optional for tests. */
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
+  /** When true (production routes), ops+ledger share one DB transaction. */
+  transactional?: boolean;
 }
 
 export async function markPaymentPaid(
@@ -161,7 +221,53 @@ export async function markPaymentPaid(
     return { status: mapErrorCodeToHttpStatus(parsed.code), body: parsed };
   }
 
-  const payment = await deps.repository.markPaymentPaid(parsed.data);
+  let payment: Awaited<ReturnType<PaymentRepository["markPaymentPaid"]>>;
+  try {
+    if (deps.ledger && deps.transactional) {
+      payment = await markPaymentPaidWithLedger({
+        markPaidInput: parsed.data,
+        createLedgerPublicId:
+          deps.createLedgerPublicId ?? (() => `fle_${parsed.data.paymentId}_paid`),
+        createdByUserId: sessionResult.data.userId
+      });
+    } else {
+      payment = await deps.repository.markPaymentPaid(parsed.data);
+      if (deps.ledger && payment && payment.status === "paid") {
+        const paidPayment = payment;
+        try {
+          await postLedgerAfterPaymentMarkedPaid({
+            payment: paidPayment,
+            ledger: deps.ledger,
+            createPublicId:
+              deps.createLedgerPublicId ?? (() => `fle_${paidPayment.id}_paid`),
+            createdByUserId: sessionResult.data.userId
+          });
+        } catch {
+          return {
+            status: 500,
+            body: {
+              success: false,
+              code: "INTERNAL_ERROR",
+              error: "Ledger posting failed after payment mark paid"
+            }
+          };
+        }
+      }
+    }
+  } catch (error) {
+    if (deps.ledger && deps.transactional) {
+      return {
+        status: 500,
+        body: {
+          success: false,
+          code: "INTERNAL_ERROR",
+          error: "Ledger posting failed after payment mark paid"
+        }
+      };
+    }
+    throw error;
+  }
+
   if (payment === null) {
     return {
       status: 404,
@@ -169,33 +275,33 @@ export async function markPaymentPaid(
     };
   }
 
-    if (deps.invoiceRepository && payment.status === "paid") {
-      const syncResult = await deps.invoiceRepository.syncInvoiceForPaidPayment({
-        organizationId: payment.organizationId,
-        paymentId: payment.id,
-        leaseId: payment.leaseId,
-        tenantId: payment.tenantId,
-        amount: payment.amount,
-        currencyCode: payment.currencyCode,
-        dueDate: payment.dueDate,
-        paidDate: payment.paidDate ?? parsed.data.paidDate,
-        period: payment.chargePeriod
-      });
+  if (deps.invoiceRepository && payment.status === "paid") {
+    const syncResult = await deps.invoiceRepository.syncInvoiceForPaidPayment({
+      organizationId: payment.organizationId,
+      paymentId: payment.id,
+      leaseId: payment.leaseId,
+      tenantId: payment.tenantId,
+      amount: payment.amount,
+      currencyCode: payment.currencyCode,
+      dueDate: payment.dueDate,
+      paidDate: payment.paidDate ?? parsed.data.paidDate,
+      period: payment.chargePeriod
+    });
 
-      if (deps.notifyPaidInvoice && deps.tenantRepository) {
-        await tryNotifyPaidInvoice({
-          invoice: syncResult.invoice,
-          paymentId: payment.id,
-          paymentAmount: payment.amount,
-          organizationId: payment.organizationId,
-          tenantId: payment.tenantId,
-          invoiceRepository: deps.invoiceRepository,
-          tenantRepository: deps.tenantRepository,
-          organizationRepository: deps.organizationRepository,
-          notifyPaidInvoice: deps.notifyPaidInvoice
-        });
-      }
+    if (deps.notifyPaidInvoice && deps.tenantRepository) {
+      await tryNotifyPaidInvoice({
+        invoice: syncResult.invoice,
+        paymentId: payment.id,
+        paymentAmount: payment.amount,
+        organizationId: payment.organizationId,
+        tenantId: payment.tenantId,
+        invoiceRepository: deps.invoiceRepository,
+        tenantRepository: deps.tenantRepository,
+        organizationRepository: deps.organizationRepository,
+        notifyPaidInvoice: deps.notifyPaidInvoice
+      });
     }
+  }
 
   await logOperatorAuditEvent({
     session: sessionResult.data,
@@ -265,4 +371,22 @@ export async function listPayments(
   });
 
   return { status: 200, body: { success: true, data: { payments } } };
+}
+
+export interface CancelPaymentServiceInput {
+  paymentId: string;
+  organizationId: string;
+}
+
+/**
+ * Internal helper: cancel payment + void related ledger posts in one TX.
+ * No product cancel UI yet — exported for tests and future route wiring.
+ */
+export async function cancelPaymentAndVoidLedger(
+  input: CancelPaymentServiceInput
+): Promise<Payment | null> {
+  return cancelPaymentWithLedger({
+    paymentId: input.paymentId,
+    organizationId: input.organizationId
+  });
 }

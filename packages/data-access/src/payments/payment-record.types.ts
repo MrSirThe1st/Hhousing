@@ -130,9 +130,16 @@ export interface PaymentStatusCounts {
   cancelled: number;
 }
 
+export interface CancelPaymentRecordInput {
+  paymentId: string;
+  organizationId: string;
+}
+
 export interface PaymentRepository {
   createPayment(input: CreatePaymentRecordInput): Promise<Payment>;
   markPaymentPaid(input: MarkPaymentPaidRecordInput): Promise<Payment | null>;
+  /** Sets status cancelled when not already cancelled. */
+  cancelPayment(input: CancelPaymentRecordInput): Promise<Payment | null>;
   listPayments(filter: ListPaymentsFilter & { limit?: number }): Promise<Payment[]>;
   listPaymentsPage(input: ListPaymentsPageInput): Promise<ListPaymentsPageResult>;
   getPaymentStatusCounts(organizationId: string): Promise<PaymentStatusCounts>;
@@ -146,11 +153,15 @@ export interface PaymentRepository {
   getPaymentById(paymentId: string, organizationId: string): Promise<Payment | null>;
   listOrganizationsWithActiveRecurringCharges(): Promise<string[]>;
   updateOverduePayments(organizationId: string): Promise<number>;
+  /**
+   * Inserts recurring charges for the period. Returns inserted payments
+   * (also available as `count` for backward-compatible callers).
+   */
   generateMonthlyCharges(
     organizationId: string,
     period: string,
     managementContext?: PropertyManagementContext
-  ): Promise<number>;
+  ): Promise<{ count: number; payments: Payment[] }>;
   getDashboardPaymentFinanceSnapshot(
     organizationId: string,
     currencyCode: string,

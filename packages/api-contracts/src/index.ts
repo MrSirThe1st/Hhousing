@@ -123,7 +123,8 @@ export type {
   GetLeaseMoveOutOutput,
   LeaseMoveOutView,
   MoveOutDepositContext,
-  MoveOutListItemView
+  MoveOutListItemView,
+  MoveOutProrationSuggestion
 } from "./leases/move-out.types";
 export {
   parseCreateMoveOutInput,

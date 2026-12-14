@@ -4,6 +4,7 @@ import {
   createOrganizationPropertyUnitRepositoryFromEnv,
   createTenantLeaseRepositoryFromEnv,
   createPaymentRepositoryFromEnv,
+  createFinanceLedgerRepositoryFromEnv,
   createPawapayTransactionRepositoryFromEnv,
   createInvoiceRepositoryFromEnv,
   createExpenseRepositoryFromEnv,
@@ -24,6 +25,7 @@ import {
   type OrganizationPropertyUnitRepository,
   type TenantLeaseRepository,
   type PaymentRepository,
+  type FinanceLedgerRepository,
   type PawapayTransactionRepository,
   type InvoiceRepository,
   type ExpenseRepository,
@@ -83,6 +85,10 @@ export function createTenantLeaseRepo(): TenantLeaseRepository {
 
 export function createPaymentRepo(): PaymentRepository {
   return createPaymentRepositoryFromEnv(process.env);
+}
+
+export function createFinanceLedgerRepo(): FinanceLedgerRepository {
+  return createFinanceLedgerRepositoryFromEnv(process.env);
 }
 
 export function createPawapayTransactionRepo(): PawapayTransactionRepository {

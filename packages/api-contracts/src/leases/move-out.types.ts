@@ -21,6 +21,14 @@ export interface CreateMoveOutInput {
   currencyCode: string;
 }
 
+export interface MoveOutProrationSuggestion {
+  isProrated: boolean;
+  proratedAmount: number;
+  coveredDayCount: number;
+  totalDayCount: number;
+  label: string;
+}
+
 export interface MoveOutDepositContext {
   currencyCode: string;
   paidDepositAmount: number;
@@ -28,6 +36,8 @@ export interface MoveOutDepositContext {
   /** Suggested base: paid if > 0, else lease amount. */
   suggestedHeldAmount: number;
   equivalentMonths: number | null;
+  /** Suggested final-month rent proration (NHO-23); not auto-charged. */
+  prorationSuggestion?: MoveOutProrationSuggestion | null;
 }
 
 export interface LeaseMoveOutView {

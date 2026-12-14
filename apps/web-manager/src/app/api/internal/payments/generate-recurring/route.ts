@@ -1,4 +1,9 @@
-import { createPaymentRepo, jsonResponse } from "../../../shared";
+import {
+  createId,
+  jsonResponse
+} from "../../../shared";
+import { generateMonthlyChargesWithLedger } from "../../../../../api/finance/finance-write-transaction";
+import { createPaymentRepositoryFromEnv } from "@hhousing/data-access";
 import { getNow } from "../../../../../lib/time";
 
 interface GenerateRecurringChargesOrganizationResult {
@@ -62,7 +67,7 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  const paymentRepository = createPaymentRepo();
+  const paymentRepository = createPaymentRepositoryFromEnv(process.env);
   const period = getCurrentUtcPeriod();
   const organizationIds = await paymentRepository.listOrganizationsWithActiveRecurringCharges();
 
@@ -72,9 +77,13 @@ export async function GET(request: Request): Promise<Response> {
 
   for (const organizationId of organizationIds) {
     try {
-      const generated = await paymentRepository.generateMonthlyCharges(organizationId, period);
-      organizations.push({ organizationId, generated });
-      totalGenerated += generated;
+      const generated = await generateMonthlyChargesWithLedger({
+        organizationId,
+        period,
+        createLedgerPublicId: () => createId("fle")
+      });
+      organizations.push({ organizationId, generated: generated.count });
+      totalGenerated += generated.count;
     } catch (error) {
       failures.push({ organizationId, error: formatFailure(error) });
     }

@@ -22,7 +22,8 @@ export default async function OwnerPortalDashboardPage(): Promise<React.ReactEle
     return <div className="text-sm text-slate-500">Session owner introuvable.</div>;
   }
 
-  const view = buildOwnerPortfolioView(await loadOwnerPortfolio(session));
+  const portfolio = await loadOwnerPortfolio(session);
+  const view = buildOwnerPortfolioView(portfolio, portfolio.ledgerIncome);
   const occupancyRate =
     view.unitCount === 0 ? 0 : Math.round((view.occupiedUnitCount / view.unitCount) * 100);
   const paidRows = view.paymentRows.filter((row) => row.payment.status === "paid");
@@ -44,12 +45,12 @@ export default async function OwnerPortalDashboardPage(): Promise<React.ReactEle
     {
       label: "Encaisse",
       value: formatCurrency(view.paidAmount, view.primaryCurrencyCode),
-      hint: "Paiements marqués payés"
+      hint: view.paidFromLedger ? "Encaissements (grand livre)" : "Paiements marqués payés"
     },
     {
       label: "À suivre",
       value: formatCurrency(view.pendingAmount + view.overdueAmount, view.primaryCurrencyCode),
-      hint: "En attente + en retard"
+      hint: "En attente + en retard (ops)"
     }
   ];
 

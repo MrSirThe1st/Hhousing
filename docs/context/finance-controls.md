@@ -2,6 +2,8 @@
 
 Status: canonical controls for move-in, move-out, reporting, and settlement.
 
+**Architectural transition (2026-12-14):** Haraka is **ledger-primary**. Competing payments/expenses money totals for revenue, expenses, deposit liability, and collected balances are forbidden. `payments` and `expenses` remain **operational workflow** tables (status, due dates, mark-paid UX, mobile due, overdue badges) and must post to `finance_ledger_entries` transactionally. Do not silently fall back to ops aggregates for financial KPIs.
+
 ## Core Invariants
 
 1. Ledger is the only financial source of truth.
@@ -36,6 +38,22 @@ Snapshot generation boundary is deterministic:
 - Store snapshot + boundary id + hash.
 - Snapshot is immutable after closure.
 
+## Corrections and reversals
+
+- Do not rewrite posted history in place for business corrections.
+- Void (`status = voided`) and/or post reversing entries with new deterministic `source_id`s.
+- Expense update/delete and payment cancel must keep ledger consistent (void/reverse).
+- Backfill and posts are idempotent on `(organization_id, source_type, source_id, entry_type, category_code)` for posted rows.
+
+## Reporting (ledger-primary)
+
+| Concern | Source |
+|---|---|
+| Collected revenue / owner paid income | Posted `tenant_payment` (never deposits) |
+| Deposit liability | `deposit_liability` account / `deposit_received` activity |
+| Operating expenses | `operating_expense_charge` |
+| Overdue / pending workflow lists | Operational `payments` (not money SoT) |
+
 ## Reconciliation
 
 Required checks:
@@ -47,10 +65,10 @@ Required checks:
 
 ## Severity Classes
 
-1. Blocking: invariant violation, deposit misclassification, invalid closure.
+1. Blocking: invariant violation, deposit misclassification, invalid closure, silent ops money fallback in Core reports.
 2. Drift anomaly: recurrent epsilon mismatches, misuse spikes, adjustment churn.
 3. Warning: cache staleness and non-critical metadata mismatch.
 
 ## Implementation Gate
 
-Any new finance-related route must post via the finance posting service and must not bypass ledger writes.
+Any new finance-related route must post via the finance posting service (same transaction as the ops write when practical) and must not bypass ledger writes. Manager/owner financial reports must read the ledger; empty ledger yields empty/zero financial totals — never a silent payments fallback.

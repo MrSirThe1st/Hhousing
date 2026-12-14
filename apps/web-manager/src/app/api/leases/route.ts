@@ -8,7 +8,16 @@ import {
   captureServerException,
   readPostHogDistinctId
 } from "../../../lib/posthog-server";
-import { createId, createPaymentRepo, createRepositoryFromEnv, createTeamFunctionsRepo, createTenantLeaseRepo, jsonResponse, parseJsonBody } from "../shared";
+import {
+  createFinanceLedgerRepo,
+  createId,
+  createPaymentRepo,
+  createRepositoryFromEnv,
+  createTeamFunctionsRepo,
+  createTenantLeaseRepo,
+  jsonResponse,
+  parseJsonBody
+} from "../shared";
 
 export async function POST(request: Request): Promise<Response> {
   let distinctId: string | null = null;
@@ -63,6 +72,8 @@ export async function POST(request: Request): Promise<Response> {
         teamFunctionsRepository: createTeamFunctionsRepo(),
         createId: () => createId("lease"),
         createPaymentId: () => createId("pay"),
+        ledger: createFinanceLedgerRepo(),
+        createLedgerPublicId: () => createId("fle"),
         invitationDeps: {
           createInvitationId: () => createId("tin"),
           inviteLinkBaseUrl,

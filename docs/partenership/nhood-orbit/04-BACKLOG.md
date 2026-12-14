@@ -154,13 +154,15 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 2 — Financial ledger foundation
 
-| ID | Type | Priority | Depends on | Covers | Specialist |
-|---|---|---|---|---|---|
-| NHO-20 | NEW | P0 | NHO-0; schema approval if any | REQ-LS-13; finance-controls | backend-specialist + finance-auditor |
-| NHO-21 | ADJUST | P0 | NHO-20 | modules 03/04; expenses | backend-specialist + finance-auditor |
-| NHO-22 | DEFECT + ADJUST | P0 | NHO-20 | REQ-LS-06 | finance-auditor + backend-specialist |
-| NHO-23 | ADJUST | P0 | NHO-20, NHO-22 | REQ-LS-01/10; closure | finance-auditor + backend-specialist |
-| NHO-24 | ADJUST | P1 | NHO-20 | module 20; REQ-OWN-07 | backend-specialist + finance-auditor |
+**Phase 2 ledger-primary cutover completed 2026-12-14.** Evidence: `10-PHASE2_EVIDENCE.md`. Migrations `0071` + `0072` applied; historical backfill **1154** rows reconciled. Reports are ledger-primary. NHO-2 remains Partial. WhatsApp deferred. Remaining Phase 3 requires Marc go-ahead.
+
+| ID | Type | Priority | Depends on | Covers | Specialist | Status |
+|---|---|---|---|---|---|---|
+| NHO-20 | NEW | P0 | NHO-0; schema approval if any | REQ-LS-13; finance-controls | backend-specialist + finance-auditor | **Done** — posting + `0071`/`0072` catalog + idempotency |
+| NHO-21 | ADJUST | P0 | NHO-20 | modules 03/04; expenses | backend-specialist + finance-auditor | **Done** — transactional posts; NHO-32 void slice for expense/cancel |
+| NHO-22 | DEFECT + ADJUST | P0 | NHO-20 | REQ-LS-06 | finance-auditor + backend-specialist | **Done** — liability posts + backfill; never revenue |
+| NHO-23 | ADJUST | P0 | NHO-20, NHO-22 | REQ-LS-01/10; closure | finance-auditor + backend-specialist | **Done** — shared proration; completion snapshot+hash+boundary |
+| NHO-24 | ADJUST | P1 | NHO-20 | module 20; REQ-OWN-07 | backend-specialist + finance-auditor | **Done (ledger-primary)** — manager/owner money from ledger |
 
 ### NHO-20 — Finance posting service (strengthened)
 
@@ -170,6 +172,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Shared package service posts charge/payment/liability/adjustment; duplicate post rejected or no-ops safely; reconciliation tests cover happy path + at least one failure; finance-controls invariants documented in tests.
 - **Verification:** Unit/integration tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** Domain mapping + `FinanceLedgerRepository`; `0071`/`0072` applied; historical backfill reconciled.
 
 ### NHO-21 — Wire all applicable financial write paths (strengthened)
 
@@ -179,6 +182,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Inventory of financial write paths; each Core path posts via service or is explicitly Out-of-scope with rationale; tests prove posting on create / recurring / mark-paid / expense (as applicable).
 - **Verification:** SCI inventory + tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done.** Transactional posts on Core paths; expense update/delete void/repost; payment cancel+void helper brought forward from NHO-32. See `10-PHASE2_EVIDENCE.md`.
 
 ### NHO-22 — Deposit liability in/out
 
@@ -188,6 +192,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Deposit in/out posts as liability_movement; reports do not treat deposit as rent revenue; reconciliation check passes.
 - **Verification:** Finance tests + finance-auditor review.
 - **Specialist:** finance-auditor + backend-specialist
+- **Status (2026-12-14):** **Done.** Mapper + refund posts + backfilled `deposit_received`; retention-as-revenue deferred.
 
 ### NHO-23 — Closure snapshots + move-in/move-out proration (strengthened)
 
@@ -197,6 +202,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Snapshot + boundary id + hash stored; immutable after closure; move-in/out proration uses shared service; closed move-out has complete settlement state per finance-controls.
 - **Verification:** Finance tests for closure + proration; finance-auditor review.
 - **Specialist:** finance-auditor + backend-specialist
+- **Status (2026-12-14):** **Done (code).** `calculateMonthlyProrationForEnd`; V1 completion persists snapshot/hash/boundary; legacy close routes remain FEATURE_DISABLED; empty-ledger null boundary documented.
 
 ### NHO-24 — Owner/manager balances from ledger
 
@@ -206,6 +212,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Dual-run or ledger-primary balances with documented reconcile; no silent mixed SoT in Core reports path.
 - **Verification:** Reconcile tests; finance-auditor review.
 - **Specialist:** backend-specialist + finance-auditor
+- **Status (2026-12-14):** **Done (ledger-primary).** Manager/owner collected income and expense/deposit KPIs read `finance_ledger_entries`; no silent payments fallback. Feeds NHO-54.
 
 ---
 

@@ -11,6 +11,7 @@ import {
   failPawapayDepositTransaction
 } from "./complete-pawapay-deposit";
 import type {
+  FinanceLedgerRepository,
   InvoiceRepository,
   OrganizationPropertyUnitRepository,
   PawapayTransactionRepository,
@@ -28,6 +29,8 @@ export async function processPawapayDepositCallback(params: {
   tenantRepository: TenantLeaseRepository;
   organizationRepository?: OrganizationPropertyUnitRepository;
   notifyPaidInvoice?: typeof notifyPaidInvoice;
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
 }): Promise<{ status: number; body: unknown }> {
   const config = readPawapayConfig();
   if (!config) {
@@ -82,7 +85,9 @@ export async function processPawapayDepositCallback(params: {
       invoiceRepository: params.invoiceRepository,
       tenantRepository: params.tenantRepository,
       organizationRepository: params.organizationRepository,
-      notifyPaidInvoice: params.notifyPaidInvoice
+      notifyPaidInvoice: params.notifyPaidInvoice,
+      ledger: params.ledger,
+      createLedgerPublicId: params.createLedgerPublicId
     });
   } else {
     await failPawapayDepositTransaction({
@@ -108,6 +113,8 @@ export async function refreshPawapayDepositTransactionStatus(params: {
   tenantRepository: TenantLeaseRepository;
   organizationRepository?: OrganizationPropertyUnitRepository;
   notifyPaidInvoice?: typeof notifyPaidInvoice;
+  ledger?: FinanceLedgerRepository;
+  createLedgerPublicId?: () => string;
 }): Promise<void> {
   const transaction = await params.pawapayTransactionRepository.getTransactionById(params.transactionId);
   if (!transaction || transaction.status === "completed" || transaction.status === "failed") {
@@ -128,7 +135,9 @@ export async function refreshPawapayDepositTransactionStatus(params: {
       invoiceRepository: params.invoiceRepository,
       tenantRepository: params.tenantRepository,
       organizationRepository: params.organizationRepository,
-      notifyPaidInvoice: params.notifyPaidInvoice
+      notifyPaidInvoice: params.notifyPaidInvoice,
+      ledger: params.ledger,
+      createLedgerPublicId: params.createLedgerPublicId
     });
     return;
   }

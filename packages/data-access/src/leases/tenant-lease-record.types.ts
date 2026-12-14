@@ -152,6 +152,10 @@ export interface CreateSimpleMoveOutRecordInput {
   depositRetentionNote: string | null;
   depositRefundAmount: number;
   currencyCode: string;
+  /** Set on completed insert — immutable afterward. */
+  closureLedgerEventId?: number | null;
+  finalizedStatementSnapshot?: unknown | null;
+  finalizedStatementHash?: string | null;
 }
 
 export interface ReplaceMoveOutChargeRecordInput {
@@ -279,6 +283,10 @@ export interface TenantLeaseRepository {
     moveOutId: string;
     organizationId: string;
     leaseId: string;
+    /** Must be set in the same UPDATE that transitions planned → completed. */
+    closureLedgerEventId?: number | null;
+    finalizedStatementSnapshot?: unknown | null;
+    finalizedStatementHash?: string | null;
   }): Promise<MoveOut | null>;
   cancelMoveOut(input: {
     moveOutId: string;

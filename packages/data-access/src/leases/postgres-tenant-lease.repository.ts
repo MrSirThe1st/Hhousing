@@ -1174,6 +1174,12 @@ export function createPostgresTenantLeaseRepository(
     async createSimpleMoveOut(input: CreateSimpleMoveOutRecordInput): Promise<MoveOut> {
       return withTransaction(transactionCapableClient, async (queryable) => {
         const completedAt = input.status === "completed" ? new Date().toISOString() : null;
+        const closureLedgerEventId =
+          input.status === "completed" ? (input.closureLedgerEventId ?? null) : null;
+        const finalizedStatementSnapshot =
+          input.status === "completed" ? (input.finalizedStatementSnapshot ?? null) : null;
+        const finalizedStatementHash =
+          input.status === "completed" ? (input.finalizedStatementHash ?? null) : null;
         const result = await queryable.query<MoveOutRow>(
           `insert into move_outs (
              id, organization_id, lease_id, initiated_by_user_id,
@@ -1181,14 +1187,16 @@ export function createPostgresTenantLeaseRepository(
              ended_by, reason_code, reason_note, reason, status,
              deposit_held_amount, deposit_amount_overridden, deposit_disposition,
              deposit_retention_amount, deposit_retention_reason_code, deposit_retention_note,
-             deposit_refund_amount, currency_code, completed_at
+             deposit_refund_amount, currency_code, completed_at,
+             closure_ledger_event_id, finalized_statement_snapshot, finalized_statement_hash
            ) values (
              $1, $2, $3, $4,
              $5, $6, $5,
              $7, $8, $9, $9, $10,
              $11, $12, $13,
              $14, $15, $16,
-             $17, $18, $19::timestamptz
+             $17, $18, $19::timestamptz,
+             $20, $21::jsonb, $22
            )
            on conflict (lease_id)
            do update set
@@ -1209,6 +1217,9 @@ export function createPostgresTenantLeaseRepository(
              deposit_refund_amount = excluded.deposit_refund_amount,
              currency_code = excluded.currency_code,
              completed_at = excluded.completed_at,
+             closure_ledger_event_id = excluded.closure_ledger_event_id,
+             finalized_statement_snapshot = excluded.finalized_statement_snapshot,
+             finalized_statement_hash = excluded.finalized_statement_hash,
              cancelled_at = null,
              initiated_by_user_id = coalesce(move_outs.initiated_by_user_id, excluded.initiated_by_user_id),
              updated_at = now()
@@ -1241,7 +1252,12 @@ export function createPostgresTenantLeaseRepository(
             input.depositRetentionNote,
             input.depositRefundAmount,
             input.currencyCode,
-            completedAt
+            completedAt,
+            closureLedgerEventId,
+            finalizedStatementSnapshot === null
+              ? null
+              : JSON.stringify(finalizedStatementSnapshot),
+            finalizedStatementHash
           ]
         );
 
@@ -1273,12 +1289,18 @@ export function createPostgresTenantLeaseRepository(
       moveOutId: string;
       organizationId: string;
       leaseId: string;
+      closureLedgerEventId?: number | null;
+      finalizedStatementSnapshot?: unknown | null;
+      finalizedStatementHash?: string | null;
     }): Promise<MoveOut | null> {
       return withTransaction(transactionCapableClient, async (queryable) => {
         const moveOutResult = await queryable.query<MoveOutRow>(
           `update move_outs
            set status = 'completed',
                completed_at = coalesce(completed_at, now()),
+               closure_ledger_event_id = coalesce($3, closure_ledger_event_id),
+               finalized_statement_snapshot = coalesce($4::jsonb, finalized_statement_snapshot),
+               finalized_statement_hash = coalesce($5, finalized_statement_hash),
                updated_at = now()
            where id = $1
              and organization_id = $2
@@ -1291,7 +1313,15 @@ export function createPostgresTenantLeaseRepository(
              deposit_refund_amount, currency_code,
              closure_ledger_event_id, finalized_statement_snapshot, finalized_statement_hash,
              confirmed_at, closed_at, completed_at, cancelled_at, created_at, updated_at`,
-          [input.moveOutId, input.organizationId]
+          [
+            input.moveOutId,
+            input.organizationId,
+            input.closureLedgerEventId ?? null,
+            input.finalizedStatementSnapshot === undefined || input.finalizedStatementSnapshot === null
+              ? null
+              : JSON.stringify(input.finalizedStatementSnapshot),
+            input.finalizedStatementHash ?? null
+          ]
         );
 
         const moveOutRow = moveOutResult.rows[0];

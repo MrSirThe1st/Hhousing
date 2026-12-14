@@ -4,7 +4,13 @@ import { requirePermission } from "../../../../../../api/organizations/permissio
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../../../lib/operator-scope-portfolio";
-import { createTeamFunctionsRepo, createTenantLeaseRepo, jsonResponse } from "../../../../shared";
+import {
+  createFinanceLedgerRepo,
+  createId,
+  createTeamFunctionsRepo,
+  createTenantLeaseRepo,
+  jsonResponse
+} from "../../../../shared";
 
 export async function POST(
   _request: Request,
@@ -40,7 +46,12 @@ export async function POST(
     const data = await confirmLeaseMoveOutDeparture(
       lease,
       access.data.memberships.find((membership) => membership.organizationId === access.data.organizationId)?.id ?? null,
-      repository
+      repository,
+      {
+        ledger: createFinanceLedgerRepo(),
+        createLedgerPublicId: () => createId("fle"),
+        createdByUserId: access.data.userId
+      }
     );
     return jsonResponse(200, { success: true, data });
   } catch (error) {

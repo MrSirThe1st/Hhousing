@@ -68,6 +68,7 @@ export {
   createPaymentRepositoryFromEnv
 } from "./payments/postgres-payment.repository";
 export type {
+  CancelPaymentRecordInput,
   CreatePaymentRecordInput,
   MarkPaymentPaidRecordInput,
   PaymentRepository
@@ -112,6 +113,35 @@ export type {
   UpdateExpenseRecordInput
 } from "./expenses/expense-record.types";
 export type { ExpenseQueryable } from "./expenses/postgres-expense.repository";
+export {
+  createFinanceLedgerRepositoryFromEnv,
+  createPostgresFinanceLedgerRepository
+} from "./finance/postgres-finance-ledger.repository";
+export type {
+  FinanceLedgerRepository,
+  LedgerCurrencyTotal,
+  LedgerExpensePageRow,
+  LedgerMonthlyAggregate,
+  LedgerPropertyAggregate,
+  LedgerReportFilters,
+  ListExpenseLedgerPageInput,
+  ListExpenseLedgerPageResult,
+  ListRevenueLedgerPageInput,
+  ListRevenueLedgerPageResult,
+  ReversePostedEntryInput,
+  RevenueLedgerPageRow,
+  SumCollectedRevenueResult,
+  SumDepositLiabilityActivityResult,
+  SumOperatingExpensesResult,
+  VoidLedgerEntryInput
+} from "./finance/finance-ledger-record.types";
+export type { FinanceLedgerQueryable } from "./finance/postgres-finance-ledger.repository";
+export {
+  getSharedPoolFromEnv,
+  runFinanceTransaction,
+  runFinanceTransactionFromEnv
+} from "./finance/run-finance-transaction";
+export type { FinanceTransactionClient } from "./finance/run-finance-transaction";
 export { getSharedPool } from "./pg-pool";
 export {
   createPostgresTaskRepository,

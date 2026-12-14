@@ -115,6 +115,13 @@ describe("buildMoveOutDepositContext", () => {
     expect(context.leaseDepositAmount).toBe(1000);
     expect(context.suggestedHeldAmount).toBe(1000);
     expect(context.equivalentMonths).toBe(2);
+    expect(context.prorationSuggestion).toEqual(
+      expect.objectContaining({
+        isProrated: expect.any(Boolean),
+        proratedAmount: expect.any(Number),
+        label: expect.any(String)
+      })
+    );
   });
 
   it("falls back to lease deposit when no paid deposit exists", () => {
@@ -126,6 +133,24 @@ describe("buildMoveOutDepositContext", () => {
     expect(context.paidDepositAmount).toBe(0);
     expect(context.suggestedHeldAmount).toBe(1500);
     expect(context.equivalentMonths).toBe(3);
+  });
+
+  it("prefers ledger deposit liability when provided (including zero)", () => {
+    const withLedger = buildMoveOutDepositContext(
+      baseLease({ depositAmount: 1500, monthlyRentAmount: 500 }),
+      [payment({ amount: 800, paymentKind: "deposit", status: "paid" })],
+      null,
+      { ledgerDepositLiability: 600 }
+    );
+    expect(withLedger.suggestedHeldAmount).toBe(600);
+
+    const emptyLedger = buildMoveOutDepositContext(
+      baseLease({ depositAmount: 1500, monthlyRentAmount: 500 }),
+      [payment({ amount: 800, paymentKind: "deposit", status: "paid" })],
+      null,
+      { ledgerDepositLiability: 0 }
+    );
+    expect(emptyLedger.suggestedHeldAmount).toBe(0);
   });
 });
 

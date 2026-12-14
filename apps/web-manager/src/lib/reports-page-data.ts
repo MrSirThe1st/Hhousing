@@ -1,4 +1,4 @@
-import { createExpenseRepo, createPaymentRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import type {
   CurrencyTotal,
@@ -36,6 +36,7 @@ export type ReportsPageData = {
   >;
   netTotals: CurrencyTotal[];
   propertySummary: PropertyFinanceSummary[];
+  ledgerEmpty: boolean;
 };
 
 export async function loadReportsPageData(
@@ -43,8 +44,7 @@ export async function loadReportsPageData(
   searchParams: Record<string, string | string[] | undefined> | undefined
 ): Promise<ReportsPageData> {
   const filters = normalizeFinanceFilters(searchParams);
-  const paymentRepo = createPaymentRepo();
-  const expenseRepo = createExpenseRepo();
+  const ledger = createFinanceLedgerRepo();
   const propertyRepo = createRepositoryFromEnv();
   if (!propertyRepo.success) {
     throw new Error(propertyRepo.error);
@@ -57,10 +57,10 @@ export async function loadReportsPageData(
     propertyId: filters.propertyId
   };
 
-  // Sequential heavy aggregates to keep peak pool usage low (layout already holds connections).
   const propertyOptions = await propertyRepo.data.listPropertyOptions(session.organizationId);
-  const revenueSummary = await paymentRepo.sumRevenuePayments(financeFilters);
-  const expenseSummary = await expenseRepo.sumExpenses(financeFilters);
+  const revenueSummary = await ledger.sumCollectedRevenue(financeFilters);
+  const depositActivity = await ledger.sumDepositLiabilityActivity(financeFilters);
+  const expenseSummary = await ledger.sumOperatingExpenses(financeFilters);
 
   const monthlyRevenue: FinanceMonthlyBucket[] = revenueSummary.monthlyRevenue.map((item) => ({
     month: item.month,
@@ -74,7 +74,12 @@ export async function loadReportsPageData(
   }));
 
   const propertyRevenue: PropertyRevenueSummary[] = revenueSummary.propertyRevenue;
-  const propertyExpenses: PropertyExpenseSummary[] = expenseSummary.propertyExpenses;
+  const propertyExpenses: PropertyExpenseSummary[] = expenseSummary.propertyExpenses.map((item) => ({
+    propertyId: item.propertyId,
+    propertyName: item.propertyName,
+    expenseCount: item.entryCount,
+    totals: item.totals
+  }));
 
   const propertyKeys = new Set<string>([
     ...propertyRevenue.map((property) => property.propertyId),
@@ -103,7 +108,7 @@ export async function loadReportsPageData(
     propertyOptions,
     revenueDataset: {
       revenueTotals: revenueSummary.revenueTotals,
-      depositLiabilityTotals: revenueSummary.depositLiabilityTotals,
+      depositLiabilityTotals: depositActivity.depositLiabilityTotals,
       monthlyRevenue,
       propertyRevenue
     },
@@ -113,6 +118,8 @@ export async function loadReportsPageData(
       propertyExpenses
     },
     netTotals: subtractCurrencyTotals(revenueSummary.revenueTotals, expenseSummary.totals),
-    propertySummary
+    propertySummary,
+    ledgerEmpty:
+      revenueSummary.recordedPaymentCount === 0 && expenseSummary.recordedExpenseCount === 0
   };
 }
