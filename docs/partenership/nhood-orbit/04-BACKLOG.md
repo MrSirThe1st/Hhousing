@@ -99,14 +99,14 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 ## Phase 1 — Security and authorization
 
-**Phase 0 gate for Phase 1:** NHO-1 and NHO-3 **Done**. Phase 1 **deployed + Storage migrated 2026-12-13** (`fbb656c`). Evidence: `09-PHASE1_EVIDENCE.md`. Runbook: `runbooks/phase1-storage-deploy-sequence.md`. NHO-2 remains Partial. **Open:** set `WHATSAPP_APP_SECRET` in Vercel.
+**Phase 1 closed 2026-12-14.** Evidence: `09-PHASE1_EVIDENCE.md`. Storage: `0069`/`0067`/`0068`/`0070` applied. NHO-2 remains Partial. WhatsApp App Secret deferred. Phase 2 requires Marc go-ahead.
 
 | ID | Type | Priority | Depends on | Covers | Specialist | Status |
 |---|---|---|---|---|---|---|
-| NHO-40 | DEFECT + ADJUST | **P0** | NHO-1 | REQ-DOC-03 | security-auditor + backend-specialist | **Done (prod)** — `0069`+`0067` applied; auth downloads live |
-| NHO-41 | VERIFY + maybe ADJUST | P1 | NHO-0, NHO-3 | module 07/10 | security-auditor | **Done (prod)** — `0068` applied; photos private |
-| NHO-42 | ACCEPT + maybe DEFECT | P0 | NHO-0, NHO-3 | scenario 7 org; REQ-SEC-01/07 | security-auditor + qa-reviewer | **Done** — IDOR suite + payment/expense SQL org joins |
-| NHO-55 | VERIFY + ADJUST | P1 | NHO-3 | REQ-API-02; REQ-SEC-03/04; webhook polish | security-auditor + backend-specialist | **Done code; env open** — HMAC live; set `WHATSAPP_APP_SECRET` in Vercel |
+| NHO-40 | DEFECT + ADJUST | **P0** | NHO-1 | REQ-DOC-03 | security-auditor + backend-specialist | **Closed** — private docs + `0070` org-scoped public-media writes |
+| NHO-41 | VERIFY + maybe ADJUST | P1 | NHO-0, NHO-3 | module 07/10 | security-auditor | **Closed** — `0068` applied; photos private |
+| NHO-42 | ACCEPT + maybe DEFECT | P0 | NHO-0, NHO-3 | scenario 7 org; REQ-SEC-01/07 | security-auditor + qa-reviewer | **Closed** — IDOR suite + payment/expense SQL org joins |
+| NHO-55 | VERIFY + ADJUST | P1 | NHO-3 | REQ-API-02; REQ-SEC-03/04; webhook polish | security-auditor + backend-specialist | **Closed code; WhatsApp secret deferred** — HMAC preserved |
 
 ### NHO-40 — Private documents + signed/auth download
 
@@ -116,7 +116,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Unauthorized URL cannot read org documents; authorized operator/tenant download works; no silent public CDN for Core docs.
 - **Verification:** Automated auth-failure tests + manual signed URL check.
 - **Specialist:** security-auditor + backend-specialist (+ web-specialist for UI)
-- **Status (2026-12-13):** **Done in production.** Auth downloads live; `public-media` created (`0069`); `documents` private (`0067`, confirmed/synced). Legacy marketing under `documents` served via signed URLs on marketplace/listing.
+- **Status (2026-12-14):** **Closed.** Auth downloads/`0067`/`0069` live. `0070` applied and verified (anon read OK; anon write denied; own-org upload OK; cross-org upload/delete denied; own avatar OK).
 
 ### NHO-41 — Maintenance-photos public policy for Core
 
@@ -146,7 +146,7 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Documented gap list with evidence; critical ADJUSTs landed or waived; rate limiting explicitly Outside or scheduled only if NHO-5 expands API scope; no claim that working auth is Missing.
 - **Verification:** SCI + targeted auth-failure tests; security-auditor sign-off.
 - **Specialist:** security-auditor + backend-specialist
-- **Status (2026-12-13):** **Done code in production.** Empty-function PM fail-closed; units `MANAGE_PROPERTIES`; WhatsApp POST HMAC deployed (unsigned → 401). **Manual:** configure `WHATSAPP_APP_SECRET` in Vercel (Meta app secret) or legitimate webhooks stay rejected. Rate limiting + MFA Outside.
+- **Status (2026-12-14):** **Done code in production.** Empty-function PM fail-closed; units `MANAGE_PROPERTIES`; WhatsApp POST HMAC **preserved** (unsigned → 401). **Deferred:** Meta App Secret not yet available — set `WHATSAPP_APP_SECRET` in Vercel when provided (do not weaken HMAC). Rate limiting + MFA Outside.
 
 **Phase 1 note — NHO-56 (MFA / controlled technical support access):** See [NHO-55–64 coverage assessment](#nho-5564-coverage-assessment). **Outside Core pilot** unless Marc opts in (matrix: REQ-SUP-03 Outside; MFA not an acceptance-script requirement). Do not schedule as Missing Core functionality.
 

@@ -8,6 +8,18 @@ Use this file as the first project memory source before searching the codebase.
 - Impact: `packages/data-access` payment and expense postgres repositories; `finance-create-scope.repository.test.ts`. Call sites unchanged; mismatches throw `LEASE_NOT_FOUND` / `EXPENSE_SCOPE_NOT_FOUND` instead of returning undefined rows.
 - Tests: `pnpm -C packages/data-access test` (invoice + finance scope suites).
 
+## 2026-12-14
+- Type: Security + Deploy
+- Description: Applied `0070` public-media org/self-scoped write policies under Marc approval. Verified anon read 200 / anon write denied; own-org upload allowed; cross-org upload/delete denied; own avatar allowed. Marketplace/listing images still 200. Closed Phase 1 with outstanding WhatsApp App Secret (deferred) and NHO-2 Partial. No Phase 2.
+- Impact: live Storage policies; evidence/backlog Phase 1 closure; `0070` + path-auth helpers/tests.
+- Tests: live Storage policy probes (two-org users); `documents-storage.test.ts` 5 passed.
+
+## 2026-12-14
+- Type: Security
+- Description: Investigated public-media probe: upload used service role (not anonymous); anon INSERT/DELETE denied; public SELECT intentional. Confirmed authenticated write policies are bucket-wide (cross-org risk). Prepared migration `0070` (org/self-scoped writes) + path-auth regression tests. Documented WhatsApp App Secret as deferred while preserving HMAC.
+- Impact: `0070_public_media_org_scoped_write_policies.sql`; `public-media.ts` auth helpers; evidence/backlog.
+- Tests: `documents-storage.test.ts` 5 passed (incl. 0070 path authorization).
+
 ## 2026-12-13
 - Type: Deploy + Config
 - Description: Phase 1 Storage deploy executed under Marc approval. Confirmed WAL backup signals; applied `0069` then synced `0067`/`0068` (documents/maintenance-photos already private); pushed `fbb656c` to main (Vercel production live). Smoke: unauth document routes 401; public CDN denied; signed legacy media 200; marketplace images signed; public-media probe 200; WhatsApp unsigned 401. `WHATSAPP_APP_SECRET` unavailable to agent — manual Vercel env required. NHO-2 remains Partial. No Phase 2.

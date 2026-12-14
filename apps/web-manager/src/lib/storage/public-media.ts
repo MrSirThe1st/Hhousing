@@ -13,14 +13,47 @@ export { PUBLIC_MEDIA_BUCKET, PUBLIC_MEDIA_ORG_CATEGORIES };
 
 export function buildPublicMediaObjectPath(
   organizationId: string,
-  category: (typeof PUBLIC_MEDIA_ORG_CATEGORIES)[number] | "avatar",
+  category: (typeof PUBLIC_MEDIA_ORG_CATEGORIES)[number],
   fileName: string
 ): string {
   const safeName = fileName.replace(/\s+/g, "-");
-  if (category === "avatar") {
-    return `users/avatar/${Date.now()}-${safeName}`;
-  }
   return `${organizationId}/${category}/${Date.now()}-${safeName}`;
+}
+
+export function buildPublicMediaAvatarPath(userId: string, fileName: string): string {
+  const safeName = fileName.replace(/\s+/g, "-");
+  return `users/${userId}/avatar/${Date.now()}-${safeName}`;
+}
+
+/**
+ * Defense-in-depth check mirroring migration 0070 write policies.
+ * Org media: {orgId}/{allowedCategory}/...
+ * Avatars: users/{userId}/avatar/...
+ */
+export function isAuthorizedPublicMediaWritePath(
+  objectPath: string,
+  input: { organizationIds: readonly string[]; userId: string | null }
+): boolean {
+  const normalized = objectPath.replace(/^\/+/, "");
+  const parts = normalized.split("/").filter((part) => part.length > 0);
+  if (parts.length < 3) {
+    return false;
+  }
+
+  if (parts[0] === "users") {
+    return (
+      input.userId !== null &&
+      parts[1] === input.userId &&
+      parts[2] === "avatar"
+    );
+  }
+
+  const organizationId = parts[0] ?? "";
+  const category = parts[1] ?? "";
+  return (
+    input.organizationIds.includes(organizationId) &&
+    (PUBLIC_MEDIA_ORG_CATEGORIES as readonly string[]).includes(category)
+  );
 }
 
 export function buildPublicMediaObjectPathForListing(

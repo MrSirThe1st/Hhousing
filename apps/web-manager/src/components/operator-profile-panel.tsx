@@ -144,9 +144,9 @@ export default function OperatorProfilePanel({
       throw new Error("La photo doit être une image.");
     }
 
+    const { buildPublicMediaAvatarPath } = await import("../lib/storage/public-media");
     const { uploadPublicMediaBrowser } = await import("../lib/storage/upload-public-media-browser");
-    const objectPath = `users/${user.id}/avatar/${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    return uploadPublicMediaBrowser(objectPath, file);
+    return uploadPublicMediaBrowser(buildPublicMediaAvatarPath(user.id, file.name), file);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {

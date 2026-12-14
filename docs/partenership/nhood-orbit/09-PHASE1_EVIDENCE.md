@@ -14,10 +14,10 @@ NHO-2 remains **Partial**. MFA / rate limiting remain **Outside**. Phase 2 not s
 
 | ID | Status | Notes |
 |---|---|---|
-| NHO-40 | **Deployed + migrated** | `documents` private; auth downloads live; legacy media signed on public pages |
-| NHO-41 | **Deployed + migrated** | `maintenance-photos` private; signed rewrite paths live |
-| NHO-42 | **Done** | IDOR suite + payment/expense SQL org joins shipped |
-| NHO-55 | **Deployed code; env partial** | WhatsApp HMAC live; **`WHATSAPP_APP_SECRET` must be set in Vercel** (see blockers) |
+| NHO-40 | **Closed (prod)** | Docs private; `0070` **applied** — org/self-scoped `public-media` writes verified |
+| NHO-41 | **Closed (prod)** | `maintenance-photos` private; signed rewrite paths live |
+| NHO-42 | **Closed** | IDOR suite + payment/expense SQL org joins shipped |
+| NHO-55 | **Closed code; WhatsApp secret deferred** | HMAC preserved; Meta App Secret not yet available |
 
 ---
 
@@ -57,18 +57,71 @@ NHO-2 remains **Partial**. MFA / rate limiting remain **Outside**. Phase 2 not s
 
 | Item | Result |
 |---|---|
-| `WHATSAPP_APP_SECRET` in local env / agent secrets | **Unavailable** |
-| Vercel CLI / token for `vercel env add` | **Unavailable** (CLI hung on auth; no `VERCEL_TOKEN`) |
-| Production behaviour after deploy | Unsigned WhatsApp POST → **401 Invalid signature** (fail-closed). With secret missing in Vercel, **legitimate Meta POSTs will also 401** until the secret is configured. |
+| HMAC validation in app | **Preserved** (`verifyWhatsAppAppSecretSignature`; unsigned/bad → 401) |
+| Official Meta App Secret | **Not yet available** (2026-12-14) |
+| Vercel `WHATSAPP_APP_SECRET` | **Deferred** until Meta provides the secret — do not invent placeholders |
+| Production behaviour meanwhile | All WhatsApp POSTs reject (fail-closed) including Meta — expected until secret is configured |
 
-### Manual action required (Marc / ops)
+### Pending configuration (when Meta App Secret is available)
 
-1. In Vercel → Project → Settings → Environment Variables (Production + Preview):
-   - Add **`WHATSAPP_APP_SECRET`** = Meta App → Settings → Basic → **App Secret**
-2. Redeploy (or wait for restart) so the runtime picks it up.
-3. Smoke: Meta webhook delivery succeeds; unsigned POST still 401.
+1. Set **`WHATSAPP_APP_SECRET`** in Vercel (Production + Preview) to the Meta App Secret.
+2. Redeploy / restart.
+3. Smoke: Meta-signed POST succeeds; unsigned still 401.
 
 **Do not commit the secret. Do not paste it into docs or chat.**
+
+---
+
+## public-media probe investigation (2026-12-14)
+
+### Clarification of prior “anonymous upload 200”
+
+| Step | Credential | Result |
+|---|---|---|
+| Phase 1 probe **upload** | **`SUPABASE_SERVICE_ROLE_KEY`** (privileged; bypasses RLS) | Succeeded |
+| Phase 1 probe **public GET** | None (CDN public URL) | **200** — intentional for public bucket |
+
+**Not** an anonymous upload. Service-role upload + anonymous read was misread as anon write.
+
+### Live policy audit (`storage.objects` / `public-media`)
+
+| Policy | Cmd | Roles | Scope |
+|---|---|---|---|
+| `public_media_public_select` | SELECT | `{public}` | Entire bucket (CDN read — intentional) |
+| `public_media_authenticated_insert` | INSERT | `{authenticated}` | **Any path** in bucket |
+| `public_media_authenticated_update` | UPDATE | `{authenticated}` | **Any path** in bucket |
+| `public_media_authenticated_delete` | DELETE | `{authenticated}` | **Any path** in bucket |
+
+### Verified live behaviour
+
+| Actor | Operation | Result |
+|---|---|---|
+| Anon (publishable key, no session) | INSERT / upsert | **Denied** (RLS) |
+| Anon | DELETE | No-op (object remains; empty remove result) |
+| Anon | Public CDN GET | **200** |
+| Authenticated (any membership) | INSERT/UPDATE/DELETE any org path | **Allowed by current policies** — **confirmed vulnerability** |
+
+### Corrective action applied (2026-12-14)
+
+- Migration `0070_public_media_org_scoped_write_policies.sql` **applied** to project `limhbsmlftgiaqxpoxkf`.
+- Live policies now: `public_media_authenticated_{insert,update,delete}_org_or_self` + `public_media_public_select`.
+
+### Post-0070 verification
+
+| Check | Result |
+|---|---|
+| Anon public-media GET | **200** |
+| Anon upload / upsert | **DENIED** |
+| Auth user upload under own org + allowed category | **ALLOWED** |
+| Auth user upload under other org | **DENIED** |
+| Auth user upload bad category (`secrets`) | **DENIED** |
+| Auth user delete other org object | **DENIED** (object remains) |
+| Auth user own avatar path | **ALLOWED** |
+| Auth user other user avatar | **DENIED** |
+| Marketplace page + signed listing images | **200** |
+| Legacy logo public CDN | **400** (private docs); signed **200** |
+| Listing detail page | **200** |
+| Vitest `documents-storage.test.ts` | **5 passed** |
 
 ---
 
@@ -93,11 +146,14 @@ NHO-2 remains **Partial**. MFA / rate limiting remain **Outside**. Phase 2 not s
 
 ---
 
-## Outstanding
+## Phase 1 closure (2026-12-14)
 
-1. **Set `WHATSAPP_APP_SECRET` in Vercel** (critical for WhatsApp delivery webhooks).
-2. Optional operator login smoke: open a real document via UI “Ouvrir”; upload logo to `public-media`; view maintenance photos signed.
-3. NHO-2 dashboard PITR retention + clone drill (unchanged Partial).
-4. Phase 2 not authorized.
+Phase 1 security/storage work is **closed** for Core pilot purposes.
+
+### Outstanding (documented; do not block Phase 1 closure)
+
+1. **WhatsApp:** set `WHATSAPP_APP_SECRET` in Vercel when Meta App Secret is available (HMAC already live; fail-closed until then).
+2. **NHO-2:** dashboard PITR retention window + non-destructive clone restore drill still **Partial**.
+3. Optional operator UI smoke: logo/avatar upload through web-manager forms (API/Storage policy path already verified).
 
 **Stop:** do not begin Phase 2 without Marc approval.
