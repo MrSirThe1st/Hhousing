@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_noStore as noStore } from "next/cache";
 import {
   harakaInterimPresentation,
   hostNotAllowedPresentation,
@@ -14,6 +15,7 @@ import { getRequestBrandResolution } from "./resolve-request-brand";
  * - host_not_allowed / brand_inactive → neutral chrome (never Haraka impersonation)
  */
 export const getRequestBrandPresentation = cache(async function getRequestBrandPresentation(): Promise<BrandPresentation> {
+  noStore();
   const resolution = await getRequestBrandResolution();
   if (resolution.success) {
     return toBrandPresentation(resolution.brand);

@@ -7,6 +7,10 @@ import { ThemeProvider } from "../contexts/theme-context";
 import TawkToWidget from "../components/tawk-to-widget";
 import { getRequestBrandPresentation } from "../lib/brand/get-request-brand-presentation";
 
+// Host → brand chrome (Tawk, logos, signup gating) must resolve per request.
+// Without this, prerender/CDN can bake Haraka interim tokens onto Orbit hosts.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Haraka Property — Gestionnaire",
   description: "Tableau de bord gestionnaire Haraka Property",
