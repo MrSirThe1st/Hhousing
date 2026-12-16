@@ -3,6 +3,12 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-16
+- Type: Feature + Ops
+- Description: Role-test maintenance bypass without RBAC elevation. Applied `0083_maintenance_bypass_users` (SELECT-own RLS). Middleware bypasses maintenance for platform_admins OR allowlisted users only. Filled login gaps on existing seed orgs (admin2, landlord2/3 reattached, owner3, reseller3) — no portfolio reseed, no customer orgs. Synced 15 bypass rows from `docs/testing/role-test-accounts.json`. Guide: `docs/testing/ROLE_TEST_ACCOUNTS.md`. Deployed `dcc223b`.
+- Impact: `0083`; middleware; sync/apply scripts; testing docs. Orbit portfolio roles still not seeded.
+- Tests: maintenance-policy vitest 6 passed (incl. shouldBypassMaintenanceGate).
+
+## 2026-12-16
 - Type: UI + Deploy
 - Description: Public `/maintenance` page redesigned in French around the renovation illustration and the requested copy (headline, paint-and-repairs line, chantier promise, contact line). Kept admin login, retry, and support mailto. Haraka Property is spoken as Haraka; other brands keep their display name. A custom operator message still appears when it differs from the generic default. API 503 body is unchanged. Support chat is hidden on the maintenance screen, including middleware rewrites. Pushed to `main` for Vercel production.
 - Impact: `apps/web-manager` maintenance page, layout, middleware, Tawk widget; `public/brand/maintenance-renovation.png`.
