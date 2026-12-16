@@ -70,7 +70,7 @@ Remediations verified before migrate: default-package fail-closed; invite sessio
 |---|---|
 | Method | `git push origin main` → Vercel production |
 | Initial Phase 4B | `af4f379` — *Ship Phase 4B reseller onboarding after security and QA clearance.* |
-| Post-review hardening | _filled after push_ |
+| Post-review hardening | `31c7b15` — *Harden Phase 4B invite policy, signup token gate, and commercial access grants.* |
 | `/activate` live | Confirmed HTTP 200 after deploy (initially 404 during build) |
 | Maintenance | **Left enabled** — anonymous `/dashboard` still shows maintenance UI |
 
