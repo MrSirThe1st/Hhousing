@@ -4,9 +4,9 @@ Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-16
 - Type: Feature + Ops (Phase 4B migrate + deploy)
-- Description: Independent security + QA **CONDITIONAL GO** (no blockers). Remediations: default-package fail-closed; invite email required; signup/`next` activate path; account-type skip create-account; operating-org membership seed; maintenance allowlist for reg + activate; middleware honors activate `next`. Applied `0084` (Nhood `both`, sibling `invitation_only`, operating org + 2 dual-hat memberships; Haraka 15 orgs still `reseller_id` null; ledger 1157 unchanged). Maintenance remains **enabled**. Phase 5 not started — awaiting Marc manual acceptance.
+- Description: Independent security + QA **CONDITIONAL GO** (no blockers). Remediations: default-package fail-closed; invite email required; signup/`next` activate path; account-type skip create-account; operating-org membership seed; maintenance allowlist for reg + activate; middleware honors activate `next`. Applied `0084` (Nhood `both`, sibling `invitation_only`, operating org + 2 dual-hat memberships; Haraka 15 orgs still `reseller_id` null; ledger 1157 unchanged). Deployed `af4f379` (+ evidence `b0acba2`). Attributed `orbit-demo.harakaproperty.com`. Production smoke 1–8 pass. Maintenance remains **enabled**. Phase 5 not started — awaiting Marc manual acceptance.
 - Impact: `0084` live; Phase 4B app revision; `13-PHASE4B_EVIDENCE.md`; apply script `apply-phase4b-migration.mjs`.
-- Tests: focused web-manager vitest 31+; data-access brands 6; typecheck clean; post-apply SQL verification `PHASE4B_MIGRATE_OK`.
+- Tests: focused web-manager vitest 31; data-access brands 6; typecheck clean; post-apply `PHASE4B_MIGRATE_OK`; prod smoke documented in evidence.
 
 ## 2026-12-16
 - Type: Feature + Docs (Phase 4B close-out code)
