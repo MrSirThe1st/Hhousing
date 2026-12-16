@@ -46,8 +46,13 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
       id: "brand_a",
       displayName: "Brand A"
     }),
+    getResellerById: vi.fn().mockResolvedValue({
+      id: "reseller_a",
+      status: "active",
+      customerRegistrationMode: "both"
+    }),
     getPackageWithEntitlements: vi.fn().mockResolvedValue({
-      package: { id: "pkg_1", resellerId: "reseller_a" },
+      package: { id: "pkg_1", resellerId: "reseller_a", status: "active" },
       entitlements: []
     }),
     createResellerCustomerInvitation: vi.fn().mockImplementation(async (input) => ({
@@ -90,6 +95,35 @@ describe("reseller customer invitations", () => {
     );
 
     expect(result.status).toBe(404);
+  });
+
+  it("createInvitation rejects public-only registration policy", async () => {
+    const repo = makeRepo({
+      getResellerById: vi.fn().mockResolvedValue({
+        id: "reseller_a",
+        status: "active",
+        customerRegistrationMode: "public"
+      })
+    });
+
+    const result = await createInvitationHandler(
+      resellerSession,
+      {
+        packageId: "pkg_1",
+        organizationName: "Org",
+        contactEmail: "a@b.co",
+        adminRole: "property_manager"
+      },
+      {
+        brandResellerRepository: repo,
+        requestBrandId: "brand_a",
+        inviteLinkBaseUrl: "http://localhost:3000/activate",
+        createPlatformAuditLog: vi.fn()
+      }
+    );
+
+    expect(result.status).toBe(403);
+    expect(repo.createResellerCustomerInvitation).not.toHaveBeenCalled();
   });
 
   it("validate rejects brand mismatch", async () => {

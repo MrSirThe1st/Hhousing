@@ -7,6 +7,7 @@ import type {
   ProvisioningAdminRole,
   ResellerCustomerInvitation
 } from "@hhousing/domain";
+import { canCreateCustomerInvitation } from "../../lib/brand/registration-policy";
 import { mapErrorCodeToHttpStatus, requireResellerAdminSession } from "../shared";
 import type { ResellerHandlerDeps } from "./reseller-admin";
 
@@ -131,11 +132,25 @@ export async function createInvitationHandler(
     };
   }
 
+  const reseller = await deps.brandResellerRepository.getResellerById(
+    access.body.data.resellerId
+  );
+  if (!canCreateCustomerInvitation({ reseller })) {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        code: "FORBIDDEN",
+        error: "Customer invitations are not enabled for this reseller registration policy"
+      }
+    };
+  }
+
   const pkg = await deps.brandResellerRepository.getPackageWithEntitlements(
     parsed.data.packageId,
     access.body.data.resellerId
   );
-  if (!pkg) {
+  if (!pkg || pkg.package.status !== "active") {
     return {
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Package not found" }
@@ -300,6 +315,18 @@ export async function validateResellerCustomerInvitation(
     };
   }
 
+  const reseller = await deps.brandResellerRepository.getResellerById(invitation.resellerId);
+  if (!canCreateCustomerInvitation({ reseller })) {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        code: "FORBIDDEN",
+        error: "Customer invitations are not enabled for this reseller registration policy"
+      }
+    };
+  }
+
   const brand = await deps.brandResellerRepository.getBrandById(invitation.brandId);
   return {
     status: 200,
@@ -381,6 +408,18 @@ export async function acceptResellerCustomerInvitationHandler(
         success: false,
         code: "FORBIDDEN",
         error: "Invitation is not valid for this site"
+      }
+    };
+  }
+
+  const reseller = await deps.brandResellerRepository.getResellerById(preview.resellerId);
+  if (!canCreateCustomerInvitation({ reseller })) {
+    return {
+      status: 403,
+      body: {
+        success: false,
+        code: "FORBIDDEN",
+        error: "Customer invitations are not enabled for this reseller registration policy"
       }
     };
   }

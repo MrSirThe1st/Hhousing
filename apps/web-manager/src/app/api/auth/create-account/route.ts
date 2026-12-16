@@ -261,6 +261,21 @@ export async function POST(request: Request): Promise<Response> {
         { status: 400, headers: { "Content-Type": "application/json" } }
       );
     }
+    if (
+      error instanceof Error
+      && (error.message === "COMMERCIAL_PACKAGE_NOT_ACTIVE"
+        || error.message === "PUBLIC_REGISTRATION_REQUIRES_DEFAULT_PACKAGE"
+        || error.message === "COMMERCIAL_PACKAGE_NOT_FOUND")
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: "VALIDATION_ERROR",
+          error: "Le forfait commercial n'est pas disponible pour l'inscription."
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
     return new Response(
       JSON.stringify({
         success: false,

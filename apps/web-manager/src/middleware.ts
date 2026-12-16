@@ -192,13 +192,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   // Public pages
   if (pathname === "/login" || pathname === "/signup" || pathname === "/invite") {
     if (user !== null) {
-      // Honor safe invitation/return paths (e.g. /activate?token=…) before default destinations.
+      // Honor safe invitation return paths with a token (e.g. /activate?token=…) before defaults.
       const nextRaw = request.nextUrl.searchParams.get("next");
       if (
         nextRaw
         && nextRaw.startsWith("/")
         && !nextRaw.startsWith("//")
-        && (nextRaw === "/activate" || nextRaw.startsWith("/activate?"))
+        && nextRaw.startsWith("/activate?")
+        && /(?:^|[?&])token=[^&]+/.test(nextRaw)
       ) {
         debugLogs.push(`[middleware] /login: honoring activate next=${nextRaw}`);
         logDebug(debugLogs);

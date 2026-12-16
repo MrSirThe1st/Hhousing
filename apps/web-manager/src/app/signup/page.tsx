@@ -1,30 +1,29 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
 import { useBrand } from "../../contexts/brand-context";
-
-function safeNextPath(raw: string | null): string | null {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return null;
-  }
-  return raw;
-}
-
-function isInvitationActivationPath(path: string | null): boolean {
-  return path != null && (path === "/activate" || path.startsWith("/activate?"));
-}
+import {
+  invitationSignupTokenFromNext,
+  isInvitationSignupNext,
+  safeNextPath
+} from "../../lib/brand/invite-signup";
+import UniversalLoadingState from "../../components/universal-loading-state";
 
 function SignupPageContent(): React.ReactElement {
   const brand = useBrand();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
-  const inviteSignupAllowed = isInvitationActivationPath(nextPath);
+  const inviteToken = invitationSignupTokenFromNext(nextPath);
+  const inviteSignupCandidate = isInvitationSignupNext(nextPath);
+  const [inviteValidated, setInviteValidated] = useState<boolean | null>(
+    brand.allowsPublicRegistration || !inviteSignupCandidate ? true : null
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,6 +32,34 @@ function SignupPageContent(): React.ReactElement {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (brand.allowsPublicRegistration || !inviteSignupCandidate || !inviteToken) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/auth/reseller-invitations/validate?token=${encodeURIComponent(inviteToken)}`,
+          { credentials: "include" }
+        );
+        if (!cancelled) {
+          setInviteValidated(response.ok);
+        }
+      } catch {
+        if (!cancelled) {
+          setInviteValidated(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [brand.allowsPublicRegistration, inviteSignupCandidate, inviteToken]);
+
+  const inviteSignupAllowed =
+    !brand.allowsPublicRegistration && inviteSignupCandidate && inviteValidated === true;
 
   async function handleGoogleSignIn(): Promise<void> {
     setError(null);
@@ -108,6 +135,14 @@ function SignupPageContent(): React.ReactElement {
       return;
     }
     router.push("/account-type");
+  }
+
+  if (!brand.allowsPublicRegistration && inviteSignupCandidate && inviteValidated === null) {
+    return (
+      <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-10">
+        <UniversalLoadingState minHeightClassName="min-h-48" />
+      </main>
+    );
   }
 
   if (!brand.allowsPublicRegistration && !inviteSignupAllowed) {

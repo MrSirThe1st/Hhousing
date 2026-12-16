@@ -5,21 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/api-contracts";
 import PlatformLogoLink from "../../components/platform-logo-link";
 import UniversalLoadingState from "../../components/universal-loading-state";
+import {
+  isInvitationSignupNext,
+  safeNextPath
+} from "../../lib/brand/invite-signup";
 
 type FormData = {
   platformExperience: PlatformExperience | "";
   organizationName: string;
 };
 
-function safeNextPath(raw: string | null): string | null {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return null;
-  }
-  return raw;
-}
-
 function isInvitationActivationPath(path: string | null): boolean {
-  return path != null && (path === "/activate" || path.startsWith("/activate?"));
+  return isInvitationSignupNext(path);
 }
 
 const EXPERIENCE_OPTIONS: Array<{

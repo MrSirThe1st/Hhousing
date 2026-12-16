@@ -1,5 +1,42 @@
 import { describe, expect, it } from "vitest";
+import { initialCommercialSubscriptionStatus } from "../entities/brand.types";
 import { canTransitionSubscriptionStatus } from "./subscription-transitions";
+
+describe("initialCommercialSubscriptionStatus", () => {
+  it("grants active commercial access for invite and default public packages only", () => {
+    expect(
+      initialCommercialSubscriptionStatus({
+        source: "invite",
+        packageStatus: "active",
+        packageIsDefault: false
+      })
+    ).toBe("active");
+    expect(
+      initialCommercialSubscriptionStatus({
+        source: "public_registration",
+        packageStatus: "active",
+        packageIsDefault: true
+      })
+    ).toBe("active");
+  });
+
+  it("rejects inactive packages and non-default public grants", () => {
+    expect(() =>
+      initialCommercialSubscriptionStatus({
+        source: "invite",
+        packageStatus: "retired",
+        packageIsDefault: true
+      })
+    ).toThrow("COMMERCIAL_PACKAGE_NOT_ACTIVE");
+    expect(() =>
+      initialCommercialSubscriptionStatus({
+        source: "public_registration",
+        packageStatus: "active",
+        packageIsDefault: false
+      })
+    ).toThrow("PUBLIC_REGISTRATION_REQUIRES_DEFAULT_PACKAGE");
+  });
+});
 
 describe("canTransitionSubscriptionStatus", () => {
   it("allows no-op same-status transitions for both actors", () => {

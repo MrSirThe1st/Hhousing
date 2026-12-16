@@ -3,6 +3,12 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-16
+- Type: Security + Ops (Phase 4B post-review hardenings)
+- Description: Closed security/QA residuals before Phase 4B acceptance: invitation create/validate/accept enforce registration mode; invite-only signup requires validated `/activate?token=`; `grantResellerAdmin` attaches operating-org membership for `/dashboard/team`; `initialCommercialSubscriptionStatus` separates commercial package grant from payment; revoked exposed manual invite and issued a fresh one. Maintenance left on; Phase 5 not started.
+- Impact: registration-policy, invite-signup, reseller-invitations, brand-reseller repo, domain subscription helper, signup/middleware/account-type, `13-PHASE4B_EVIDENCE.md`, ADR 4B-5.
+- Tests: domain 7; data-access brands 6; web-manager focused 35; typecheck clean.
+
+## 2026-12-16
 - Type: Feature + Ops (Phase 4B migrate + deploy)
 - Description: Independent security + QA **CONDITIONAL GO** (no blockers). Remediations: default-package fail-closed; invite email required; signup/`next` activate path; account-type skip create-account; operating-org membership seed; maintenance allowlist for reg + activate; middleware honors activate `next`. Applied `0084` (Nhood `both`, sibling `invitation_only`, operating org + 2 dual-hat memberships; Haraka 15 orgs still `reseller_id` null; ledger 1157 unchanged). Deployed `af4f379` (+ evidence `b0acba2`). Attributed `orbit-demo.harakaproperty.com`. Production smoke 1–8 pass. Maintenance remains **enabled**. Phase 5 not started — awaiting Marc manual acceptance.
 - Impact: `0084` live; Phase 4B app revision; `13-PHASE4B_EVIDENCE.md`; apply script `apply-phase4b-migration.mjs`.

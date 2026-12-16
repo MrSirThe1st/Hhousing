@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canCreateCustomerInvitation,
   canPublicSelfServe,
   registrationModeAllowsInvitation,
   registrationModeAllowsPublic
@@ -14,7 +15,26 @@ describe("registration-policy", () => {
     expect(registrationModeAllowsInvitation("invitation_only")).toBe(true);
     expect(registrationModeAllowsInvitation("both")).toBe(true);
     expect(registrationModeAllowsInvitation("public")).toBe(false);
-    expect(registrationModeAllowsInvitation(null)).toBe(true);
+    expect(registrationModeAllowsInvitation(null)).toBe(false);
+  });
+
+  it("allows invitation create only for active invitation_only/both resellers", () => {
+    expect(
+      canCreateCustomerInvitation({
+        reseller: { customerRegistrationMode: "both", status: "active" }
+      })
+    ).toBe(true);
+    expect(
+      canCreateCustomerInvitation({
+        reseller: { customerRegistrationMode: "public", status: "active" }
+      })
+    ).toBe(false);
+    expect(
+      canCreateCustomerInvitation({
+        reseller: { customerRegistrationMode: "invitation_only", status: "suspended" }
+      })
+    ).toBe(false);
+    expect(canCreateCustomerInvitation({ reseller: null })).toBe(false);
   });
 
   it("allows Haraka-direct self-serve without reseller", () => {

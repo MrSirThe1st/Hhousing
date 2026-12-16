@@ -3,6 +3,7 @@ import { type Pool, type PoolClient, type QueryResultRow } from "pg";
 import {
   CORE_MODULE_KEYS,
   canTransitionSubscriptionStatus,
+  initialCommercialSubscriptionStatus,
   type Brand,
   type BrandHost,
   type BrandHostEnvironment,
@@ -712,6 +713,42 @@ export function createPostgresBrandResellerRepository(
         [input.userId, input.resellerId, input.createdByUserId]
       );
 
+      // Dual-hat: attach explicit membership on the reseller operating org when present.
+      // Team management then uses existing /dashboard/team flows — no seed/DB scripts.
+      const operating = await db.query<{ id: string }>(
+        `select id
+         from organizations
+         where reseller_id = $1
+           and org_kind = 'reseller_operating'
+           and status = 'active'
+         order by created_at asc
+         limit 1`,
+        [input.resellerId]
+      );
+      const operatingOrgId = operating.rows[0]?.id;
+      if (operatingOrgId) {
+        await db.query(
+          `insert into organization_memberships (
+             id, organization_id, user_id, role, status, can_own_properties
+           ) values (
+             $1, $2, $3::uuid, 'landlord', 'active', true
+           )
+           on conflict (organization_id, user_id) do update set
+             status = 'active',
+             role = case
+               when organization_memberships.role in ('landlord', 'property_manager')
+                 then organization_memberships.role
+               else 'landlord'
+             end,
+             can_own_properties = true`,
+          [
+            `mem_nhood_operating_${input.userId}`,
+            operatingOrgId,
+            input.userId
+          ]
+        );
+      }
+
       return {
         resellerId: input.resellerId,
         brandId: resellerRow.brand_id
@@ -1393,6 +1430,12 @@ export function createPostgresBrandResellerRepository(
         if (!pkgRow || pkgRow.reseller_id !== invitation.resellerId) {
           throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
         }
+        const mappedPkg = mapPackage(pkgRow);
+        const subscriptionStatus = initialCommercialSubscriptionStatus({
+          source: "invite",
+          packageStatus: mappedPkg.status,
+          packageIsDefault: mappedPkg.isDefault
+        });
 
         const nameCheck = await poolClient.query<{ count: string }>(
           `select count(*) as count from organizations where lower(name) = lower($1)`,
@@ -1434,12 +1477,13 @@ export function createPostgresBrandResellerRepository(
         const subscriptionResult = await poolClient.query<SubscriptionRow>(
           `insert into organization_subscriptions (
              id, organization_id, package_id, status, starts_at, updated_by_user_id
-           ) values ($1, $2, $3, 'active', now(), $4::uuid)
+           ) values ($1, $2, $3, $4, now(), $5::uuid)
            returning ${SUBSCRIPTION_SELECT}`,
           [
             input.subscriptionId,
             input.organizationId,
             invitation.packageId,
+            subscriptionStatus,
             input.adminUserId
           ]
         );
@@ -1520,6 +1564,11 @@ export function createPostgresBrandResellerRepository(
       if (!pkg) {
         throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
       }
+      const subscriptionStatus = initialCommercialSubscriptionStatus({
+        source: "public_registration",
+        packageStatus: pkg.package.status,
+        packageIsDefault: pkg.package.isDefault
+      });
 
       const poolClient = await client.connect();
       try {
@@ -1564,12 +1613,13 @@ export function createPostgresBrandResellerRepository(
         const subscriptionResult = await poolClient.query<SubscriptionRow>(
           `insert into organization_subscriptions (
              id, organization_id, package_id, status, starts_at, updated_by_user_id
-           ) values ($1, $2, $3, 'active', now(), $4::uuid)
+           ) values ($1, $2, $3, $4, now(), $5::uuid)
            returning ${SUBSCRIPTION_SELECT}`,
           [
             input.subscriptionId,
             input.organizationId,
             input.packageId,
+            subscriptionStatus,
             input.adminUserId
           ]
         );

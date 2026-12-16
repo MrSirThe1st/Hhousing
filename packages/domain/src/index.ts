@@ -227,9 +227,11 @@ export type {
 export {
   CORE_MODULE_KEYS,
   SUBSCRIPTION_STATUSES_ALLOWING_OPERATOR_ACCESS,
+  initialCommercialSubscriptionStatus,
   subscriptionAllowsOperatorAccess,
   subscriptionShowsPastDueBanner
 } from "./entities/brand.types";
+export type { ProvisioningSubscriptionSource } from "./entities/brand.types";
 export { canTransitionSubscriptionStatus } from "./brands/subscription-transitions";
 export type {
   BrandMaintenanceSettings,

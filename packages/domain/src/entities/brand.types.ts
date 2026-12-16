@@ -185,3 +185,31 @@ export function subscriptionShowsPastDueBanner(
 ): boolean {
   return status === "past_due";
 }
+
+/**
+ * Distinguishes provisioning stages (ADR 4B-5):
+ * - account registration: auth user exists
+ * - workspace provisioning: organization + membership created
+ * - commercial access grant: organization_subscriptions row (package modules)
+ * - payment settlement: outside this table (SaaS/manual billing — never implied here)
+ *
+ * `active` here means commercial package modules are granted, not that money was collected.
+ * Public self-serve may only grant the reseller's explicit default (pilot) package.
+ * Invite accept grants the package the reseller selected (reseller-activated commercial access).
+ */
+export type ProvisioningSubscriptionSource = "public_registration" | "invite";
+
+export function initialCommercialSubscriptionStatus(input: {
+  source: ProvisioningSubscriptionSource;
+  packageStatus: string;
+  packageIsDefault: boolean;
+}): OrganizationSubscriptionStatus {
+  if (input.packageStatus !== "active") {
+    throw new Error("COMMERCIAL_PACKAGE_NOT_ACTIVE");
+  }
+  if (input.source === "public_registration" && !input.packageIsDefault) {
+    throw new Error("PUBLIC_REGISTRATION_REQUIRES_DEFAULT_PACKAGE");
+  }
+  // Reseller-activated (invite) or default-pilot public grant — not payment confirmation.
+  return "active";
+}
