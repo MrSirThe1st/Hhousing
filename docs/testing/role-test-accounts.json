@@ -2,7 +2,8 @@
   "passwordNote": "All @seed.demo accounts use DemoSeed123! unless rotated. Marc Gmail aliases use the password set on those accounts.",
   "harakaLoginUrl": "https://www.harakaproperty.com/login",
   "harakaLocalLoginUrl": "http://localhost:3010/login",
-  "orbitLoginUrl": "http://orbit.localhost:3010/login",
+  "orbitLoginUrl": "https://orbit-demo.harakaproperty.com/login",
+  "orbitLocalLoginUrl": "http://orbit.localhost:3010/login",
   "ownerPortalLoginUrl": "https://www.harakaproperty.com/login",
   "roles": {
     "platform_admin": [

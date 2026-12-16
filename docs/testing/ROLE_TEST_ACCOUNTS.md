@@ -91,5 +91,5 @@ Same three as landlord1 / pm1 / pm2 (ADMIN function assigned). Use for staff-per
 
 1. Seed orgs only — do not operate inside genuine customer orgs.
 2. Bypass ≠ privilege: a bypassed landlord still cannot open `/admin` or another org’s data.
-3. Reseller admins must use an Orbit allowlisted host (`orbit.localhost` / seeded preview host).
+3. Reseller admins must use an Orbit allowlisted host (`orbit-demo.harakaproperty.com` in prod, `orbit.localhost` locally).
 4. Re-sync after adding emails: edit `role-test-accounts.json`, then run `sync-role-test-accounts.mjs`.

@@ -135,7 +135,11 @@ where id = 'brand_orbit_synthetic'
 
 update public.brand_hosts
 set reseller_id = 'reseller_nhood_synthetic'
-where hostname in ('orbit.localhost', 'orbit-synthetic.vercel.app')
+where hostname in (
+    'orbit.localhost',
+    'orbit-synthetic.vercel.app',
+    'orbit-demo.harakaproperty.com'
+  )
   and reseller_id is null;
 
 update public.commercial_packages
