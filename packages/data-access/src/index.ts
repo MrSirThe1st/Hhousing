@@ -317,6 +317,16 @@ export type {
   GenerateSaasInvoicesResult
 } from "./platform-billing/platform-billing-record.types";
 export {
+  createPostgresMaintenanceRepository,
+  createMaintenanceRepositoryFromEnv
+} from "./maintenance/postgres-maintenance.repository";
+export type {
+  HostMaintenanceLookup,
+  PlatformMaintenanceRepository,
+  SetBrandMaintenanceInput,
+  SetGlobalMaintenanceInput
+} from "./maintenance/maintenance-record.types";
+export {
   createPostgresBrandResellerRepository,
   createBrandResellerRepositoryFromEnv,
   isBrandSchemaUnavailable

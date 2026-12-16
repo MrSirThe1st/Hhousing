@@ -37,6 +37,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Système",
     items: [
       { href: "/admin/billing", label: "Abonnement Haraka", icon: "payments" },
+      { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance" },
       { href: "/admin/audit", label: "Audit", icon: "audit" }
     ]
   }

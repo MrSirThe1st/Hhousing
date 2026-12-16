@@ -3,21 +3,21 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { applyMobileCorsHeaders } from "./lib/mobile-cors";
 import { readDesktopAuthState } from "./lib/desktop-auth/cookie";
+import {
+  classifyMaintenancePath,
+  maintenanceJsonBody,
+  readHostnameFromRequest,
+  resolveRequestMaintenanceState
+} from "./lib/maintenance/read-maintenance-edge";
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
   // Mobile tenant API is called from Expo (native + web). Browsers need CORS.
-  if (pathname.startsWith("/api/mobile")) {
-    if (request.method === "OPTIONS") {
-      const preflight = new NextResponse(null, { status: 204 });
-      applyMobileCorsHeaders(preflight.headers, request);
-      return preflight;
-    }
-
-    const response = NextResponse.next({ request });
-    applyMobileCorsHeaders(response.headers, request);
-    return response;
+  if (pathname.startsWith("/api/mobile") && request.method === "OPTIONS") {
+    const preflight = new NextResponse(null, { status: 204 });
+    applyMobileCorsHeaders(preflight.headers, request);
+    return preflight;
   }
 
   let response = NextResponse.next({ request });
@@ -49,16 +49,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   } = await supabase.auth.getUser();
 
   debugLogs.push(`[middleware] path=${pathname} user_id=${user?.id ?? "none"}`);
-
-  if (
-    user !== null &&
-    readDesktopAuthState(request) &&
-    !pathname.startsWith("/desktop/auth/")
-  ) {
-    debugLogs.push("[middleware] desktop auth pending, redirecting to /desktop/auth/complete");
-    logDebug(debugLogs);
-    return NextResponse.redirect(new URL("/desktop/auth/complete", request.url));
-  }
 
   // Fast existence checks avoid expensive exact-count scans on hot auth paths.
   async function hasMembership(userId: string): Promise<boolean> {
@@ -114,6 +104,62 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     } catch {
       return false;
     }
+  }
+
+  // Maintenance gate (global + brand). Platform admins always bypass.
+  // Auth /admin /webhooks /internal remain reachable so admins are never locked out.
+  const pathKind = classifyMaintenancePath(pathname);
+  if (pathKind !== "allow") {
+    const isPlatformAdmin = user !== null ? await hasPlatformAdmin(user.id) : false;
+    if (!isPlatformAdmin) {
+      const hostname = readHostnameFromRequest(request);
+      const maintenance = await resolveRequestMaintenanceState(supabase, hostname);
+      if (maintenance.active) {
+        debugLogs.push(
+          `[middleware] maintenance active scope=${maintenance.scope} kind=${pathKind}`
+        );
+        logDebug(debugLogs);
+        if (pathKind === "api") {
+          const unavailable = NextResponse.json(maintenanceJsonBody(maintenance.messageFr), {
+            status: 503,
+            headers: { "Retry-After": "600" }
+          });
+          if (pathname.startsWith("/api/mobile")) {
+            applyMobileCorsHeaders(unavailable.headers, request);
+          }
+          return unavailable;
+        }
+        // Serve branded maintenance chrome while keeping callers on the original URL.
+        // APIs use HTTP 503 above; HTML uses rewrite (Next does not attach 503 to rewrites).
+        const maintenanceUrl = new URL("/maintenance", request.url);
+        const rewritten = NextResponse.rewrite(maintenanceUrl);
+        rewritten.headers.set("Retry-After", "600");
+        rewritten.headers.set("Cache-Control", "no-store");
+        return rewritten;
+      }
+    }
+  }
+
+  // Mobile APIs: CORS + continue (maintenance already applied above).
+  if (pathname.startsWith("/api/mobile")) {
+    const mobileResponse = NextResponse.next({ request });
+    applyMobileCorsHeaders(mobileResponse.headers, request);
+    return mobileResponse;
+  }
+
+  // Non-mobile APIs matched only for maintenance; pass through afterward.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next({ request });
+  }
+
+  if (
+    user !== null &&
+    readDesktopAuthState(request) &&
+    !pathname.startsWith("/desktop/auth/")
+  ) {
+    debugLogs.push("[middleware] desktop auth pending, redirecting to /desktop/auth/complete");
+    logDebug(debugLogs);
+    return NextResponse.redirect(new URL("/desktop/auth/complete", request.url));
   }
 
   // Public pages
@@ -269,6 +315,7 @@ export const config = {
   matcher: [
     "/",
     "/marketplace",
+    "/maintenance",
     "/login",
     "/signup",
     "/account-type",
@@ -282,6 +329,6 @@ export const config = {
     "/reseller/:path*",
     "/owner-portal/:path*",
     "/desktop/auth/complete",
-    "/api/mobile/:path*"
+    "/api/:path*"
   ]
 };

@@ -23,6 +23,7 @@ const PRIMARY_TABS: AdminNavItem[] = [
 
 const MENU_ITEMS: AdminNavItem[] = [
   { href: "/admin/service-providers", label: "Artisans et services", icon: "maintenance" },
+  { href: "/admin/maintenance", label: "Maintenance", icon: "maintenance" },
   { href: "/admin/audit", label: "Audit", icon: "audit" }
 ];
 

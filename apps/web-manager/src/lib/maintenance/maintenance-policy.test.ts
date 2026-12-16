@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  classifyMaintenancePath,
+  resolveEffectiveMaintenance
+} from "./maintenance-policy";
+
+describe("classifyMaintenancePath", () => {
+  it("allows admin, auth, webhooks and cron", () => {
+    expect(classifyMaintenancePath("/admin")).toBe("allow");
+    expect(classifyMaintenancePath("/admin/maintenance")).toBe("allow");
+    expect(classifyMaintenancePath("/api/admin/maintenance")).toBe("allow");
+    expect(classifyMaintenancePath("/login")).toBe("allow");
+    expect(classifyMaintenancePath("/auth/callback")).toBe("allow");
+    expect(classifyMaintenancePath("/api/webhooks/whatsapp")).toBe("allow");
+    expect(classifyMaintenancePath("/api/internal/payments/update-overdue")).toBe(
+      "allow"
+    );
+    expect(classifyMaintenancePath("/maintenance")).toBe("allow");
+    expect(classifyMaintenancePath("/api/mobile/auth/login")).toBe("allow");
+  });
+
+  it("classifies operator APIs as api and dashboards as page", () => {
+    expect(classifyMaintenancePath("/api/leases")).toBe("api");
+    expect(classifyMaintenancePath("/api/mobile/payments")).toBe("api");
+    expect(classifyMaintenancePath("/dashboard")).toBe("page");
+    expect(classifyMaintenancePath("/reseller")).toBe("page");
+    expect(classifyMaintenancePath("/")).toBe("page");
+  });
+});
+
+describe("resolveEffectiveMaintenance", () => {
+  it("is inactive when both flags off", () => {
+    const state = resolveEffectiveMaintenance({
+      globalEnabled: false,
+      globalMessageFr: null,
+      brandEnabled: false,
+      brandMessageFr: null,
+      brandId: "brand_haraka",
+      brandDisplayName: "Haraka",
+      brandPrimaryColor: "#0063FE",
+      brandLogoUrl: null,
+      brandSupportEmail: null
+    });
+    expect(state.active).toBe(false);
+    expect(state.scope).toBe("none");
+  });
+
+  it("prefers brand message when brand maintenance is on", () => {
+    const state = resolveEffectiveMaintenance({
+      globalEnabled: true,
+      globalMessageFr: "Global FR",
+      brandEnabled: true,
+      brandMessageFr: "Orbit FR",
+      brandId: "brand_orbit_synthetic",
+      brandDisplayName: "Orbit",
+      brandPrimaryColor: "#0F766E",
+      brandLogoUrl: null,
+      brandSupportEmail: "support@example.com"
+    });
+    expect(state.active).toBe(true);
+    expect(state.scope).toBe("global_and_brand");
+    expect(state.messageFr).toBe("Orbit FR");
+  });
+
+  it("uses global message when only global is on", () => {
+    const state = resolveEffectiveMaintenance({
+      globalEnabled: true,
+      globalMessageFr: "Global FR",
+      brandEnabled: false,
+      brandMessageFr: "Ignored",
+      brandId: "brand_haraka",
+      brandDisplayName: "Haraka",
+      brandPrimaryColor: "#0063FE",
+      brandLogoUrl: null,
+      brandSupportEmail: null
+    });
+    expect(state.messageFr).toBe("Global FR");
+    expect(state.scope).toBe("global");
+  });
+});

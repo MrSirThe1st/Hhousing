@@ -2,6 +2,24 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-16
+- Type: Deploy
+- Description: Committed and deployed platform maintenance mode app code to `main` (schema `0082` already live). Platform admins can toggle global/per-brand maintenance via `/admin/maintenance`; middleware serves `/maintenance` and API 503 while allowing auth/admin/webhooks/internal/mobile-auth.
+- Impact: web-manager middleware + admin UI/API; domain/data-access maintenance settings; migration file tracked in repo.
+- Tests: prior focused maintenance-policy + admin handlers green; deploy via origin/main → Vercel.
+
+## 2026-12-15
+- Type: Deploy (schema)
+- Description: Applied migration `0082_platform_maintenance_mode.sql` on production Supabase. Verified `platform_runtime_settings` singleton (global off), `brands.maintenance_enabled` false for Haraka + Orbit, and public views `public_maintenance_global` / `public_brand_maintenance` (7 host rows). App deploy of maintenance UI/middleware still pending if not yet on `main`.
+- Impact: runtime toggles available once web-manager build with maintenance code is live; no brands put into maintenance by this apply.
+- Tests: post-apply SQL verification PASS.
+
+## 2026-12-15
+- Type: Feature
+- Description: Configurable platform maintenance mode (global + per-brand) for Phase 4B readiness. Prepared migration `0082_platform_maintenance_mode.sql` (`platform_runtime_settings` + `brands.maintenance_*` + public Edge-readable views). Platform admin UI `/admin/maintenance` + `GET/PATCH /api/admin/maintenance` with audit keys. Middleware enforces brand/global maintenance with platform-admin bypass; APIs return HTTP 503; auth/admin/webhooks/internal/mobile-auth remain reachable. French brand-aware `/maintenance` page. **Migration not applied; no deploy.**
+- Impact: `db/migrations/0082_*`; `packages/domain` maintenance types; `packages/data-access` maintenance repo; `apps/web-manager` middleware matcher `/api/:path*`, admin nav, maintenance page/panel/policy.
+- Tests: web-manager typecheck clean; vitest maintenance-policy + admin maintenance handlers + org-idor + reseller-idor (20 focused) passed.
+
 ## 2026-12-14
 - Type: Feature + Deploy
 - Description: Phase 4 operational readiness GO → applied migrations `0080`/`0081` on production; integrity PASS (15 Haraka-direct orgs, 43 memberships, 1157 ledger entries, 16 SaaS invoices, documents Storage writes membership-scoped, no documents authenticated SELECT). Host allowlist seeds Haraka www/apex (+ apex→www). Deploying Phase 4 app via `main`. NHO-12 remains Partial (Orbit Tawk IDs + scenario 9 not verified). Scenario 7 live evidence pending reseller admin + Orbit host. External config still required: Tawk Orbit IDs, Resend domain/from for Orbit, custom domain + Supabase Auth callbacks + `brand_hosts`. NHO-2 Partial; WhatsApp deferred; Phase 5 not started.

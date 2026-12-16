@@ -222,3 +222,10 @@ export {
   subscriptionShowsPastDueBanner
 } from "./entities/brand.types";
 export { canTransitionSubscriptionStatus } from "./brands/subscription-transitions";
+export type {
+  BrandMaintenanceSettings,
+  EffectiveMaintenanceState,
+  GlobalMaintenanceSettings,
+  PlatformMaintenanceSnapshot
+} from "./entities/maintenance.types";
+export { DEFAULT_MAINTENANCE_MESSAGE_FR } from "./entities/maintenance.types";
