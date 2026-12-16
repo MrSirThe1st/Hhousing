@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { AuthProvider } from "../contexts/auth-context";
 import { BookDemoProvider } from "../contexts/book-demo-context";
@@ -19,8 +20,8 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `(function () {
   try {
     var path = window.location.pathname || "/";
-    // Public landing page is always light — never flash dark from stored preference.
-    if (path === "/") {
+    // Public landing and maintenance stay light — never flash dark from stored preference.
+    if (path === "/" || path === "/maintenance") {
       document.documentElement.classList.remove("dark");
       return;
     }
@@ -42,6 +43,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>): Promise<React.ReactElement> {
   const brand = await getRequestBrandPresentation();
+  const headerStore = await headers();
+  const suppressSupportWidget = headerStore.get("x-hh-maintenance-page") === "1";
 
   return (
     <html lang="fr" suppressHydrationWarning>
@@ -59,7 +62,7 @@ export default async function RootLayout({
               <BookDemoProvider>{children}</BookDemoProvider>
             </AuthProvider>
           </ThemeProvider>
-          <TawkToWidget />
+          {suppressSupportWidget ? null : <TawkToWidget />}
         </BrandProvider>
       </body>
     </html>

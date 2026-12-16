@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
@@ -9,13 +10,23 @@ import {
   resolveRequestMaintenanceState
 } from "../../lib/maintenance/read-maintenance-edge";
 import { getRequestBrandPresentation } from "../../lib/brand/get-request-brand-presentation";
+import ForceLightTheme from "../../components/force-light-theme";
+import SuppressEmbeddedChat from "../../components/suppress-embedded-chat";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Maintenance — Plateforme indisponible",
+  title: "Maintenance — Travaux en cours",
   robots: { index: false, follow: false }
 };
+
+/** Short name for the renovation line. Haraka Property reads as Haraka. */
+function spokenMaintenanceBrand(displayName: string): string {
+  const name = displayName.trim();
+  if (/haraka/i.test(name)) return "Haraka";
+  if (!name || name === "Site" || name === "la plateforme") return "la plateforme";
+  return name;
+}
 
 export default async function MaintenancePage(): Promise<React.ReactElement> {
   const headerStore = await headers();
@@ -41,64 +52,113 @@ export default async function MaintenancePage(): Promise<React.ReactElement> {
   const brand = await getRequestBrandPresentation();
 
   const displayName = state.brandDisplayName || brand.displayName || "la plateforme";
+  const spokenBrand = spokenMaintenanceBrand(displayName);
   const primaryColor = state.brandPrimaryColor || brand.primaryColor || "#0063FE";
   const logoUrl = state.brandLogoUrl || brand.logoUrl;
   const supportEmail = state.brandSupportEmail || brand.supportEmail;
-  const message = state.messageFr || DEFAULT_MAINTENANCE_MESSAGE_FR;
+  const operatorMessage = state.messageFr?.trim() ?? "";
+  const showOperatorMessage =
+    operatorMessage.length > 0 && operatorMessage !== DEFAULT_MAINTENANCE_MESSAGE_FR;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-16 dark:bg-[#0a1120]">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-[#0d1526]">
-        {logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoUrl}
-            alt={displayName}
-            className="mb-6 h-10 w-auto object-contain"
-          />
-        ) : (
-          <p className="mb-6 text-lg font-semibold" style={{ color: primaryColor }}>
-            {displayName}
-          </p>
-        )}
+    <main className="relative min-h-screen overflow-hidden bg-[#f4f8fc] text-[#1F3B63]">
+      <ForceLightTheme />
+      <SuppressEmbeddedChat />
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_78%_42%,rgba(254,187,2,0.28)_0%,rgba(254,187,2,0)_58%),radial-gradient(70%_60%_at_8%_0%,#EAF2FA_0%,rgba(234,242,250,0)_72%)]"
+        aria-hidden="true"
+      />
 
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          Maintenance
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
-          Service temporairement indisponible
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {message}
-        </p>
+      <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-center px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-x-16 lg:gap-y-8">
+          <div className="lg:col-start-1 lg:row-start-1">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={displayName}
+                className="mb-8 h-10 w-auto object-contain"
+              />
+            ) : (
+              <p className="mb-8 text-lg font-semibold" style={{ color: primaryColor }}>
+                {displayName}
+              </p>
+            )}
 
-        {supportEmail ? (
-          <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-            Besoin d&apos;aide ?{" "}
-            <a
-              href={`mailto:${supportEmail}`}
-              className="font-medium underline"
-              style={{ color: primaryColor }}
-            >
-              {supportEmail}
-            </a>
-          </p>
-        ) : null}
+            <p className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#5E7694]">
+              <span
+                className="h-2.5 w-10 rounded-full bg-[repeating-linear-gradient(-45deg,#FEBB02_0_4px,#1a1744_4px_8px)]"
+                aria-hidden="true"
+              />
+              Maintenance
+            </p>
+            <h1 className="mt-4 max-w-xl text-[1.85rem] font-bold leading-[1.12] tracking-tight text-[#1F3B63] sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
+              Même les plateformes immobilières ont besoin de rénovation.
+            </h1>
+          </div>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href="/login"
-            className="inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white"
-            style={{ backgroundColor: primaryColor }}
-          >
-            Connexion administrateur
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
-          >
-            Réessayer
-          </Link>
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <Image
+              src="/brand/maintenance-renovation.png"
+              alt="Chantier illustré : barrière rayée, cône de signalisation, pot de peinture et panneau d’avertissement"
+              width={980}
+              height={825}
+              priority
+              className="mx-auto h-auto w-full max-w-md lg:max-w-none"
+              sizes="(min-width: 1024px) 34rem, 100vw"
+            />
+          </div>
+
+          <div className="max-w-xl lg:col-start-1 lg:row-start-2">
+            <p className="text-base leading-relaxed text-[#3d5573] sm:text-lg">
+              Un coup de peinture par-ci, quelques réparations par-là… Nous améliorons {spokenBrand} pour
+              mieux vous servir.
+            </p>
+            <p className="mt-5 border-l-4 border-[#FEBB02] pl-4 text-base font-medium leading-relaxed text-[#1F3B63]">
+              Promis, les travaux ne dureront pas aussi longtemps qu&apos;un chantier immobilier.
+            </p>
+
+            {showOperatorMessage ? (
+              <p className="mt-5 rounded-xl border border-[#d7e4f2] bg-white/80 px-4 py-3 text-sm leading-relaxed text-[#3d5573]">
+                {operatorMessage}
+              </p>
+            ) : null}
+
+            <p className="mt-6 text-base text-[#3d5573]">
+              Besoin d&apos;aide ?{" "}
+              {supportEmail ? (
+                <a
+                  href={`mailto:${supportEmail}`}
+                  className="font-semibold underline decoration-2 underline-offset-4"
+                  style={{ color: primaryColor }}
+                >
+                  Contactez notre équipe
+                </a>
+              ) : (
+                <span className="font-semibold">Contactez notre équipe</span>
+              )}
+              .
+            </p>
+            {supportEmail ? (
+              <p className="mt-1 text-sm text-[#5E7694]">{supportEmail}</p>
+            ) : null}
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link
+                href="/login"
+                className="inline-flex h-12 items-center justify-center rounded-lg px-6 text-sm font-semibold text-white shadow-md transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-base"
+                style={{ backgroundColor: primaryColor, outlineColor: primaryColor }}
+              >
+                Connexion administrateur
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex h-12 items-center justify-center rounded-lg border border-[#9CB8D6] bg-white/80 px-6 text-sm font-semibold text-[#1F3B63] transition hover:border-[#4A86D4] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A86D4] sm:text-base"
+              >
+                Réessayer
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </main>

@@ -132,7 +132,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
         // Serve branded maintenance chrome while keeping callers on the original URL.
         // APIs use HTTP 503 above; HTML uses rewrite (Next does not attach 503 to rewrites).
         const maintenanceUrl = new URL("/maintenance", request.url);
-        const rewritten = NextResponse.rewrite(maintenanceUrl);
+        const requestHeaders = new Headers(request.headers);
+        requestHeaders.set("x-hh-maintenance-page", "1");
+        const rewritten = NextResponse.rewrite(maintenanceUrl, {
+          request: { headers: requestHeaders }
+        });
         rewritten.headers.set("Retry-After", "600");
         rewritten.headers.set("Cache-Control", "no-store");
         return rewritten;

@@ -3,6 +3,12 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-16
+- Type: UI + Deploy
+- Description: Public `/maintenance` page redesigned in French around the renovation illustration and the requested copy (headline, paint-and-repairs line, chantier promise, contact line). Kept admin login, retry, and support mailto. Haraka Property is spoken as Haraka; other brands keep their display name. A custom operator message still appears when it differs from the generic default. API 503 body is unchanged. Support chat is hidden on the maintenance screen, including middleware rewrites. Pushed to `main` for Vercel production.
+- Impact: `apps/web-manager` maintenance page, layout, middleware, Tawk widget; `public/brand/maintenance-renovation.png`.
+- Tests: web-manager typecheck clean. Browser check of `/maintenance` and the rewritten home URL (desktop and phone): French copy, illustration, mailto, admin login, retry. Support chat stays off this screen and still loads on `/login`.
+
+## 2026-12-16
 - Type: Deploy
 - Description: Committed and deployed platform maintenance mode app code to `main` (schema `0082` already live). Platform admins can toggle global/per-brand maintenance via `/admin/maintenance`; middleware serves `/maintenance` and API 503 while allowing auth/admin/webhooks/internal/mobile-auth.
 - Impact: web-manager middleware + admin UI/API; domain/data-access maintenance settings; migration file tracked in repo.

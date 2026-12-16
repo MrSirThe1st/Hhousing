@@ -13,7 +13,9 @@ const DEFAULT_WIDGET_ID = "1jvgcml3v";
  * Prefer brand.tawk* when present.
  * Haraka (or missing brand chrome): env / Haraka defaults.
  * Non-Haraka brands without DB Tawk IDs: widget disabled (ops must set brands.tawk_*).
- * Hidden on /admin and /reseller — platform/partner ops use their consoles, not the widget.
+ * Hidden on /admin, /reseller, and /maintenance. During a maintenance rewrite the
+ * browser URL stays on the original path, so the root layout also skips this
+ * widget when middleware sets x-hh-maintenance-page.
  * Hidden in the Electron desktop shell — Tawk's session API rejects the
  * 127.0.0.1 renderer origin (CORS / 400), and support already falls back to mailto.
  */
@@ -26,6 +28,7 @@ export default function TawkToWidget(): React.ReactElement | null {
     if (
       pathname.startsWith("/admin")
       || pathname.startsWith("/reseller")
+      || pathname === "/maintenance"
       || window.desktop
     ) {
       setEnabled(false);
