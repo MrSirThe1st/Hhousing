@@ -112,3 +112,14 @@ export function maintenanceJsonBody(messageFr: string): {
     error: messageFr
   };
 }
+
+/**
+ * Maintenance gate bypass only — does not grant platform_admin or any RBAC elevation.
+ * Callers must still enforce brand / org / reseller isolation after this returns true.
+ */
+export function shouldBypassMaintenanceGate(input: {
+  isPlatformAdmin: boolean;
+  isMaintenanceBypassUser: boolean;
+}): boolean {
+  return input.isPlatformAdmin === true || input.isMaintenanceBypassUser === true;
+}

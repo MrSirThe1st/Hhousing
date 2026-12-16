@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   classifyMaintenancePath,
   resolveEffectiveMaintenance,
-  maintenanceJsonBody
+  maintenanceJsonBody,
+  shouldBypassMaintenanceGate
 } from "./maintenance-policy";
 import type { EffectiveMaintenanceState } from "@hhousing/domain";
 
@@ -106,5 +107,6 @@ export async function resolveRequestMaintenanceState(
 export {
   classifyMaintenancePath,
   maintenanceJsonBody,
-  resolveEffectiveMaintenance
+  resolveEffectiveMaintenance,
+  shouldBypassMaintenanceGate
 };

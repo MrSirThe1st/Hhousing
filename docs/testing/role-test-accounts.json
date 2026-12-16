@@ -1,0 +1,173 @@
+{
+  "passwordNote": "All @seed.demo accounts use DemoSeed123! unless rotated. Marc Gmail aliases use the password set on those accounts.",
+  "harakaLoginUrl": "https://www.harakaproperty.com/login",
+  "harakaLocalLoginUrl": "http://localhost:3010/login",
+  "orbitLoginUrl": "http://orbit.localhost:3010/login",
+  "ownerPortalLoginUrl": "https://www.harakaproperty.com/login",
+  "roles": {
+    "platform_admin": [
+      {
+        "email": "marcilungambuyu+admin@gmail.com",
+        "organizationId": null,
+        "organizationName": null,
+        "loginPath": "/admin",
+        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+      },
+      {
+        "email": "admin@seed.demo",
+        "organizationId": null,
+        "organizationName": null,
+        "loginPath": "/admin",
+        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+      },
+      {
+        "email": "admin2@seed.demo",
+        "organizationId": null,
+        "organizationName": null,
+        "loginPath": "/admin",
+        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+      }
+    ],
+    "landlord": [
+      {
+        "email": "landlord1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD; canOwnProperties; team ADMIN function"
+      },
+      {
+        "email": "landlord2@seed.demo",
+        "organizationId": "seed_org_02",
+        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD; canOwnProperties"
+      },
+      {
+        "email": "landlord3@seed.demo",
+        "organizationId": "seed_org_03",
+        "organizationName": "Seed Residences Kolwezi",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD; canOwnProperties"
+      }
+    ],
+    "property_manager": [
+      {
+        "email": "pm1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD; team ADMIN function"
+      },
+      {
+        "email": "pm2@seed.demo",
+        "organizationId": "seed_org_02",
+        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD; team ADMIN function"
+      },
+      {
+        "email": "marcilungambuyu+haraka-isolation@gmail.com",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "Full org operator CRUD within seed_org_01 only"
+      }
+    ],
+    "org_staff": [
+      {
+        "email": "landlord1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "landlord + ADMIN team function"
+      },
+      {
+        "email": "pm1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "property_manager + ADMIN team function"
+      },
+      {
+        "email": "pm2@seed.demo",
+        "organizationId": "seed_org_02",
+        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "property_manager + ADMIN team function"
+      }
+    ],
+    "owner_portal": [
+      {
+        "email": "owner1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "/owner-portal",
+        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+      },
+      {
+        "email": "owner2@seed.demo",
+        "organizationId": "seed_org_02",
+        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "loginPath": "/owner-portal",
+        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+      },
+      {
+        "email": "owner3@seed.demo",
+        "organizationId": "seed_org_03",
+        "organizationName": "Seed Residences Kolwezi",
+        "loginPath": "/owner-portal",
+        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+      }
+    ],
+    "tenant": [
+      {
+        "email": "tenant1@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "mobile-tenant app",
+        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+      },
+      {
+        "email": "tenant2@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "mobile-tenant app",
+        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+      },
+      {
+        "email": "tenant3@seed.demo",
+        "organizationId": "seed_org_01",
+        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "loginPath": "mobile-tenant app",
+        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+      }
+    ],
+    "reseller_admin": [
+      {
+        "email": "marcilungambuyu+orbit-reseller@gmail.com",
+        "organizationId": null,
+        "organizationName": "Nhood (Synthetic)",
+        "loginPath": "/reseller",
+        "brandHost": "orbit.localhost",
+        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; not platform_admin"
+      },
+      {
+        "email": "marcilungambuyu+orbit-sibling@gmail.com",
+        "organizationId": null,
+        "organizationName": "Orbit Sibling (Synthetic Isolation)",
+        "loginPath": "/reseller",
+        "brandHost": "orbit.localhost",
+        "expectedPermissions": "Sibling reseller isolation; cannot see Nhood customers"
+      },
+      {
+        "email": "reseller3@seed.demo",
+        "organizationId": null,
+        "organizationName": "Nhood (Synthetic)",
+        "loginPath": "/reseller",
+        "brandHost": "orbit.localhost",
+        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; not platform_admin"
+      }
+    ]
+  }
+}

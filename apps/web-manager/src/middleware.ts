@@ -7,7 +7,8 @@ import {
   classifyMaintenancePath,
   maintenanceJsonBody,
   readHostnameFromRequest,
-  resolveRequestMaintenanceState
+  resolveRequestMaintenanceState,
+  shouldBypassMaintenanceGate
 } from "./lib/maintenance/read-maintenance-edge";
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
@@ -106,12 +107,28 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Maintenance gate (global + brand). Platform admins always bypass.
+  async function hasMaintenanceBypass(userId: string): Promise<boolean> {
+    try {
+      const { data } = await supabase
+        .from("maintenance_bypass_users")
+        .select("user_id")
+        .eq("user_id", userId)
+        .limit(1);
+      return (data?.length ?? 0) > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  // Maintenance gate (global + brand). Platform admins and explicit bypass users
+  // skip the gate only — RBAC / brand / org / reseller isolation are unchanged.
   // Auth /admin /webhooks /internal remain reachable so admins are never locked out.
   const pathKind = classifyMaintenancePath(pathname);
   if (pathKind !== "allow") {
     const isPlatformAdmin = user !== null ? await hasPlatformAdmin(user.id) : false;
-    if (!isPlatformAdmin) {
+    const isMaintenanceBypassUser =
+      user !== null && !isPlatformAdmin ? await hasMaintenanceBypass(user.id) : false;
+    if (!shouldBypassMaintenanceGate({ isPlatformAdmin, isMaintenanceBypassUser })) {
       const hostname = readHostnameFromRequest(request);
       const maintenance = await resolveRequestMaintenanceState(supabase, hostname);
       if (maintenance.active) {

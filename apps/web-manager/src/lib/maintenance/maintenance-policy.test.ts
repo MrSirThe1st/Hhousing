@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyMaintenancePath,
-  resolveEffectiveMaintenance
+  resolveEffectiveMaintenance,
+  shouldBypassMaintenanceGate
 } from "./maintenance-policy";
 
 describe("classifyMaintenancePath", () => {
@@ -76,5 +77,22 @@ describe("resolveEffectiveMaintenance", () => {
     });
     expect(state.messageFr).toBe("Global FR");
     expect(state.scope).toBe("global");
+  });
+});
+
+describe("shouldBypassMaintenanceGate", () => {
+  it("allows platform admins and explicit bypass users only", () => {
+    expect(
+      shouldBypassMaintenanceGate({ isPlatformAdmin: true, isMaintenanceBypassUser: false })
+    ).toBe(true);
+    expect(
+      shouldBypassMaintenanceGate({ isPlatformAdmin: false, isMaintenanceBypassUser: true })
+    ).toBe(true);
+    expect(
+      shouldBypassMaintenanceGate({ isPlatformAdmin: true, isMaintenanceBypassUser: true })
+    ).toBe(true);
+    expect(
+      shouldBypassMaintenanceGate({ isPlatformAdmin: false, isMaintenanceBypassUser: false })
+    ).toBe(false);
   });
 });
