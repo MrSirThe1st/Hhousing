@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
 import { useBrand } from "../../contexts/brand-context";
 
-export default function LoginPage(): React.ReactElement {
+function LoginPageContent(): React.ReactElement {
   const brand = useBrand();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = searchParams.get("next");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +45,11 @@ export default function LoginPage(): React.ReactElement {
       });
     }
 
-    router.replace("/login");
+    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+      router.replace(nextPath);
+    } else {
+      router.replace("/login");
+    }
     router.refresh();
   }
 
@@ -54,10 +60,14 @@ export default function LoginPage(): React.ReactElement {
       source: "login"
     });
     const supabase = createSupabaseBrowserClient();
+    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+      callbackUrl.searchParams.set("next", nextPath);
+    }
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`
+        redirectTo: callbackUrl.toString()
       }
     });
 
@@ -197,7 +207,7 @@ export default function LoginPage(): React.ReactElement {
             Google
           </button>
 
-          {brand.isHarakaDirect ? (
+          {brand.allowsPublicRegistration ? (
             <div className="mt-4 border-t border-slate-100 pt-4">
               <p className="text-center text-xs text-slate-600">
                 Pas de compte ?{" "}
@@ -235,5 +245,13 @@ export default function LoginPage(): React.ReactElement {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage(): React.ReactElement {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

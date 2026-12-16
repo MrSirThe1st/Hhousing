@@ -42,6 +42,14 @@ type SendOwnerInvitationEmailInput = {
   brand?: EmailBrandTokens | null;
 };
 
+type SendResellerCustomerInvitationEmailInput = {
+  to: string;
+  organizationName: string;
+  activationLink: string;
+  brandId: string;
+  brand?: EmailBrandTokens | null;
+};
+
 export type TenantInvitationEmailSender = (
   input: SendTenantInvitationEmailInput
 ) => Promise<void>;
@@ -56,6 +64,10 @@ export type TeamMemberInvitationEmailSender = (
 
 export type OwnerInvitationEmailSender = (
   input: SendOwnerInvitationEmailInput
+) => Promise<void>;
+
+export type ResellerCustomerInvitationEmailSender = (
+  input: SendResellerCustomerInvitationEmailInput
 ) => Promise<void>;
 
 export interface ManagedEmailAttachmentInput {
@@ -165,6 +177,30 @@ function buildLeaseDraftHtml(input: SendLeaseDraftEmailInput & { brand: EmailBra
       </p>
       ${organizationLine}
       ${buildOrganizationFooter(input.organization)}
+    </div>
+  `;
+}
+
+function buildResellerCustomerInvitationHtml(
+  input: SendResellerCustomerInvitationEmailInput & { brand: EmailBrandTokens }
+): string {
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+      <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2;">Bienvenue sur ${input.brand.displayName}</h1>
+      <p style="margin:0 0 12px;color:#334155;font-size:14px;">
+        Votre organisation <strong>${input.organizationName}</strong> a été préparée sur ${input.brand.displayName}.
+      </p>
+      <p style="margin:0 0 12px;color:#334155;font-size:14px;">
+        Utilisez le lien ci-dessous pour créer ou connecter votre compte administrateur et activer l'organisation.
+      </p>
+      <p style="margin:24px 0;">
+        <a href="${input.activationLink}" style="${ctaButtonStyle(input.brand.primaryColor)}">
+          Activer mon organisation
+        </a>
+      </p>
+      <p style="margin:0;color:#64748b;font-size:13px;word-break:break-all;">
+        Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur : ${input.activationLink}
+      </p>
     </div>
   `;
 }
@@ -333,6 +369,23 @@ export function createLeaseDraftEmailSenderFromEnv(): LeaseDraftEmailSender {
       fromName: brand.fromName,
       fromEmailOverride: brand.resendFromEmail,
       html: buildLeaseDraftHtml({ ...input, organization, brand })
+    });
+  };
+}
+
+export function createResellerCustomerInvitationEmailSenderFromEnv(): ResellerCustomerInvitationEmailSender {
+  return async (input: SendResellerCustomerInvitationEmailInput): Promise<void> => {
+    const brand = await resolveEmailBrandTokens({
+      brand: input.brand,
+      brandId: input.brandId
+    });
+    const subjects = buildBrandedEmailSubjects(brand.displayName);
+    await sendEmail({
+      to: input.to,
+      subject: subjects.resellerCustomerInvitation,
+      fromName: brand.fromName,
+      fromEmailOverride: brand.resendFromEmail,
+      html: buildResellerCustomerInvitationHtml({ ...input, brand })
     });
   };
 }

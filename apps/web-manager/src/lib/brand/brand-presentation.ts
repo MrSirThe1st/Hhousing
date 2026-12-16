@@ -13,9 +13,15 @@ export type BrandPresentation = {
   tawkPropertyId: string | null;
   tawkWidgetId: string | null;
   isHarakaDirect: boolean;
+  /** True when public operator self-serve is allowed on this host. */
+  allowsPublicRegistration: boolean;
 };
 
-export function toBrandPresentation(brand: Brand): BrandPresentation {
+export function toBrandPresentation(
+  brand: Brand,
+  options?: { allowsPublicRegistration?: boolean }
+): BrandPresentation {
+  const isHarakaDirect = brand.slug === "haraka";
   return {
     id: brand.id,
     slug: brand.slug,
@@ -27,7 +33,9 @@ export function toBrandPresentation(brand: Brand): BrandPresentation {
     supportEmail: brand.supportEmail,
     tawkPropertyId: brand.tawkPropertyId,
     tawkWidgetId: brand.tawkWidgetId,
-    isHarakaDirect: brand.slug === "haraka"
+    isHarakaDirect,
+    allowsPublicRegistration:
+      options?.allowsPublicRegistration ?? isHarakaDirect
   };
 }
 
@@ -46,7 +54,8 @@ export function harakaInterimPresentation(): BrandPresentation {
     tawkPropertyId:
       process.env.NEXT_PUBLIC_TAWK_PROPERTY_ID?.trim() || "6a732b3e2502921d483ec339",
     tawkWidgetId: process.env.NEXT_PUBLIC_TAWK_WIDGET_ID?.trim() || "1jvgcml3v",
-    isHarakaDirect: true
+    isHarakaDirect: true,
+    allowsPublicRegistration: true
   };
 }
 
@@ -66,6 +75,7 @@ export function hostNotAllowedPresentation(): BrandPresentation {
     supportEmail: null,
     tawkPropertyId: null,
     tawkWidgetId: null,
-    isHarakaDirect: false
+    isHarakaDirect: false,
+    allowsPublicRegistration: false
   };
 }

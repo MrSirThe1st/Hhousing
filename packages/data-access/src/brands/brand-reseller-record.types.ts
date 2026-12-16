@@ -9,7 +9,9 @@ import type {
   PackageEntitlement,
   ProvisioningAdminRole,
   ProvisioningRequest,
-  ProvisioningRequestStatus
+  ProvisioningRequestStatus,
+  Reseller,
+  ResellerCustomerInvitation
 } from "@hhousing/domain";
 
 export interface ActiveResellerAdminRecord {
@@ -108,11 +110,68 @@ export interface ResellerCommercialUsageAggregate {
   rows: ResellerCommercialUsageRow[];
 }
 
+export interface CreateResellerCustomerInvitationInput {
+  id: string;
+  resellerId: string;
+  brandId: string;
+  packageId: string;
+  organizationName: string;
+  contactEmail: string;
+  contactName?: string | null;
+  adminRole: ProvisioningAdminRole;
+  expiresAtIso: string;
+  createdByUserId: string;
+}
+
+export interface AcceptResellerCustomerInvitationInput {
+  tokenHash: string;
+  adminUserId: string;
+  organizationId: string;
+  membershipId: string;
+  subscriptionId: string;
+  expectedBrandId: string;
+}
+
+export interface AcceptResellerCustomerInvitationResult {
+  organization: Organization;
+  invitation: ResellerCustomerInvitation;
+  subscription: OrganizationSubscription;
+  membershipId: string;
+  alreadyAccepted: boolean;
+}
+
+export interface CreatePublicResellerOrganizationInput {
+  organizationId: string;
+  membershipId: string;
+  subscriptionId: string;
+  name: string;
+  brandId: string;
+  resellerId: string;
+  adminUserId: string;
+  adminRole: ProvisioningAdminRole;
+  canOwnProperties: boolean;
+  contactEmail: string | null;
+  packageId: string;
+}
+
+export interface CreatePublicResellerOrganizationResult {
+  organization: Organization;
+  subscription: OrganizationSubscription;
+  membershipId: string;
+}
+
 export interface BrandResellerRepository {
   getBrandById(brandId: string): Promise<Brand | null>;
   getBrandByHostname(hostname: string): Promise<Brand | null>;
   getBrandHostByHostname(hostname: string): Promise<BrandHost | null>;
   listBrandHosts(brandId: string): Promise<BrandHost[]>;
+  resolveResellerAttribution(hostname: string): Promise<{
+    brand: Brand;
+    host: BrandHost;
+    reseller: Reseller;
+  } | null>;
+  getResellerById(resellerId: string): Promise<Reseller | null>;
+  getDefaultPackageForReseller(resellerId: string): Promise<CommercialPackage | null>;
 
   isActiveResellerAdmin(userId: string): Promise<ActiveResellerAdminRecord | null>;
   grantResellerAdmin(input: GrantResellerAdminInput): Promise<ActiveResellerAdminRecord>;
@@ -151,6 +210,26 @@ export interface BrandResellerRepository {
   fulfillProvisioningRequest(
     input: FulfillProvisioningRequestInput
   ): Promise<FulfillProvisioningRequestResult>;
+
+  createResellerCustomerInvitation(
+    input: CreateResellerCustomerInvitationInput
+  ): Promise<{ invitation: ResellerCustomerInvitation; rawToken: string }>;
+  getResellerCustomerInvitationByTokenHash(
+    tokenHash: string
+  ): Promise<ResellerCustomerInvitation | null>;
+  listResellerCustomerInvitations(
+    resellerId: string
+  ): Promise<ResellerCustomerInvitation[]>;
+  revokeResellerCustomerInvitation(
+    id: string,
+    expectedResellerId: string
+  ): Promise<ResellerCustomerInvitation>;
+  acceptResellerCustomerInvitation(
+    input: AcceptResellerCustomerInvitationInput
+  ): Promise<AcceptResellerCustomerInvitationResult>;
+  createPublicResellerOrganization(
+    input: CreatePublicResellerOrganizationInput
+  ): Promise<CreatePublicResellerOrganizationResult>;
 
   listResellerCommercialUsage(
     resellerId: string

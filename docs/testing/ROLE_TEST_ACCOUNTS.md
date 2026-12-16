@@ -81,11 +81,11 @@ Same three as landlord1 / pm1 / pm2 (ADMIN function assigned). Use for staff-per
 
 | Email | Reseller | Expected |
 |---|---|---|
-| `marcilungambuyu+orbit-reseller@gmail.com` | Nhood Synthetic | Reseller scoped; not platform_admin |
-| `marcilungambuyu+orbit-sibling@gmail.com` | Orbit Sibling Synthetic | Cross-reseller isolation |
-| `reseller3@seed.demo` | Nhood Synthetic | Reseller scoped; not platform_admin |
+| `marcilungambuyu+orbit-reseller@gmail.com` | Nhood Synthetic | Reseller + dual-hat operator (`org_nhood_operating_synthetic` after 0084) |
+| `marcilungambuyu+orbit-sibling@gmail.com` | Orbit Sibling Synthetic | Cross-reseller isolation; no Nhood operating membership |
+| `reseller3@seed.demo` | Nhood Synthetic | Reseller + dual-hat operator (`org_nhood_operating_synthetic` after 0084) |
 
-**Note:** No Orbit customer orgs yet — reseller admin UI/APIs only until provisioning is approved.
+**Note:** After Phase 4B (`0084`), Nhood reseller admins get explicit membership on the synthetic operating org for workspace switching. Sibling reseller does not.
 
 ## Isolation rules while testing
 

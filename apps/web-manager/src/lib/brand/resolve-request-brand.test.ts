@@ -20,6 +20,7 @@ const harakaBrand: Brand = {
   resendFromName: null,
   resendFromEmail: null,
   appBaseUrl: null,
+  primaryResellerId: null,
   status: "active",
   createdAtIso: "2026-12-14T00:00:00.000Z",
   updatedAtIso: "2026-12-14T00:00:00.000Z"
@@ -39,6 +40,7 @@ const harakaHost: BrandHost = {
   hostname: "localhost",
   environment: "development",
   isPrimary: false,
+  resellerId: null,
   createdAtIso: "2026-12-14T00:00:00.000Z"
 };
 

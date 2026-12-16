@@ -3,6 +3,30 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-16
+- Type: Feature + Ops (Phase 4B migrate + deploy)
+- Description: Independent security + QA **CONDITIONAL GO** (no blockers). Remediations: default-package fail-closed; invite email required; signup/`next` activate path; account-type skip create-account; operating-org membership seed; maintenance allowlist for reg + activate; middleware honors activate `next`. Applied `0084` (Nhood `both`, sibling `invitation_only`, operating org + 2 dual-hat memberships; Haraka 15 orgs still `reseller_id` null; ledger 1157 unchanged). Maintenance remains **enabled**. Phase 5 not started — awaiting Marc manual acceptance.
+- Impact: `0084` live; Phase 4B app revision; `13-PHASE4B_EVIDENCE.md`; apply script `apply-phase4b-migration.mjs`.
+- Tests: focused web-manager vitest 31+; data-access brands 6; typecheck clean; post-apply SQL verification `PHASE4B_MIGRATE_OK`.
+
+## 2026-12-16
+- Type: Feature + Docs (Phase 4B close-out code)
+- Description: Phase 4B reseller onboarding/autonomy **code complete** pending Marc migrate/deploy. Prepared `0084_phase4b_reseller_onboarding.sql` (attribution, registration_mode, invitations, org_kind, Nhood operating org seed). Public Orbit create-account when policy allows; reseller invitations + `/activate`; workspace switcher; NHO-43 hub R12/R13. Backlog NHO-70–76; ADR Part 4; evidence `13-PHASE4B_EVIDENCE.md`. **0084 not applied; no Phase 4B deploy; Phase 5 not started.**
+- Impact: `db/migrations/0084*`; domain/data-access/web-manager Phase 4B surfaces; `04-BACKLOG.md`; `07-ARCHITECTURAL_DECISIONS.md`; `13-PHASE4B_EVIDENCE.md`.
+- Tests: web-manager focused Phase 4B + NHO-43 hub 28 passed; typecheck clean.
+
+## 2026-12-16
+- Type: Feature (Phase 4B web-manager)
+- Description: Reseller customer invitation APIs (`/api/reseller/invitations`, public validate/accept), `/reseller/invitations` + `/activate` UI, Resend invite email, maintenance allowlist entries. Dual-hat workspace switcher (`hh_workspace_mode`, `/api/auth/workspace`, session + middleware). No migration apply/deploy.
+- Impact: `apps/web-manager` reseller + auth routes, workspace libs, middleware, maintenance policy, login `next` return; minor `packages/data-access` orgKind typecast; test fixture updates.
+- Tests: focused vitest 22 passed (`reseller-invitations`, `registration-policy`, `create-account`, `maintenance-policy`, `email-brand`); web-manager typecheck clean.
+
+## 2026-12-16
+- Type: Feature (Phase 4B data-access)
+- Description: Phase 4B repository layer for reseller onboarding (no migration apply). Extended brand/reseller/org/package mappers for `primary_reseller_id`, host `reseller_id`, `is_default`, `org_kind`, and `customer_registration_mode`. Added attribution resolution, default package lookup, customer invitation CRUD/accept (transactional, invite-sourced provisioning row), and public reseller org creation. Organization property-unit repo selects/maps `org_kind`. Exported `OrganizationKind` from domain.
+- Impact: `packages/data-access` brand-reseller + organization-property-unit repos and types; `packages/domain` index; web-manager reseller test mocks only.
+- Tests: `pnpm -C packages/data-access exec vitest run src/brands/` 6 passed; `pnpm -C packages/domain exec vitest run src/brands/` 5 passed.
+
+## 2026-12-16
 - Type: Feature + Ops
 - Description: Role-test maintenance bypass without RBAC elevation. Applied `0083_maintenance_bypass_users` (SELECT-own RLS). Middleware bypasses maintenance for platform_admins OR allowlisted users only. Filled login gaps on existing seed orgs (admin2, landlord2/3 reattached, owner3, reseller3) — no portfolio reseed, no customer orgs. Synced 15 bypass rows from `docs/testing/role-test-accounts.json`. Guide: `docs/testing/ROLE_TEST_ACCOUNTS.md`. Deployed `dcc223b`.
 - Impact: `0083`; middleware; sync/apply scripts; testing docs. Orbit portfolio roles still not seeded.

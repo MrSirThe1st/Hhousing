@@ -21,6 +21,7 @@ function makePackageRow(overrides: Record<string, unknown> = {}) {
     name: "Core Pilot",
     description: null,
     status: "active",
+    is_default: false,
     created_at: "2026-12-14T00:00:00.000Z",
     updated_at: "2026-12-14T00:00:00.000Z",
     ...overrides
@@ -87,6 +88,7 @@ function makeOrgRow(overrides: Record<string, unknown> = {}) {
     platform_experience: "entreprise",
     brand_id: SYNTHETIC_BRAND_ID,
     reseller_id: SYNTHETIC_RESELLER_ID,
+    org_kind: "customer",
     ...overrides
   };
 }
@@ -102,6 +104,7 @@ describe("getBrandHostByHostname", () => {
             hostname: "orbit.localhost",
             environment: "development",
             is_primary: true,
+            reseller_id: SYNTHETIC_RESELLER_ID,
             created_at: "2026-12-14T00:00:00.000Z"
           }
         ],
@@ -118,6 +121,7 @@ describe("getBrandHostByHostname", () => {
       hostname: "orbit.localhost",
       environment: "development",
       isPrimary: true,
+      resellerId: SYNTHETIC_RESELLER_ID,
       createdAtIso: "2026-12-14T00:00:00.000Z"
     });
   });

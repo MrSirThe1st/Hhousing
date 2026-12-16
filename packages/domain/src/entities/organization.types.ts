@@ -2,6 +2,8 @@ export type OrganizationStatus = "active" | "suspended";
 
 export type PlatformExperience = "entreprise" | "individual";
 
+export type OrganizationKind = "customer" | "reseller_operating";
+
 export interface Organization {
   id: string;
   name: string;
@@ -28,4 +30,6 @@ export interface Organization {
   brandId?: string;
   /** Null = Haraka-direct customer; set for reseller portfolio customers. */
   resellerId?: string | null;
+  /** customer = independent/reseller customer; reseller_operating = partner PM workspace. */
+  orgKind?: OrganizationKind;
 }

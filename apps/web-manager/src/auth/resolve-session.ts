@@ -18,6 +18,7 @@ import type { Organization, OrganizationSubscription } from "@hhousing/domain";
 import { getRequestBrandResolution } from "../lib/brand/resolve-request-brand";
 import { readSelectedOrganizationId } from "../lib/brand/organization-cookie";
 import { selectBrandScopedMembership } from "../lib/brand/select-brand-membership";
+import { readWorkspaceMode } from "../lib/auth/workspace-mode";
 
 /**
  * Resolve AuthSession for an authenticated Supabase user id.
@@ -61,6 +62,10 @@ export const resolveAuthSessionForUserId = cache(async function resolveAuthSessi
           ? null
           : "__host_not_allowlisted__";
 
+    let preferOperatorWorkspace = false;
+    const cookieStoreForWorkspace = await cookies();
+    const workspaceMode = readWorkspaceMode(cookieStoreForWorkspace);
+
     try {
       const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
       const resellerAdmin = await brandRepo.isActiveResellerAdmin(userId);
@@ -68,7 +73,7 @@ export const resolveAuthSessionForUserId = cache(async function resolveAuthSessi
         const brandOk =
           (!brandResolution.success && brandResolution.code === "repository_unavailable")
           || (brandResolution.success && brandResolution.brand.id === resellerAdmin.brandId);
-        if (brandOk) {
+        if (brandOk && workspaceMode !== "operator") {
           const session: ResellerAdminAuthSession = {
             userId,
             role: "reseller_admin",
@@ -79,6 +84,9 @@ export const resolveAuthSessionForUserId = cache(async function resolveAuthSessi
             memberships: []
           };
           return session;
+        }
+        if (brandOk && workspaceMode === "operator") {
+          preferOperatorWorkspace = true;
         }
       }
     } catch {
@@ -152,6 +160,32 @@ export const resolveAuthSessionForUserId = cache(async function resolveAuthSessi
           memberships: selection.usable
         };
         return session;
+      }
+
+      if (preferOperatorWorkspace && selection.usable.length === 0) {
+        try {
+          const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
+          const resellerAdmin = await brandRepo.isActiveResellerAdmin(userId);
+          if (resellerAdmin) {
+            const brandOk =
+              (!brandResolution.success && brandResolution.code === "repository_unavailable")
+              || (brandResolution.success && brandResolution.brand.id === resellerAdmin.brandId);
+            if (brandOk) {
+              const session: ResellerAdminAuthSession = {
+                userId,
+                role: "reseller_admin",
+                organizationId: null,
+                resellerId: resellerAdmin.resellerId,
+                brandId: resellerAdmin.brandId,
+                capabilities: { canOwnProperties: false },
+                memberships: []
+              };
+              return session;
+            }
+          }
+        } catch {
+          // fall through
+        }
       }
     }
 

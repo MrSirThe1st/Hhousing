@@ -1,16 +1,19 @@
 import { cache } from "react";
 import { unstable_noStore as noStore } from "next/cache";
+import { headers } from "next/headers";
+import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import {
   harakaInterimPresentation,
   hostNotAllowedPresentation,
   toBrandPresentation,
   type BrandPresentation
 } from "./brand-presentation";
-import { getRequestBrandResolution } from "./resolve-request-brand";
+import { getRequestBrandResolution, readRequestHostname } from "./resolve-request-brand";
+import { canPublicSelfServe } from "./registration-policy";
 
 /**
  * Presentation tokens for layout chrome.
- * - Success → brand tokens
+ * - Success → brand tokens (+ public registration policy when 0084 attribution works)
  * - repository_unavailable (pre-0080) → interim Haraka chrome only (not host auth)
  * - host_not_allowed / brand_inactive → neutral chrome (never Haraka impersonation)
  */
@@ -18,7 +21,26 @@ export const getRequestBrandPresentation = cache(async function getRequestBrandP
   noStore();
   const resolution = await getRequestBrandResolution();
   if (resolution.success) {
-    return toBrandPresentation(resolution.brand);
+    const base = toBrandPresentation(resolution.brand);
+    if (base.isHarakaDirect) {
+      return { ...base, allowsPublicRegistration: true };
+    }
+    try {
+      const headerStore = await headers();
+      const hostname = readRequestHostname(headerStore);
+      if (!hostname) {
+        return { ...base, allowsPublicRegistration: false };
+      }
+      const repo = createBrandResellerRepositoryFromEnv(process.env);
+      const attribution = await repo.resolveResellerAttribution(hostname);
+      const allows = canPublicSelfServe({
+        isHarakaDirect: false,
+        reseller: attribution?.reseller ?? null
+      });
+      return { ...base, allowsPublicRegistration: allows };
+    } catch {
+      return { ...base, allowsPublicRegistration: false };
+    }
   }
   if (
     resolution.code === "host_not_allowed"
@@ -26,6 +48,5 @@ export const getRequestBrandPresentation = cache(async function getRequestBrandP
   ) {
     return hostNotAllowedPresentation();
   }
-  // repository_unavailable / hostname_missing → interim chrome only
   return harakaInterimPresentation();
 });

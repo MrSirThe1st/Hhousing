@@ -10,6 +10,7 @@ import { getServerAuthSession } from "../../lib/session";
 import { getServerOperatorContext } from "../../lib/operator-context";
 import { isIndividualExperience } from "../../lib/platform-experience";
 import DashboardAccountMenu from "../../components/dashboard-account-menu";
+import WorkspaceSwitcher from "../../components/workspace-switcher";
 import DashboardOverdueBillingBanner from "./dashboard-overdue-billing-banner";
 import { getEnabledCoreModulesForOrganization } from "../../api/entitlements/require-module-entitlement";
 import { createRepositoryFromEnv } from "../api/shared";
@@ -128,6 +129,7 @@ export default async function DashboardLayout({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <WorkspaceSwitcher />
               {switcherOptions.length > 1 ? (
                 <OrganizationSwitcher
                   currentOrganizationId={context.session.organizationId}

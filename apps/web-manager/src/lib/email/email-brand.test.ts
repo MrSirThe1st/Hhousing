@@ -22,6 +22,7 @@ function brand(overrides: Partial<Brand> = {}): Brand {
     resendFromName: "Orbit Synthetic",
     resendFromEmail: null,
     appBaseUrl: null,
+    primaryResellerId: null,
     status: "active",
     createdAtIso: "2026-01-01T00:00:00.000Z",
     updatedAtIso: "2026-01-01T00:00:00.000Z",

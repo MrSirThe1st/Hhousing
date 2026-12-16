@@ -11,6 +11,12 @@ describe("classifyMaintenancePath", () => {
     expect(classifyMaintenancePath("/admin/maintenance")).toBe("allow");
     expect(classifyMaintenancePath("/api/admin/maintenance")).toBe("allow");
     expect(classifyMaintenancePath("/login")).toBe("allow");
+    expect(classifyMaintenancePath("/signup")).toBe("allow");
+    expect(classifyMaintenancePath("/account-type")).toBe("allow");
+    expect(classifyMaintenancePath("/onboarding")).toBe("allow");
+    expect(classifyMaintenancePath("/activate")).toBe("allow");
+    expect(classifyMaintenancePath("/api/auth/create-account")).toBe("allow");
+    expect(classifyMaintenancePath("/api/auth/reseller-invitations/validate")).toBe("allow");
     expect(classifyMaintenancePath("/auth/callback")).toBe("allow");
     expect(classifyMaintenancePath("/api/webhooks/whatsapp")).toBe("allow");
     expect(classifyMaintenancePath("/api/internal/payments/update-overdue")).toBe(

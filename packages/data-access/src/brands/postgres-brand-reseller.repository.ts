@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { type Pool, type PoolClient, type QueryResultRow } from "pg";
 import {
   CORE_MODULE_KEYS,
@@ -10,21 +11,30 @@ import {
   type CommercialPackageStatus,
   type CoreModuleKey,
   type Organization,
+  type OrganizationKind,
   type OrganizationSubscription,
   type OrganizationSubscriptionStatus,
   type PackageEntitlement,
   type ProvisioningAdminRole,
   type ProvisioningRequest,
-  type ProvisioningRequestStatus
+  type ProvisioningRequestStatus,
+  type CustomerRegistrationMode,
+  type Reseller,
+  type ResellerCustomerInvitation
 } from "@hhousing/domain";
 import { getSharedPool } from "../pg-pool";
 import { readDatabaseEnv, type DatabaseEnvSource } from "../database/database-env";
 import type {
   ActiveResellerAdminRecord,
+  AcceptResellerCustomerInvitationInput,
+  AcceptResellerCustomerInvitationResult,
   BrandResellerRepository,
   CommercialPackageWithEntitlements,
   CreateCommercialPackageInput,
   CreateProvisioningRequestInput,
+  CreatePublicResellerOrganizationInput,
+  CreatePublicResellerOrganizationResult,
+  CreateResellerCustomerInvitationInput,
   FulfillProvisioningRequestInput,
   FulfillProvisioningRequestResult,
   GrantResellerAdminInput,
@@ -61,6 +71,7 @@ interface BrandRow extends QueryResultRow {
   resend_from_email: string | null;
   app_base_url: string | null;
   status: BrandStatus;
+  primary_reseller_id?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -71,7 +82,19 @@ interface BrandHostRow extends QueryResultRow {
   hostname: string;
   environment: BrandHostEnvironment;
   is_primary: boolean;
+  reseller_id?: string | null;
   created_at: Date | string;
+}
+
+interface ResellerRow extends QueryResultRow {
+  id: string;
+  slug: string;
+  display_name: string;
+  brand_id: string;
+  status: "active" | "suspended";
+  customer_registration_mode?: string;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
 
 interface PackageRow extends QueryResultRow {
@@ -81,6 +104,27 @@ interface PackageRow extends QueryResultRow {
   name: string;
   description: string | null;
   status: CommercialPackageStatus;
+  is_default?: boolean;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface ResellerCustomerInvitationRow extends QueryResultRow {
+  id: string;
+  reseller_id: string;
+  brand_id: string;
+  package_id: string;
+  organization_name: string;
+  contact_email: string;
+  contact_name: string | null;
+  admin_role: ProvisioningAdminRole;
+  expires_at: Date | string;
+  used_at: Date | string | null;
+  revoked_at: Date | string | null;
+  status: "pending" | "accepted" | "expired" | "revoked";
+  organization_id: string | null;
+  provisioning_request_id: string | null;
+  created_by_user_id: string;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -144,6 +188,7 @@ interface OrganizationRow extends QueryResultRow {
   platform_experience: "entreprise" | "individual";
   brand_id: string;
   reseller_id: string | null;
+  org_kind?: string | null;
 }
 
 interface UsageRow extends QueryResultRow {
@@ -161,11 +206,22 @@ interface UsageRow extends QueryResultRow {
 const BRAND_SELECT = `
   id, slug, display_name, primary_color, logo_url, logo_dark_url, favicon_url,
   support_email, tawk_property_id, tawk_widget_id, resend_from_name, resend_from_email,
-  app_base_url, status, created_at, updated_at
+  app_base_url, primary_reseller_id, status, created_at, updated_at
+`;
+
+const RESELLER_SELECT = `
+  id, slug, display_name, brand_id, status, customer_registration_mode, created_at, updated_at
 `;
 
 const PACKAGE_SELECT = `
-  id, reseller_id, code, name, description, status, created_at, updated_at
+  id, reseller_id, code, name, description, status, is_default, created_at, updated_at
+`;
+
+const INVITATION_SELECT = `
+  id, reseller_id, brand_id, package_id, organization_name, contact_email, contact_name,
+  admin_role, expires_at, used_at, revoked_at, status, organization_id,
+  provisioning_request_id, created_by_user_id::text as created_by_user_id,
+  created_at, updated_at
 `;
 
 const SUBSCRIPTION_SELECT = `
@@ -183,7 +239,12 @@ const PROVISIONING_SELECT = `
 const ORGANIZATION_SELECT = `
   id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url,
   address, email_signature, status, created_at, registration_number, vat_number,
-  capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id
+  capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id,
+  org_kind
+`;
+
+const BRAND_HOST_SELECT = `
+  id, brand_id, hostname, environment, is_primary, reseller_id, created_at
 `;
 
 function toIso(value: Date | string): string {
@@ -196,6 +257,14 @@ function toIsoOrNull(value: Date | string | null): string | null {
 
 function normalizeHostname(hostname: string): string {
   return hostname.trim().toLowerCase();
+}
+
+function hashInvitationToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function generateInvitationRawToken(): string {
+  return randomBytes(32).toString("base64url");
 }
 
 /** Detect missing brands / brand_hosts schema (0080 not applied). */
@@ -231,6 +300,7 @@ function mapBrand(row: BrandRow): Brand {
     resendFromName: row.resend_from_name,
     resendFromEmail: row.resend_from_email,
     appBaseUrl: row.app_base_url,
+    primaryResellerId: row.primary_reseller_id ?? null,
     status: row.status,
     createdAtIso: toIso(row.created_at),
     updatedAtIso: toIso(row.updated_at)
@@ -244,7 +314,24 @@ function mapBrandHost(row: BrandHostRow): BrandHost {
     hostname: row.hostname,
     environment: row.environment,
     isPrimary: row.is_primary,
+    resellerId: row.reseller_id ?? null,
     createdAtIso: toIso(row.created_at)
+  };
+}
+
+function mapReseller(row: ResellerRow): Reseller {
+  const mode = row.customer_registration_mode ?? "invitation_only";
+  const customerRegistrationMode: CustomerRegistrationMode =
+    mode === "public" || mode === "both" ? mode : "invitation_only";
+  return {
+    id: row.id,
+    slug: row.slug,
+    displayName: row.display_name,
+    brandId: row.brand_id,
+    status: row.status,
+    customerRegistrationMode,
+    createdAtIso: toIso(row.created_at),
+    updatedAtIso: toIso(row.updated_at)
   };
 }
 
@@ -256,6 +343,31 @@ function mapPackage(row: PackageRow): CommercialPackage {
     name: row.name,
     description: row.description,
     status: row.status,
+    isDefault: row.is_default ?? false,
+    createdAtIso: toIso(row.created_at),
+    updatedAtIso: toIso(row.updated_at)
+  };
+}
+
+function mapResellerCustomerInvitation(
+  row: ResellerCustomerInvitationRow
+): ResellerCustomerInvitation {
+  return {
+    id: row.id,
+    resellerId: row.reseller_id,
+    brandId: row.brand_id,
+    packageId: row.package_id,
+    organizationName: row.organization_name,
+    contactEmail: row.contact_email,
+    contactName: row.contact_name,
+    adminRole: row.admin_role,
+    expiresAtIso: toIso(row.expires_at),
+    usedAtIso: toIsoOrNull(row.used_at),
+    revokedAtIso: toIsoOrNull(row.revoked_at),
+    status: row.status,
+    organizationId: row.organization_id,
+    provisioningRequestId: row.provisioning_request_id,
+    createdByUserId: row.created_by_user_id,
     createdAtIso: toIso(row.created_at),
     updatedAtIso: toIso(row.updated_at)
   };
@@ -326,8 +438,63 @@ function mapOrganization(row: OrganizationRow): Organization {
     state: row.state,
     zipCode: row.zip_code,
     brandId: row.brand_id,
-    resellerId: row.reseller_id
+    resellerId: row.reseller_id,
+    orgKind: (row.org_kind ?? "customer") as OrganizationKind
   };
+}
+
+async function loadReseller(
+  client: BrandResellerQueryable,
+  resellerId: string
+): Promise<Reseller | null> {
+  const result = await client.query<ResellerRow>(
+    `select ${RESELLER_SELECT}
+     from resellers
+     where id = $1
+     limit 1`,
+    [resellerId]
+  );
+  return result.rows[0] ? mapReseller(result.rows[0]) : null;
+}
+
+async function resolveResellerIdForAttribution(
+  client: BrandResellerQueryable,
+  brand: Brand,
+  host: BrandHost
+): Promise<string | null> {
+  if (host.resellerId) {
+    return host.resellerId;
+  }
+  if (brand.primaryResellerId) {
+    return brand.primaryResellerId;
+  }
+
+  const result = await client.query<{ id: string }>(
+    `select id
+     from resellers
+     where brand_id = $1
+       and status = 'active'
+     order by created_at asc`,
+    [brand.id]
+  );
+  if (result.rows.length === 1) {
+    return result.rows[0].id;
+  }
+  return null;
+}
+
+async function loadResellerCustomerInvitation(
+  client: BrandResellerQueryable,
+  invitationId: string
+): Promise<ResellerCustomerInvitation | null> {
+  const result = await client.query<ResellerCustomerInvitationRow>(
+    `select ${INVITATION_SELECT}
+     from reseller_customer_invitations
+     where id = $1
+     limit 1`,
+    [invitationId]
+  );
+  return result.rows[0] ? mapResellerCustomerInvitation(result.rows[0]) : null;
 }
 
 async function loadProvisioningRequest(
@@ -401,8 +568,8 @@ export function createPostgresBrandResellerRepository(
           `select
              b.id, b.slug, b.display_name, b.primary_color, b.logo_url, b.logo_dark_url,
              b.favicon_url, b.support_email, b.tawk_property_id, b.tawk_widget_id,
-             b.resend_from_name, b.resend_from_email, b.app_base_url, b.status,
-             b.created_at, b.updated_at
+             b.resend_from_name, b.resend_from_email, b.app_base_url, b.primary_reseller_id,
+             b.status, b.created_at, b.updated_at
            from brand_hosts h
            join brands b on b.id = h.brand_id
            where lower(h.hostname) = $1
@@ -426,7 +593,7 @@ export function createPostgresBrandResellerRepository(
 
       try {
         const result = await db.query<BrandHostRow>(
-          `select id, brand_id, hostname, environment, is_primary, created_at
+          `select ${BRAND_HOST_SELECT}
            from brand_hosts
            where lower(hostname) = $1
            limit 1`,
@@ -443,13 +610,61 @@ export function createPostgresBrandResellerRepository(
 
     async listBrandHosts(brandId: string): Promise<BrandHost[]> {
       const result = await db.query<BrandHostRow>(
-        `select id, brand_id, hostname, environment, is_primary, created_at
+        `select ${BRAND_HOST_SELECT}
          from brand_hosts
          where brand_id = $1
          order by is_primary desc, hostname asc`,
         [brandId]
       );
       return result.rows.map(mapBrandHost);
+    },
+
+    async resolveResellerAttribution(hostname: string): Promise<{
+      brand: Brand;
+      host: BrandHost;
+      reseller: Reseller;
+    } | null> {
+      const host = await this.getBrandHostByHostname(hostname);
+      if (!host) {
+        return null;
+      }
+
+      const brand = await this.getBrandById(host.brandId);
+      if (!brand) {
+        return null;
+      }
+
+      const resellerId = await resolveResellerIdForAttribution(db, brand, host);
+      if (!resellerId) {
+        return null;
+      }
+
+      const reseller = await loadReseller(db, resellerId);
+      if (!reseller || reseller.status !== "active") {
+        return null;
+      }
+
+      return { brand, host, reseller };
+    },
+
+    async getResellerById(resellerId: string): Promise<Reseller | null> {
+      return loadReseller(db, resellerId);
+    },
+
+    async getDefaultPackageForReseller(
+      resellerId: string
+    ): Promise<CommercialPackage | null> {
+      // Fail closed: only an explicitly marked default package is eligible for public signup.
+      const defaultResult = await db.query<PackageRow>(
+        `select ${PACKAGE_SELECT}
+         from commercial_packages
+         where reseller_id = $1
+           and status = 'active'
+           and is_default = true
+         limit 1`,
+        [resellerId]
+      );
+      return defaultResult.rows[0] ? mapPackage(defaultResult.rows[0]) : null;
     },
 
     async isActiveResellerAdmin(userId: string): Promise<ActiveResellerAdminRecord | null> {
@@ -898,8 +1113,8 @@ export function createPostgresBrandResellerRepository(
         }
 
         const orgResult = await poolClient.query<OrganizationRow>(
-          `insert into organizations (id, name, brand_id, reseller_id, contact_email)
-           values ($1, $2, $3, $4, $5)
+          `insert into organizations (id, name, brand_id, reseller_id, org_kind, contact_email)
+           values ($1, $2, $3, $4, 'customer', $5)
            returning ${ORGANIZATION_SELECT}`,
           [
             input.organizationId,
@@ -957,6 +1172,438 @@ export function createPostgresBrandResellerRepository(
           alreadyActivated: false,
           organization,
           request: mapProvisioningRequest(activatedResult.rows[0]),
+          subscription,
+          membershipId: input.membershipId
+        };
+      } catch (error) {
+        try {
+          await poolClient.query("rollback");
+        } catch {
+          // ignore rollback errors
+        }
+        throw error;
+      } finally {
+        poolClient.release();
+      }
+    },
+
+    async createResellerCustomerInvitation(
+      input: CreateResellerCustomerInvitationInput
+    ): Promise<{ invitation: ResellerCustomerInvitation; rawToken: string }> {
+      const pkg = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
+      if (!pkg) {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+
+      const rawToken = generateInvitationRawToken();
+      const tokenHash = hashInvitationToken(rawToken);
+      const contactEmail = input.contactEmail.trim();
+
+      await db.query(
+        `update reseller_customer_invitations
+         set status = 'revoked',
+             revoked_at = now(),
+             updated_at = now()
+         where reseller_id = $1
+           and lower(contact_email) = lower($2)
+           and status = 'pending'
+           and revoked_at is null`,
+        [input.resellerId, contactEmail]
+      );
+
+      const result = await db.query<ResellerCustomerInvitationRow>(
+        `insert into reseller_customer_invitations (
+           id, reseller_id, brand_id, package_id, organization_name, contact_email,
+           contact_name, admin_role, token_hash, expires_at, created_by_user_id
+         ) values (
+           $1, $2, $3, $4, $5, $6,
+           $7, $8, $9, $10::timestamptz, $11::uuid
+         )
+         returning ${INVITATION_SELECT}`,
+        [
+          input.id,
+          input.resellerId,
+          input.brandId,
+          input.packageId,
+          input.organizationName.trim(),
+          contactEmail,
+          input.contactName?.trim() || null,
+          input.adminRole,
+          tokenHash,
+          input.expiresAtIso,
+          input.createdByUserId
+        ]
+      );
+
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error("RESELLER_CUSTOMER_INVITATION_INSERT_FAILED");
+      }
+
+      return {
+        invitation: mapResellerCustomerInvitation(row),
+        rawToken
+      };
+    },
+
+    async getResellerCustomerInvitationByTokenHash(
+      tokenHash: string
+    ): Promise<ResellerCustomerInvitation | null> {
+      const result = await db.query<ResellerCustomerInvitationRow>(
+        `select ${INVITATION_SELECT}
+         from reseller_customer_invitations
+         where token_hash = $1
+         limit 1`,
+        [tokenHash]
+      );
+      return result.rows[0] ? mapResellerCustomerInvitation(result.rows[0]) : null;
+    },
+
+    async listResellerCustomerInvitations(
+      resellerId: string
+    ): Promise<ResellerCustomerInvitation[]> {
+      const result = await db.query<ResellerCustomerInvitationRow>(
+        `select ${INVITATION_SELECT}
+         from reseller_customer_invitations
+         where reseller_id = $1
+         order by created_at desc`,
+        [resellerId]
+      );
+      return result.rows.map(mapResellerCustomerInvitation);
+    },
+
+    async revokeResellerCustomerInvitation(
+      id: string,
+      expectedResellerId: string
+    ): Promise<ResellerCustomerInvitation> {
+      const result = await db.query<ResellerCustomerInvitationRow>(
+        `update reseller_customer_invitations
+         set status = 'revoked',
+             revoked_at = now(),
+             updated_at = now()
+         where id = $1
+           and reseller_id = $2
+           and status = 'pending'
+         returning ${INVITATION_SELECT}`,
+        [id, expectedResellerId]
+      );
+
+      const row = result.rows[0];
+      if (!row) {
+        const existing = await loadResellerCustomerInvitation(db, id);
+        if (!existing) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_FOUND");
+        }
+        if (existing.resellerId !== expectedResellerId) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_RESELLER_MISMATCH");
+        }
+        throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_REVOCABLE");
+      }
+
+      return mapResellerCustomerInvitation(row);
+    },
+
+    async acceptResellerCustomerInvitation(
+      input: AcceptResellerCustomerInvitationInput
+    ): Promise<AcceptResellerCustomerInvitationResult> {
+      if (!("connect" in client) || typeof client.connect !== "function") {
+        throw new Error("BRAND_RESELLER_REPOSITORY_REQUIRES_POOL");
+      }
+
+      const poolClient = await client.connect();
+      try {
+        await poolClient.query("begin");
+
+        const locked = await poolClient.query<ResellerCustomerInvitationRow>(
+          `select ${INVITATION_SELECT}
+           from reseller_customer_invitations
+           where token_hash = $1
+           for update`,
+          [input.tokenHash]
+        );
+        const invitationRow = locked.rows[0];
+        if (!invitationRow) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_FOUND");
+        }
+        const invitation = mapResellerCustomerInvitation(invitationRow);
+
+        if (invitation.brandId !== input.expectedBrandId) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_BRAND_MISMATCH");
+        }
+
+        if (invitation.status === "accepted" && invitation.organizationId) {
+          const organization = await loadOrganization(poolClient, invitation.organizationId);
+          if (!organization) {
+            throw new Error("RESELLER_CUSTOMER_INVITATION_ORG_MISSING");
+          }
+          const subscription = await loadSubscription(poolClient, invitation.organizationId);
+          if (!subscription) {
+            throw new Error("RESELLER_CUSTOMER_INVITATION_SUBSCRIPTION_MISSING");
+          }
+          const membership = await poolClient.query<{ id: string }>(
+            `select id
+             from organization_memberships
+             where organization_id = $1
+               and user_id = $2::uuid
+             order by created_at asc
+             limit 1`,
+            [invitation.organizationId, input.adminUserId]
+          );
+          const membershipId = membership.rows[0]?.id;
+          if (!membershipId) {
+            throw new Error("RESELLER_CUSTOMER_INVITATION_ADMIN_MISMATCH");
+          }
+          await poolClient.query("commit");
+          return {
+            alreadyAccepted: true,
+            organization,
+            invitation,
+            subscription,
+            membershipId
+          };
+        }
+
+        if (invitation.status !== "pending") {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_PENDING");
+        }
+
+        if (invitation.revokedAtIso) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_REVOKED");
+        }
+
+        const expiresAt = new Date(invitation.expiresAtIso);
+        if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) {
+          await poolClient.query(
+            `update reseller_customer_invitations
+             set status = 'expired', updated_at = now()
+             where id = $1`,
+            [invitation.id]
+          );
+          throw new Error("RESELLER_CUSTOMER_INVITATION_EXPIRED");
+        }
+
+        const pkgResult = await poolClient.query<PackageRow>(
+          `select ${PACKAGE_SELECT}
+           from commercial_packages
+           where id = $1
+           limit 1`,
+          [invitation.packageId]
+        );
+        const pkgRow = pkgResult.rows[0];
+        if (!pkgRow || pkgRow.reseller_id !== invitation.resellerId) {
+          throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+        }
+
+        const nameCheck = await poolClient.query<{ count: string }>(
+          `select count(*) as count from organizations where lower(name) = lower($1)`,
+          [invitation.organizationName]
+        );
+        if (parseInt(nameCheck.rows[0]?.count ?? "0", 10) > 0) {
+          throw new Error("ORGANIZATION_ALREADY_EXISTS");
+        }
+
+        const orgResult = await poolClient.query<OrganizationRow>(
+          `insert into organizations (
+             id, name, brand_id, reseller_id, org_kind, contact_email
+           ) values ($1, $2, $3, $4, 'customer', $5)
+           returning ${ORGANIZATION_SELECT}`,
+          [
+            input.organizationId,
+            invitation.organizationName,
+            invitation.brandId,
+            invitation.resellerId,
+            invitation.contactEmail
+          ]
+        );
+        const organization = mapOrganization(orgResult.rows[0]);
+
+        const canOwnProperties = invitation.adminRole === "property_manager";
+        await poolClient.query(
+          `insert into organization_memberships (
+             id, organization_id, user_id, role, status, can_own_properties
+           ) values ($1, $2, $3::uuid, $4, 'active', $5)`,
+          [
+            input.membershipId,
+            input.organizationId,
+            input.adminUserId,
+            invitation.adminRole,
+            canOwnProperties
+          ]
+        );
+
+        const subscriptionResult = await poolClient.query<SubscriptionRow>(
+          `insert into organization_subscriptions (
+             id, organization_id, package_id, status, starts_at, updated_by_user_id
+           ) values ($1, $2, $3, 'active', now(), $4::uuid)
+           returning ${SUBSCRIPTION_SELECT}`,
+          [
+            input.subscriptionId,
+            input.organizationId,
+            invitation.packageId,
+            input.adminUserId
+          ]
+        );
+        const subscription = mapSubscription(subscriptionResult.rows[0]);
+
+        const provisioningRequestId = `prov_inv_${invitation.id}`;
+        await poolClient.query(
+          `insert into provisioning_requests (
+             id, reseller_id, requested_by_user_id, organization_name, package_id,
+             contact_email, contact_name, admin_role, status, organization_id, source,
+             activated_at, activated_by_user_id
+           ) values (
+             $1, $2, $3::uuid, $4, $5,
+             $6, $7, $8, 'activated', $9, 'invite',
+             now(), $10::uuid
+           )
+           on conflict (id) do nothing`,
+          [
+            provisioningRequestId,
+            invitation.resellerId,
+            invitation.createdByUserId,
+            invitation.organizationName,
+            invitation.packageId,
+            invitation.contactEmail,
+            invitation.contactName,
+            invitation.adminRole,
+            input.organizationId,
+            input.adminUserId
+          ]
+        );
+
+        const acceptedResult = await poolClient.query<ResellerCustomerInvitationRow>(
+          `update reseller_customer_invitations
+           set status = 'accepted',
+               used_at = now(),
+               organization_id = $2,
+               provisioning_request_id = $3,
+               updated_at = now()
+           where id = $1
+           returning ${INVITATION_SELECT}`,
+          [invitation.id, input.organizationId, provisioningRequestId]
+        );
+
+        const acceptedRow = acceptedResult.rows[0];
+        if (!acceptedRow) {
+          throw new Error("RESELLER_CUSTOMER_INVITATION_ACCEPT_FAILED");
+        }
+
+        await poolClient.query("commit");
+
+        return {
+          alreadyAccepted: false,
+          organization,
+          invitation: mapResellerCustomerInvitation(acceptedRow),
+          subscription,
+          membershipId: input.membershipId
+        };
+      } catch (error) {
+        try {
+          await poolClient.query("rollback");
+        } catch {
+          // ignore rollback errors
+        }
+        throw error;
+      } finally {
+        poolClient.release();
+      }
+    },
+
+    async createPublicResellerOrganization(
+      input: CreatePublicResellerOrganizationInput
+    ): Promise<CreatePublicResellerOrganizationResult> {
+      if (!("connect" in client) || typeof client.connect !== "function") {
+        throw new Error("BRAND_RESELLER_REPOSITORY_REQUIRES_POOL");
+      }
+
+      const pkg = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
+      if (!pkg) {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+
+      const poolClient = await client.connect();
+      try {
+        await poolClient.query("begin");
+
+        const nameCheck = await poolClient.query<{ count: string }>(
+          `select count(*) as count from organizations where lower(name) = lower($1)`,
+          [input.name]
+        );
+        if (parseInt(nameCheck.rows[0]?.count ?? "0", 10) > 0) {
+          throw new Error("ORGANIZATION_ALREADY_EXISTS");
+        }
+
+        const orgResult = await poolClient.query<OrganizationRow>(
+          `insert into organizations (
+             id, name, brand_id, reseller_id, org_kind, contact_email
+           ) values ($1, $2, $3, $4, 'customer', $5)
+           returning ${ORGANIZATION_SELECT}`,
+          [
+            input.organizationId,
+            input.name.trim(),
+            input.brandId,
+            input.resellerId,
+            input.contactEmail
+          ]
+        );
+        const organization = mapOrganization(orgResult.rows[0]);
+
+        await poolClient.query(
+          `insert into organization_memberships (
+             id, organization_id, user_id, role, status, can_own_properties
+           ) values ($1, $2, $3::uuid, $4, 'active', $5)`,
+          [
+            input.membershipId,
+            input.organizationId,
+            input.adminUserId,
+            input.adminRole,
+            input.canOwnProperties
+          ]
+        );
+
+        const subscriptionResult = await poolClient.query<SubscriptionRow>(
+          `insert into organization_subscriptions (
+             id, organization_id, package_id, status, starts_at, updated_by_user_id
+           ) values ($1, $2, $3, 'active', now(), $4::uuid)
+           returning ${SUBSCRIPTION_SELECT}`,
+          [
+            input.subscriptionId,
+            input.organizationId,
+            input.packageId,
+            input.adminUserId
+          ]
+        );
+        const subscription = mapSubscription(subscriptionResult.rows[0]);
+
+        const provisioningRequestId = `prov_pub_${input.organizationId}`;
+        await poolClient.query(
+          `insert into provisioning_requests (
+             id, reseller_id, requested_by_user_id, organization_name, package_id,
+             contact_email, admin_role, status, organization_id, source,
+             activated_at, activated_by_user_id
+           ) values (
+             $1, $2, $3::uuid, $4, $5,
+             $6, $7, 'activated', $8, 'public_registration',
+             now(), $9::uuid
+           )
+           on conflict (id) do nothing`,
+          [
+            provisioningRequestId,
+            input.resellerId,
+            input.adminUserId,
+            input.name.trim(),
+            input.packageId,
+            input.contactEmail,
+            input.adminRole,
+            input.organizationId,
+            input.adminUserId
+          ]
+        );
+
+        await poolClient.query("commit");
+
+        return {
+          organization,
           subscription,
           membershipId: input.membershipId
         };

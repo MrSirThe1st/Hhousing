@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ThemeToggle from "../../components/theme-toggle";
+import WorkspaceSwitcher from "../../components/workspace-switcher";
 import { getServerAuthSession } from "../../lib/session";
 
 export const metadata: Metadata = {
@@ -55,6 +56,13 @@ export default async function ResellerLayout({
             >
               Provisionnement
             </Link>
+            <Link
+              href="/reseller/invitations"
+              className="text-slate-700 hover:underline dark:text-slate-200"
+            >
+              Invitations
+            </Link>
+            <WorkspaceSwitcher />
             <ThemeToggle />
           </nav>
         </div>

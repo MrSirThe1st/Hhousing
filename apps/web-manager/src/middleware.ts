@@ -10,6 +10,7 @@ import {
   resolveRequestMaintenanceState,
   shouldBypassMaintenanceGate
 } from "./lib/maintenance/read-maintenance-edge";
+import type { WorkspaceMode } from "./lib/auth/workspace-mode";
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
@@ -50,6 +51,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   } = await supabase.auth.getUser();
 
   debugLogs.push(`[middleware] path=${pathname} user_id=${user?.id ?? "none"}`);
+
+  function readWorkspaceModeFromRequest(): WorkspaceMode {
+    const value = request.cookies.get("hh_workspace_mode")?.value?.trim();
+    return value === "operator" ? "operator" : "reseller";
+  }
 
   // Fast existence checks avoid expensive exact-count scans on hot auth paths.
   async function hasMembership(userId: string): Promise<boolean> {
@@ -186,6 +192,19 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   // Public pages
   if (pathname === "/login" || pathname === "/signup" || pathname === "/invite") {
     if (user !== null) {
+      // Honor safe invitation/return paths (e.g. /activate?token=…) before default destinations.
+      const nextRaw = request.nextUrl.searchParams.get("next");
+      if (
+        nextRaw
+        && nextRaw.startsWith("/")
+        && !nextRaw.startsWith("//")
+        && (nextRaw === "/activate" || nextRaw.startsWith("/activate?"))
+      ) {
+        debugLogs.push(`[middleware] /login: honoring activate next=${nextRaw}`);
+        logDebug(debugLogs);
+        return NextResponse.redirect(new URL(nextRaw, request.url));
+      }
+
       const platformAdminExists = await hasPlatformAdmin(user.id);
       debugLogs.push(`[middleware] /login: platformAdminExists=${platformAdminExists}`);
       if (platformAdminExists) {
@@ -195,6 +214,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       }
 
       if (await hasResellerAdmin(user.id)) {
+        if (readWorkspaceModeFromRequest() === "operator" && (await hasMembership(user.id))) {
+          debugLogs.push(`[middleware] /login: reseller admin in operator mode → /dashboard`);
+          logDebug(debugLogs);
+          return NextResponse.redirect(new URL("/dashboard", request.url));
+        }
         debugLogs.push(`[middleware] /login: redirecting to /reseller`);
         logDebug(debugLogs);
         return NextResponse.redirect(new URL("/reseller", request.url));
@@ -288,7 +312,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (await hasPlatformAdmin(user.id)) {
       return NextResponse.redirect(new URL("/admin", request.url));
     }
-    if (await hasResellerAdmin(user.id)) {
+    if (await hasResellerAdmin(user.id) && readWorkspaceModeFromRequest() !== "operator") {
       return NextResponse.redirect(new URL("/reseller", request.url));
     }
     return response;

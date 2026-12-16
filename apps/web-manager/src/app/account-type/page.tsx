@@ -1,14 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/api-contracts";
 import PlatformLogoLink from "../../components/platform-logo-link";
+import UniversalLoadingState from "../../components/universal-loading-state";
 
 type FormData = {
   platformExperience: PlatformExperience | "";
   organizationName: string;
 };
+
+function safeNextPath(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return null;
+  }
+  return raw;
+}
+
+function isInvitationActivationPath(path: string | null): boolean {
+  return path != null && (path === "/activate" || path.startsWith("/activate?"));
+}
 
 const EXPERIENCE_OPTIONS: Array<{
   type: PlatformExperience;
@@ -27,14 +39,31 @@ const EXPERIENCE_OPTIONS: Array<{
   }
 ];
 
-export default function AccountTypePage(): React.ReactElement {
+function AccountTypePageContent(): React.ReactElement {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
   const [formData, setFormData] = useState<FormData>({
     platformExperience: "",
     organizationName: ""
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    // Invitation accept provisions the org — never create a second org via create-account.
+    if (isInvitationActivationPath(nextPath)) {
+      router.replace(nextPath!);
+    }
+  }, [nextPath, router]);
+
+  if (isInvitationActivationPath(nextPath)) {
+    return (
+      <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-12">
+        <UniversalLoadingState minHeightClassName="min-h-48" />
+      </main>
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
@@ -197,5 +226,19 @@ export default function AccountTypePage(): React.ReactElement {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function AccountTypePage(): React.ReactElement {
+  return (
+    <Suspense
+      fallback={
+        <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-12">
+          <UniversalLoadingState minHeightClassName="min-h-48" />
+        </main>
+      }
+    >
+      <AccountTypePageContent />
+    </Suspense>
   );
 }

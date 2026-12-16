@@ -3,12 +3,14 @@
  *
  * Detailed handler cases live in:
  * - api/reseller/reseller-admin.test.ts
+ * - api/reseller/reseller-invitations.test.ts (Phase 4B)
  * - lib/entitlements/assert-organization-module-entitled.test.ts
  * - lib/brand/select-brand-membership.test.ts
  * - lib/brand/resolve-request-brand.test.ts
+ * - lib/brand/registration-policy.test.ts
  * - api/documents/document-file.test.ts (poisoned path)
  *
- * This hub documents the Phase 4 security matrix and pins critical invariants.
+ * This hub documents the Phase 4 / 4B security matrix and pins critical invariants.
  */
 import { describe, expect, it, vi } from "vitest";
 import type { AuthSession, ResellerAdminAuthSession } from "@hhousing/api-contracts";
@@ -19,6 +21,7 @@ import {
   patchResellerCustomerSubscription,
   patchResellerPackageEntitlements
 } from "../reseller/reseller-admin";
+import { revokeInvitationHandler } from "../reseller/reseller-invitations";
 import { fulfillProvisioningRequestHandler } from "../admin/provisioning";
 import { requirePlatformAdminSession, requireResellerAdminSession } from "../shared";
 import { canTransitionSubscriptionStatus } from "@hhousing/domain";
@@ -73,6 +76,9 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
     getBrandByHostname: vi.fn(),
     getBrandHostByHostname: vi.fn(),
     listBrandHosts: vi.fn(),
+    resolveResellerAttribution: vi.fn(),
+    getResellerById: vi.fn(),
+    getDefaultPackageForReseller: vi.fn(),
     isActiveResellerAdmin: vi.fn(),
     grantResellerAdmin: vi.fn(),
     getOrganizationById: vi.fn(),
@@ -86,6 +92,12 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
     getProvisioningRequestById: vi.fn(),
     listProvisioningRequests: vi.fn().mockResolvedValue([]),
     fulfillProvisioningRequest: vi.fn(),
+    createResellerCustomerInvitation: vi.fn(),
+    getResellerCustomerInvitationByTokenHash: vi.fn(),
+    listResellerCustomerInvitations: vi.fn().mockResolvedValue([]),
+    revokeResellerCustomerInvitation: vi.fn(),
+    acceptResellerCustomerInvitation: vi.fn(),
+    createPublicResellerOrganization: vi.fn(),
     listResellerCommercialUsage: vi.fn().mockResolvedValue({
       resellerId: "reseller_p",
       organizationCount: 1,
@@ -218,5 +230,29 @@ describe("NHO-43 reseller isolation hub", () => {
         actor: "platform_admin"
       })
     ).toBe(true);
+  });
+
+  it("R12: cross-reseller invitation revoke returns 404", async () => {
+    const result = await revokeInvitationHandler(
+      resellerP,
+      "inv_q",
+      {
+        brandResellerRepository: makeRepo({
+          revokeResellerCustomerInvitation: vi
+            .fn()
+            .mockRejectedValue(new Error("RESELLER_CUSTOMER_INVITATION_NOT_FOUND"))
+        }),
+        requestBrandId: "brand_p"
+      }
+    );
+    expect(result.status).toBe(404);
+  });
+
+  it("R13: operator cannot revoke reseller invitations", async () => {
+    const result = await revokeInvitationHandler(operatorA, "inv_1", {
+      brandResellerRepository: makeRepo(),
+      requestBrandId: "brand_p"
+    });
+    expect(result.status).toBe(403);
   });
 });

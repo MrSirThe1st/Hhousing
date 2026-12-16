@@ -146,11 +146,11 @@
     "reseller_admin": [
       {
         "email": "marcilungambuyu+orbit-reseller@gmail.com",
-        "organizationId": null,
-        "organizationName": "Nhood (Synthetic)",
+        "organizationId": "org_nhood_operating_synthetic",
+        "organizationName": "Nhood Operating (Synthetic)",
         "loginPath": "/reseller",
         "brandHost": "orbit.localhost",
-        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; not platform_admin"
+        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; dual-hat operator via org_nhood_operating_synthetic; not platform_admin"
       },
       {
         "email": "marcilungambuyu+orbit-sibling@gmail.com",
@@ -162,11 +162,11 @@
       },
       {
         "email": "reseller3@seed.demo",
-        "organizationId": null,
-        "organizationName": "Nhood (Synthetic)",
+        "organizationId": "org_nhood_operating_synthetic",
+        "organizationName": "Nhood Operating (Synthetic)",
         "loginPath": "/reseller",
         "brandHost": "orbit.localhost",
-        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; not platform_admin"
+        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; dual-hat operator via org_nhood_operating_synthetic; not platform_admin"
       }
     ]
   }

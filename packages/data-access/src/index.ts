@@ -336,11 +336,16 @@ export type {
   BrandResellerTransactionClient
 } from "./brands/postgres-brand-reseller.repository";
 export type {
+  AcceptResellerCustomerInvitationInput,
+  AcceptResellerCustomerInvitationResult,
   ActiveResellerAdminRecord,
   BrandResellerRepository,
   CommercialPackageWithEntitlements,
   CreateCommercialPackageInput,
   CreateProvisioningRequestInput,
+  CreatePublicResellerOrganizationInput,
+  CreatePublicResellerOrganizationResult,
+  CreateResellerCustomerInvitationInput,
   FulfillProvisioningRequestInput,
   FulfillProvisioningRequestResult,
   GrantResellerAdminInput,

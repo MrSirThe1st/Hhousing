@@ -46,6 +46,16 @@ export type ProvisioningRequestStatus =
 
 export type ProvisioningAdminRole = "property_manager" | "landlord";
 
+export type CustomerRegistrationMode = "public" | "invitation_only" | "both";
+
+export type ResellerCustomerInvitationStatus =
+  | "pending"
+  | "accepted"
+  | "expired"
+  | "revoked";
+
+export type ProvisioningRequestSource = "manual" | "invite" | "public_registration";
+
 export interface Brand {
   id: string;
   slug: string;
@@ -60,6 +70,7 @@ export interface Brand {
   resendFromName: string | null;
   resendFromEmail: string | null;
   appBaseUrl: string | null;
+  primaryResellerId: string | null;
   status: BrandStatus;
   createdAtIso: string;
   updatedAtIso: string;
@@ -71,6 +82,7 @@ export interface BrandHost {
   hostname: string;
   environment: BrandHostEnvironment;
   isPrimary: boolean;
+  resellerId: string | null;
   createdAtIso: string;
 }
 
@@ -80,6 +92,7 @@ export interface Reseller {
   displayName: string;
   brandId: string;
   status: ResellerStatus;
+  customerRegistrationMode: CustomerRegistrationMode;
   createdAtIso: string;
   updatedAtIso: string;
 }
@@ -91,6 +104,27 @@ export interface CommercialPackage {
   name: string;
   description: string | null;
   status: CommercialPackageStatus;
+  isDefault: boolean;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface ResellerCustomerInvitation {
+  id: string;
+  resellerId: string;
+  brandId: string;
+  packageId: string;
+  organizationName: string;
+  contactEmail: string;
+  contactName: string | null;
+  adminRole: ProvisioningAdminRole;
+  expiresAtIso: string;
+  usedAtIso: string | null;
+  revokedAtIso: string | null;
+  status: ResellerCustomerInvitationStatus;
+  organizationId: string | null;
+  provisioningRequestId: string | null;
+  createdByUserId: string;
   createdAtIso: string;
   updatedAtIso: string;
 }

@@ -1,4 +1,9 @@
-export type { Organization, OrganizationStatus, PlatformExperience } from "./entities/organization.types";
+export type {
+  Organization,
+  OrganizationKind,
+  OrganizationStatus,
+  PlatformExperience
+} from "./entities/organization.types";
 export type {
   MembershipCapabilities,
   MembershipStatus,
@@ -205,14 +210,18 @@ export type {
   CommercialPackage,
   CommercialPackageStatus,
   CoreModuleKey,
+  CustomerRegistrationMode,
   OrganizationSubscription,
   OrganizationSubscriptionStatus,
   PackageEntitlement,
   ProvisioningAdminRole,
   ProvisioningRequest,
+  ProvisioningRequestSource,
   ProvisioningRequestStatus,
   Reseller,
   ResellerAdminStatus,
+  ResellerCustomerInvitation,
+  ResellerCustomerInvitationStatus,
   ResellerStatus
 } from "./entities/brand.types";
 export {

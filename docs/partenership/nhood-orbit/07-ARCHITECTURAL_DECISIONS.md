@@ -151,3 +151,21 @@ Brand/partner model (A)              ← Phase 4 (after security + ledger)
 Owner statement (module 20)          ← Phase 6; needs FX + ledger balances
 Acceptance (NHO-52) ⟂ Haraka regression (NHO-53)   ← parallel siblings; no circular dep
 ```
+
+---
+
+## Part 4 — Phase 4B locked decisions (2026-12-16)
+
+Approved with Phase 4B implementation plan. Schema apply (`0084`) and app deploy still need separate Marc approval.
+
+| # | Decision | Implication |
+|---|---|---|
+| 4B-1 | Host→reseller attribution is server-side only | `brand_hosts.reseller_id`, else `brands.primary_reseller_id`, else unique active reseller for brand; ambiguous → invitation required |
+| 4B-2 | `customer_registration_mode` ∈ `public` \| `invitation_only` \| `both` | Default `invitation_only`; synthetic Nhood uses `both` for pilot |
+| 4B-3 | Standard customer activate is reseller-autonomous | Invite accept creates org/membership/subscription without platform_admin; platform fulfill retained for exceptional `provisioning_requests` |
+| 4B-4 | Invitation tokens follow team-invite pattern | SHA-256 `token_hash`, ~7-day expiry, single-use, brand host must match |
+| 4B-5 | Registration ≠ subscription ≠ payment | Public/invite success creates commercial subscription row; payment settlement stays separate (manual status already exists) |
+| 4B-6 | Nhood dual activity | `org_kind=reseller_operating` for partner PM workspace; reseller_admin does **not** auto-join customer orgs; dual-hat uses `hh_workspace_mode` switcher |
+| 4B-7 | Existing Haraka orgs untouched | Stay `brand_haraka` / `reseller_id` null; never auto-transfer to Orbit |
+
+Evidence: `13-PHASE4B_EVIDENCE.md`. Phase 5 not started.

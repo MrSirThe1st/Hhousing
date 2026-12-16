@@ -220,7 +220,9 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 
 **Phase 3 completed 2026-12-14 (migrate + deploy).** Evidence: `11-PHASE3_EVIDENCE.md`. Migrations `0073`–`0079` **applied** on production; no money-modifying historical backfill required. NHO-2 remains Partial. WhatsApp deferred.
 
-**Phase 4 in progress (2026-12-14):** schema `0080`/`0081` applied; app deploy + acceptance evidence in flight. Evidence: `12-PHASE4_EVIDENCE.md`. NHO-12 Partial. Phase 5 not started.
+**Phase 4 foundation live (schema `0080`/`0081` + app).** Evidence: `12-PHASE4_EVIDENCE.md`. NHO-12 Partial.
+
+**Phase 4B in progress (2026-12-16):** reseller onboarding/autonomy **code ready**; migration `0084` prepared **not applied**; no Phase 4B deploy. Evidence: `13-PHASE4B_EVIDENCE.md`. Phase 5 not started.
 
 | ID | Type | Priority | Depends on | Covers | Specialist | Status |
 |---|---|---|---|---|---|---|
@@ -386,7 +388,58 @@ No coding / migrations / production config without NHO-0 (+ separate migration a
 - **Acceptance criteria:** Automated reseller isolation suite green; scenario 7 reseller evidence.
 - **Verification:** ACCEPT + security-auditor review.
 - **Specialist:** security-auditor + qa-reviewer
-- **Status (2026-12-14):** Automated suite **Implemented** (green). Live scenario 7 evidence **Partial** (capture when reseller admin + Orbit host config permit).
+- **Status (2026-12-14):** Automated suite **Implemented** (green). Live scenario 7 evidence **Partial** (capture when reseller admin + Orbit host config permit). Extended in Phase 4B with invitation IDOR cases (R12/R13).
+
+---
+
+## Phase 4B — Reseller onboarding and autonomy
+
+Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B_EVIDENCE.md`. **No migrate/deploy without Marc approval.**
+
+| ID | Type | Priority | Depends on | Covers | Specialist | Status |
+|---|---|---|---|---|---|---|
+| NHO-70 | NEW | P0 | NHO-10 | host→reseller attribution; registration modes | backend-specialist | **Implemented** (code + `0084`); not deployed |
+| NHO-71 | ADJUST | P0 | NHO-70 | Orbit public registration; Haraka preserved | backend + web | **Implemented**; not deployed |
+| NHO-72 | NEW | P0 | NHO-70, NHO-14 | reseller activation invitations | backend + web | **Implemented**; not deployed |
+| NHO-73 | ADJUST | P0 | NHO-13, NHO-72 | reseller-autonomous activate; platform exceptional fulfill | backend-specialist | **Implemented**; not deployed |
+| NHO-74 | NEW | P0 | NHO-10, NHO-13 | Nhood operating org + workspace separation | backend + web | **Implemented** (seed in `0084` + switcher); not deployed |
+| NHO-75 | ACCEPT | P0 | NHO-71–74 | Phase 4B isolation/regression | security + qa | **Automated Implemented**; live accept pending |
+| NHO-76 | ACCEPT | P1 | NHO-75 | evidence pack | qa-reviewer | **Stub** `13-PHASE4B_EVIDENCE.md` |
+
+### NHO-70 — Host/reseller attribution + registration policies
+
+- **Description:** Trusted host→reseller attribution (`brand_hosts.reseller_id` / unique brand reseller / primary_reseller_id); `customer_registration_mode` on resellers.
+- **Status (2026-12-16):** **Implemented** in repo (`0084` + `resolveResellerAttribution`). Not applied/deployed.
+
+### NHO-71 — Orbit brand-aware public registration
+
+- **Description:** When mode allows, Orbit self-serve creates customer org with reseller_id + default package. Haraka direct flow unchanged; existing Haraka orgs not transferred.
+- **Status (2026-12-16):** **Implemented** (create-account + signup/login gating). Not deployed.
+
+### NHO-72 — Reseller customer activation invitations
+
+- **Description:** Secure expiring single-use links; brand-aware `/activate`; link existing auth users without duplicates.
+- **Status (2026-12-16):** **Implemented**. Not deployed.
+
+### NHO-73 — Reseller-autonomous provision
+
+- **Description:** Standard invite activation without platform_admin; retain platform fulfill for exceptional provisioning_requests.
+- **Status (2026-12-16):** **Implemented**. Not deployed.
+
+### NHO-74 — Nhood operating org + workspace separation
+
+- **Description:** Dedicated `org_kind=reseller_operating` workspace; reseller_admin does not auto-access customer ops/finance; dual-hat workspace switcher.
+- **Status (2026-12-16):** **Implemented** (seed + switcher). Not deployed.
+
+### NHO-75 — Phase 4B isolation / regression tests
+
+- **Description:** Invite brand mismatch, cross-reseller revoke, public-reg policy, Haraka regression, maintenance allowlist.
+- **Status (2026-12-16):** Automated **Implemented**; live smoke after migrate/deploy.
+
+### NHO-76 — Phase 4B evidence pack
+
+- **Description:** `13-PHASE4B_EVIDENCE.md` with implemented/deployed/acceptance-verified layers.
+- **Status (2026-12-16):** Stub written; fill after migrate/deploy.
 
 ---
 

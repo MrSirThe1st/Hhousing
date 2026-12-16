@@ -1,16 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
 import { useBrand } from "../../contexts/brand-context";
 
-export default function SignupPage(): React.ReactElement {
+function safeNextPath(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return null;
+  }
+  return raw;
+}
+
+function isInvitationActivationPath(path: string | null): boolean {
+  return path != null && (path === "/activate" || path.startsWith("/activate?"));
+}
+
+function SignupPageContent(): React.ReactElement {
   const brand = useBrand();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
+  const inviteSignupAllowed = isInvitationActivationPath(nextPath);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,10 +41,14 @@ export default function SignupPage(): React.ReactElement {
       source: "signup"
     });
     const supabase = createSupabaseBrowserClient();
+    const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+    if (nextPath) {
+      callbackUrl.searchParams.set("next", nextPath);
+    }
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`
+        redirectTo: callbackUrl.toString()
       }
     });
 
@@ -85,10 +103,14 @@ export default function SignupPage(): React.ReactElement {
       });
     }
 
+    if (nextPath) {
+      router.push(nextPath);
+      return;
+    }
     router.push("/account-type");
   }
 
-  if (!brand.isHarakaDirect) {
+  if (!brand.allowsPublicRegistration && !inviteSignupAllowed) {
     return (
       <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-10">
         <div className="relative my-auto w-full max-w-md">
@@ -324,7 +346,10 @@ export default function SignupPage(): React.ReactElement {
           <div className="mt-4 pt-4 border-t border-slate-100">
             <p className="text-center text-xs text-slate-600">
               Vous avez déjà un compte ?{" "}
-              <Link href="/login" className="font-semibold text-[#0063fe] hover:text-[#0052d4] transition">
+              <Link
+                href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"}
+                className="font-semibold text-[#0063fe] hover:text-[#0052d4] transition"
+              >
                 Se connecter
               </Link>
             </p>
@@ -344,5 +369,13 @@ export default function SignupPage(): React.ReactElement {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function SignupPage(): React.ReactElement {
+  return (
+    <Suspense fallback={null}>
+      <SignupPageContent />
+    </Suspense>
   );
 }
