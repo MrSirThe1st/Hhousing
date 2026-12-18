@@ -46,6 +46,29 @@ Applied in one transaction, in order: `0085_property_unit_use_class.sql`, `0086_
 
 An earlier Supabase CLI dry-run printed the database password into the local command log. A search of the local terminal and transcript files found no remaining `PGPASSWORD=` line to redact. Rotation was not performed: this machine has no Supabase management token and no Vercel project link. The password must be rotated in the Supabase dashboard for project `limhbsmlftgiaqxpoxkf`, then `DATABASE_URL` must be updated in Vercel and in the local env files, and connectivity must be checked. The password is not written here.
 
+## Deploy
+
+| Item | Result |
+|---|---|
+| Commit | `859ec31` — Ship Phase 5 operations after the production schema apply |
+| Method | `git push origin main` → Vercel |
+| Vercel status | success, "Deployment has completed" |
+| Maintenance after deploy | Global checkbox remains on. Brand rows for Haraka and Orbit stay normal. Last global update is still 16/12/2026 09:35:05 |
+
+## Production smoke
+
+| Check | Result |
+|---|---|
+| Anonymous Haraka home and dashboard | Maintenance screen |
+| Anonymous Orbit home (`orbit-demo.harakaproperty.com`) | Maintenance screen |
+| Haraka and Orbit `/login` | Reachable. Orbit page source includes the Orbit brand |
+| `landlord1@seed.demo` sign-in | Session created. Memberships readable. Dashboard stayed on the maintenance screen |
+| Bypass cause | `maintenance_bypass_select_own` allows the caller's row, and a restrictive `FOR ALL` policy uses `false`. The signed-in user receives an empty bypass list, so the gate does not open. This policy was not part of `0085`–`0087` |
+| `admin@seed.demo` | Reached `/admin`. Organizations shown: 19. `/api/admin/maintenance` reports global maintenance enabled |
+| Import, export, tasks, messages as platform admin | HTTP 403 "Platform admins must use the admin console", not the maintenance 503. The routes are deployed. An operator session could not pass the gate |
+| Financial totals | Unchanged from the pre-apply check |
+| Orbit demonstration seed | Not run |
+
 ## Not done
 
 - Orbit demonstration seed on production

@@ -3,6 +3,12 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-18
+- Type: Deploy (Phase 5 app)
+- Description: Pushed `859ec31` to `main`. Vercel reported the deployment complete. Anonymous Haraka and Orbit hosts still show maintenance. A platform admin reached `/admin` and the global maintenance flag stayed on. Operator smoke could not pass the gate because the maintenance-bypass select policy is blocked by a restrictive `FOR ALL` policy.
+- Impact: Phase 5 app is live. Import, export, tasks, and messages respond to a platform admin with 403 rather than the maintenance 503. Operator acceptance under maintenance mode still needs the bypass policy corrected. Database password rotation remains a dashboard step.
+- Tests: production integrity counts unchanged. No Orbit demonstration seed.
+
+## 2026-12-18
 - Type: Deploy (Phase 5 schema applied)
 - Description: Applied `0085`, `0086`, and `0087` on Supabase project `limhbsmlftgiaqxpoxkf` after confirming the project ref from the pooler user and the public URL. Financial counts and the ledger sum were unchanged. Maintenance stayed on. The Orbit demonstration seed was not run.
 - Impact: production `use_class` columns, import tables, and maintenance-photo organization-prefix policies. Evidence `15-PHASE5_EVIDENCE.md`. Data dump restored locally to 19 organizations and 1,157 ledger entries before the apply. Database password rotation is still a manual dashboard step.
