@@ -62,6 +62,7 @@ interface PropertyRow extends QueryResultRow {
   country_code: string;
   management_context: PropertyManagementContext;
   property_type: "single_unit" | "multi_unit";
+  use_class?: "residential" | "mixed_use" | null;
   year_built: number | null;
   photo_urls: string[];
   client_id: string | null;
@@ -93,6 +94,7 @@ interface UnitRow extends QueryResultRow {
   organization_id: string;
   property_id: string;
   unit_number: string;
+  use_class?: "residential" | "retail" | null;
   monthly_rent_amount: string | number;
   deposit_amount: string | number;
   currency_code: string;
@@ -115,6 +117,7 @@ interface PropertyWithUnitRow extends QueryResultRow {
   property_country_code: string;
   property_management_context: PropertyManagementContext;
   property_type: "single_unit" | "multi_unit";
+  property_use_class?: "residential" | "mixed_use" | null;
   property_year_built: number | null;
   property_photo_urls: string[];
   property_client_id: string | null;
@@ -125,6 +128,7 @@ interface PropertyWithUnitRow extends QueryResultRow {
   unit_organization_id: string | null;
   unit_property_id: string | null;
   unit_number: string | null;
+  unit_use_class?: "residential" | "retail" | null;
   unit_monthly_rent_amount: string | number | null;
   unit_deposit_amount: string | number | null;
   unit_currency_code: string | null;
@@ -154,6 +158,8 @@ interface PropertyStorageSchema {
   relationIdColumn: "client_id" | "owner_id";
   relationNameColumn: "client_name" | "owner_name";
   ownersTable: "owner_clients" | "owners";
+  hasPropertyUseClass: boolean;
+  hasUnitUseClass: boolean;
   ownerProfileColumns: {
     fullName: boolean;
     address: boolean;
@@ -177,7 +183,13 @@ async function getPropertyStorageSchema(client: DatabaseQueryable): Promise<Prop
          from information_schema.columns
          where table_schema = current_schema()
            and table_name = 'properties'
-           and column_name in ('client_id', 'client_name', 'owner_id', 'owner_name')
+           and column_name in ('client_id', 'client_name', 'owner_id', 'owner_name', 'use_class')
+         union all
+         select 'unit_col' as source, column_name as name
+         from information_schema.columns
+         where table_schema = current_schema()
+           and table_name = 'units'
+           and column_name = 'use_class'
          union all
          select 'owner_table' as source, table_name as name
          from information_schema.tables
@@ -208,6 +220,8 @@ async function getPropertyStorageSchema(client: DatabaseQueryable): Promise<Prop
         relationIdColumn: columnNames.has("owner_id") ? "owner_id" : "client_id",
         relationNameColumn: columnNames.has("owner_name") ? "owner_name" : "client_name",
         ownersTable: tableNames.has("owners") ? "owners" : "owner_clients",
+        hasPropertyUseClass: columnNames.has("use_class"),
+        hasUnitUseClass: result.rows.some((row) => row.source === "unit_col" && row.name === "use_class"),
         ownerProfileColumns: {
           fullName: ownerColumnNames.has("full_name"),
           address: ownerColumnNames.has("address"),
@@ -333,6 +347,26 @@ function mapOrganization(row: OrganizationRow): Organization {
   };
 }
 
+function propertyUseClassSelect(schema: PropertyStorageSchema, qualified = "use_class"): string {
+  return schema.hasPropertyUseClass ? qualified : "'residential'::text as use_class";
+}
+
+function unitUseClassSelect(schema: PropertyStorageSchema, qualified = "use_class"): string {
+  return schema.hasUnitUseClass ? qualified : "'residential'::text as use_class";
+}
+
+function assertPropertyUseClassWritable(schema: PropertyStorageSchema, useClass: "residential" | "mixed_use"): void {
+  if (!schema.hasPropertyUseClass && useClass !== "residential") {
+    throw new Error("USE_CLASS_SCHEMA_NOT_READY");
+  }
+}
+
+function assertUnitUseClassWritable(schema: PropertyStorageSchema, useClass: "residential" | "retail"): void {
+  if (!schema.hasUnitUseClass && useClass !== "residential") {
+    throw new Error("USE_CLASS_SCHEMA_NOT_READY");
+  }
+}
+
 function mapProperty(row: PropertyRow): Property {
   const ownerType = mapManagementContextToOwnerType(row.management_context);
   const ownerId = ownerType === "organization" ? getOrganizationOwnerId(row.organization_id) : (row.client_id ?? getOrganizationOwnerId(row.organization_id));
@@ -349,6 +383,7 @@ function mapProperty(row: PropertyRow): Property {
     countryCode: row.country_code,
     managementContext: row.management_context,
     propertyType: row.property_type,
+    useClass: row.use_class === "mixed_use" ? "mixed_use" : "residential",
     yearBuilt: row.year_built,
     photoUrls: row.photo_urls,
     ownerId,
@@ -387,6 +422,7 @@ function mapUnit(row: UnitRow): Unit {
     organizationId: row.organization_id,
     propertyId: row.property_id,
     unitNumber: row.unit_number,
+    useClass: row.use_class === "retail" ? "retail" : "residential",
     monthlyRentAmount: toNumber(row.monthly_rent_amount),
     depositAmount: toNumber(row.deposit_amount),
     currencyCode: row.currency_code,
@@ -404,7 +440,8 @@ async function withTransaction<T>(
   databaseClient: TransactionCapableClient,
   operation: (queryable: DatabaseQueryable) => Promise<T>
 ): Promise<T> {
-  if (!databaseClient.connect) {
+  const release = (databaseClient as { release?: unknown }).release;
+  if (typeof databaseClient.connect !== "function" || typeof release === "function") {
     return operation(databaseClient);
   }
 
@@ -675,6 +712,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
     },
     async createProperty(input: CreatePropertyRecordInput): Promise<Property> {
       const schema = await getPropertyStorageSchema(client);
+      const useClass = input.useClass ?? "residential";
+      assertPropertyUseClassWritable(schema, useClass);
       const result = await client.query<PropertyRow>(
         `insert into properties (
           id,
@@ -688,9 +727,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
           year_built,
           photo_urls,
           ${schema.relationIdColumn},
-          ${schema.relationNameColumn}
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+          ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n          use_class" : ""}
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""})
+        returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
         [
           input.id,
           input.organizationId,
@@ -703,7 +742,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.yearBuilt,
           input.photoUrls,
           input.ownerType === "client" ? input.ownerId : null,
-          input.ownerType === "client" ? input.ownerName : null
+          input.ownerType === "client" ? input.ownerName : null,
+          ...(schema.hasPropertyUseClass ? [useClass] : [])
         ]
       );
 
@@ -714,6 +754,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
     ): Promise<{ property: Property; units: Unit[] }> {
       return withTransaction(transactionCapableClient, async (queryable) => {
         const schema = await getPropertyStorageSchema(queryable);
+        const propertyUseClass = input.property.useClass ?? "residential";
+        assertPropertyUseClassWritable(schema, propertyUseClass);
         const propertyResult = await queryable.query<PropertyRow>(
           `insert into properties (
             id,
@@ -727,9 +769,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
             year_built,
             photo_urls,
             ${schema.relationIdColumn},
-            ${schema.relationNameColumn}
-          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-          returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+            ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n            use_class" : ""}
+          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""})
+          returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
           [
             input.property.id,
             input.property.organizationId,
@@ -742,7 +784,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
             input.property.yearBuilt,
             input.property.photoUrls,
             input.property.ownerType === "client" ? input.property.ownerId : null,
-            input.property.ownerType === "client" ? input.property.ownerName : null
+            input.property.ownerType === "client" ? input.property.ownerName : null,
+            ...(schema.hasPropertyUseClass ? [propertyUseClass] : [])
           ]
         );
 
@@ -750,6 +793,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
         const units: Unit[] = [];
 
         for (const unitInput of input.units) {
+          const unitUseClass = unitInput.useClass ?? "residential";
+          assertUnitUseClassWritable(schema, unitUseClass);
           const unitResult = await queryable.query<UnitRow>(
             `insert into units (
               id,
@@ -763,9 +808,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
               bathroom_count,
               size_sqm,
               amenities,
-              features
-            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-            returning id, organization_id, property_id, unit_number, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
+              features${schema.hasUnitUseClass ? ",\n              use_class" : ""}
+            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""})
+            returning id, organization_id, property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
             [
               unitInput.id,
               unitInput.organizationId,
@@ -778,7 +823,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
               unitInput.bathroomCount,
               unitInput.sizeSqm,
               unitInput.amenities,
-              unitInput.features
+              unitInput.features,
+              ...(schema.hasUnitUseClass ? [unitUseClass] : [])
             ]
           );
 
@@ -789,6 +835,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
       });
     },
     async createUnit(input: CreateUnitRecordInput): Promise<Unit> {
+      const schema = await getPropertyStorageSchema(client);
+      const useClass = input.useClass ?? "residential";
+      assertUnitUseClassWritable(schema, useClass);
       const result = await client.query<UnitRow>(
         `insert into units (
           id,
@@ -802,9 +851,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
           bathroom_count,
           size_sqm,
           amenities,
-          features
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        returning id, organization_id, property_id, unit_number, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
+          features${schema.hasUnitUseClass ? ",\n          use_class" : ""}
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""})
+        returning id, organization_id, property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
         [
           input.id,
           input.organizationId,
@@ -817,7 +866,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.bathroomCount,
           input.sizeSqm,
           input.amenities,
-          input.features
+          input.features,
+          ...(schema.hasUnitUseClass ? [useClass] : [])
         ]
       );
 
@@ -825,6 +875,11 @@ export function createPostgresOrganizationPropertyUnitRepository(
     },
     async updateProperty(input: UpdatePropertyRecordInput): Promise<Property | null> {
       const schema = await getPropertyStorageSchema(client);
+      const useClass = input.useClass ?? "residential";
+      assertPropertyUseClassWritable(schema, useClass);
+      const useClassSet = schema.hasPropertyUseClass ? ",\n             use_class = $8" : "";
+      const idParam = schema.hasPropertyUseClass ? "$9" : "$8";
+      const orgParam = schema.hasPropertyUseClass ? "$10" : "$9";
       const result = await client.query<PropertyRow>(
         `update properties
          set name = $1,
@@ -833,9 +888,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
              country_code = $4,
              management_context = $5,
              ${schema.relationIdColumn} = $6,
-             ${schema.relationNameColumn} = $7
-           where id = $8 and organization_id = $9
-         returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+             ${schema.relationNameColumn} = $7${useClassSet}
+           where id = ${idParam} and organization_id = ${orgParam}
+         returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
         [
           input.name,
           input.address,
@@ -844,6 +899,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.ownerType === "organization" ? "owned" : "managed",
           input.ownerType === "client" ? input.ownerId : null,
           input.ownerType === "client" ? input.ownerName : null,
+          ...(schema.hasPropertyUseClass ? [useClass] : []),
           input.id,
           input.organizationId
         ]
@@ -853,12 +909,22 @@ export function createPostgresOrganizationPropertyUnitRepository(
     },
     async updateUnit(input: UpdateUnitRecordInput): Promise<Unit | null> {
       return withTransaction(transactionCapableClient, async (queryable) => {
+        const schema = await getPropertyStorageSchema(queryable);
+        const useClass = input.useClass ?? "residential";
+        assertUnitUseClassWritable(schema, useClass);
         const result = await queryable.query<UnitRow>(
-          `update units
+          schema.hasUnitUseClass
+            ? `update units
+           set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4, use_class = $5
+           where id = $6 and organization_id = $7
+           returning *`
+            : `update units
            set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4
            where id = $5 and organization_id = $6
            returning *`,
-          [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, input.id, input.organizationId]
+          schema.hasUnitUseClass
+            ? [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, useClass, input.id, input.organizationId]
+            : [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, input.id, input.organizationId]
         );
 
         if (result.rows[0] && input.status === "occupied") {
@@ -942,6 +1008,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
            country_code,
            management_context,
            property_type,
+           ${propertyUseClassSelect(schema)},
            year_built,
            photo_urls,
            ${relationIdAlias(schema, "properties")},
@@ -1034,6 +1101,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
            p.country_code as property_country_code,
            p.management_context as property_management_context,
            p.property_type as property_type,
+           ${schema.hasPropertyUseClass ? "p.use_class" : "'residential'::text"} as property_use_class,
            p.year_built as property_year_built,
            p.photo_urls as property_photo_urls,
            ${ownerRelationIdAlias(schema)},
@@ -1044,6 +1112,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
            u.organization_id as unit_organization_id,
            u.property_id as unit_property_id,
            u.unit_number as unit_number,
+           ${schema.hasUnitUseClass ? "u.use_class" : "'residential'::text"} as unit_use_class,
            u.monthly_rent_amount as unit_monthly_rent_amount,
            u.deposit_amount as unit_deposit_amount,
            u.currency_code as unit_currency_code,
@@ -1073,6 +1142,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
               organizationId: row.unit_organization_id ?? row.property_organization_id,
               propertyId: row.unit_property_id ?? row.property_id,
               unitNumber: row.unit_number ?? "",
+              useClass: row.unit_use_class === "retail" ? "retail" : "residential",
               monthlyRentAmount: toNumber(row.unit_monthly_rent_amount ?? 0),
               depositAmount: toNumber(row.unit_deposit_amount ?? 0),
               currencyCode: row.unit_currency_code ?? "",
@@ -1098,6 +1168,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
             countryCode: row.property_country_code,
             managementContext: row.property_management_context,
             propertyType: row.property_type,
+            useClass: row.property_use_class === "mixed_use" ? "mixed_use" : "residential",
             yearBuilt: row.property_year_built,
             photoUrls: row.property_photo_urls,
             ownerId: row.property_management_context === "owned"
@@ -1119,6 +1190,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
             organizationId: row.unit_organization_id ?? row.property_organization_id,
             propertyId: row.unit_property_id ?? row.property_id,
             unitNumber: row.unit_number ?? "",
+            useClass: row.unit_use_class === "retail" ? "retail" : "residential",
             monthlyRentAmount: toNumber(row.unit_monthly_rent_amount ?? 0),
             depositAmount: toNumber(row.unit_deposit_amount ?? 0),
             currencyCode: row.unit_currency_code ?? "",

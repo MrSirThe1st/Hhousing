@@ -31,7 +31,7 @@ export default async function MaintenanceDetailPage({ params }: MaintenanceDetai
   );
   const requestWithSignedPhotos = {
     ...request,
-    photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls)
+    photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls, request.organizationId)
   };
 
   let unitLabel = request.unitId;

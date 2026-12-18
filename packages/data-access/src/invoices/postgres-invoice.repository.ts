@@ -1346,7 +1346,7 @@ export function createPostgresInvoiceRepository(client: InvoiceQueryable): Invoi
      * Depends on prepared migration 0073 — do not deploy until Marc applies 0073+.
      */
     async issueInvoice(input: IssueInvoiceInput): Promise<IssueInvoiceOutput> {
-      return withTransaction(client, async (tx) => {
+      return runInTransaction(client, async (tx) => {
         const existingResult = await tx.query<InvoiceRow>(
           `select
              id, organization_id, lease_id, tenant_id, property_id, unit_id,

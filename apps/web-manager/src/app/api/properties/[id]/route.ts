@@ -13,6 +13,7 @@ type PatchPropertyBody = {
   city: string;
   countryCode: string;
   clientId: string | null;
+  useClass: "residential" | "mixed_use" | null;
 };
 
 function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody> {
@@ -34,6 +35,11 @@ function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody>
     : payload.clientId === null || payload.clientId === undefined
     ? null
     : null;
+  const useClass = payload.useClass === undefined
+    ? null
+    : payload.useClass === "residential" || payload.useClass === "mixed_use"
+      ? payload.useClass
+      : "invalid";
 
   if (!name || !address || !city || !countryCode) {
     return {
@@ -51,6 +57,14 @@ function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody>
     };
   }
 
+  if (useClass === "invalid") {
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: "useClass must be residential or mixed_use"
+    };
+  }
+
   return {
     success: true,
     data: {
@@ -58,7 +72,8 @@ function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody>
       address,
       city,
       countryCode,
-      clientId
+      clientId,
+      useClass
     }
   };
 }
@@ -224,6 +239,15 @@ export async function PATCH(
       clientName = organizationOwner.name;
     }
 
+    const existingProperty = await repositoryResult.data.getPropertyById(id, access.data.organizationId);
+    if (!existingProperty) {
+      return jsonResponse(404, {
+        success: false,
+        code: "NOT_FOUND",
+        error: "Property not found"
+      });
+    }
+
     const property = await repositoryResult.data.updateProperty({
       id,
       organizationId: access.data.organizationId,
@@ -233,7 +257,8 @@ export async function PATCH(
       countryCode: parsed.data.countryCode,
       ownerId: clientId,
       ownerName: clientName ?? parsed.data.name,
-      ownerType
+      ownerType,
+      useClass: parsed.data.useClass ?? existingProperty.useClass
     });
 
     if (!property) {
@@ -262,6 +287,13 @@ export async function PATCH(
       data: property
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "USE_CLASS_SCHEMA_NOT_READY") {
+      return jsonResponse(503, {
+        success: false,
+        code: "SERVICE_UNAVAILABLE",
+        error: "L'usage du bien nécessite la migration 0085, qui n'est pas encore appliquée."
+      });
+    }
     console.error("Failed to update property", error);
     return jsonResponse(500, {
       success: false,

@@ -14,6 +14,7 @@ type PatchUnitBody = {
   monthlyRentAmount: number;
   currencyCode: string;
   status: "vacant" | "occupied" | "inactive";
+  useClass: "residential" | "retail" | null;
 };
 
 function validatePatchUnitBody(input: unknown): ApiResult<PatchUnitBody> {
@@ -55,6 +56,19 @@ function validatePatchUnitBody(input: unknown): ApiResult<PatchUnitBody> {
     };
   }
 
+  const useClass = payload.useClass === undefined
+    ? null
+    : payload.useClass === "residential" || payload.useClass === "retail"
+      ? payload.useClass
+      : "invalid";
+  if (useClass === "invalid") {
+    return {
+      success: false,
+      code: "VALIDATION_ERROR",
+      error: "useClass must be residential or retail"
+    };
+  }
+
   return {
     success: true,
     data: {
@@ -62,7 +76,8 @@ function validatePatchUnitBody(input: unknown): ApiResult<PatchUnitBody> {
       unitNumber,
       monthlyRentAmount,
       currencyCode,
-      status: payload.status as "vacant" | "occupied" | "inactive"
+      status: payload.status as "vacant" | "occupied" | "inactive",
+      useClass
     }
   };
 }
@@ -201,7 +216,8 @@ export async function PATCH(
       unitNumber: parsed.data.unitNumber,
       monthlyRentAmount: parsed.data.monthlyRentAmount,
       currencyCode: parsed.data.currencyCode,
-      status: parsed.data.status
+      status: parsed.data.status,
+      useClass: parsed.data.useClass ?? existingUnit.useClass
     });
 
     if (!unit) {
@@ -229,6 +245,13 @@ export async function PATCH(
       data: unit
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "USE_CLASS_SCHEMA_NOT_READY") {
+      return jsonResponse(503, {
+        success: false,
+        code: "SERVICE_UNAVAILABLE",
+        error: "L'usage du logement nécessite la migration 0085, qui n'est pas encore appliquée."
+      });
+    }
     console.error("Failed to update unit", error);
     return jsonResponse(500, {
       success: false,

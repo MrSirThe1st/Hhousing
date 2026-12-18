@@ -57,7 +57,7 @@ describe("GET /api/mobile/messages/conversations", () => {
     expect((await response.json()).code).toBe("UNAUTHORIZED");
   });
 
-  it("returns tenant conversations", async () => {
+  it("keeps the tenant inbox disabled", async () => {
     extractTenantSessionFromRequestMock.mockResolvedValue({
       success: true,
       data: {
@@ -94,15 +94,8 @@ describe("GET /api/mobile/messages/conversations", () => {
 
     const response = await GET(new Request("http://localhost/api/mobile/messages/conversations"));
 
-    expect(response.status).toBe(200);
-    const json = await response.json();
-    expect(json.success).toBe(true);
-    expect(json.data.conversations).toHaveLength(1);
-    expect(listTenantConversationsMock).toHaveBeenCalledWith(
-      {
-        session: expect.any(Object)
-      },
-      expect.any(Object)
-    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("FEATURE_DISABLED");
+    expect(listTenantConversationsMock).not.toHaveBeenCalled();
   });
 });

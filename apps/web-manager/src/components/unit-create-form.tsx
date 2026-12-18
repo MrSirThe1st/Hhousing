@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CreateUnitOutput, PropertyWithUnitsView } from "@hhousing/api-contracts";
 import { postWithAuth } from "../lib/api-client";
-import { AMENITY_OPTIONS, FEATURE_OPTIONS } from "./property-form-options";
+import { AMENITY_OPTIONS, FEATURE_OPTIONS, UNIT_USE_CLASS_OPTIONS } from "./property-form-options";
 import type { UnitFormState } from "./property-management.types";
 import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
@@ -13,6 +13,7 @@ import posthog from "posthog-js";
 
 const INITIAL_UNIT_FORM: UnitFormState = {
   propertyId: "",
+  useClass: "residential",
   unitNumber: "",
   monthlyRentAmount: "",
   depositAmount: "",
@@ -239,6 +240,7 @@ export default function UnitCreateForm({
       const payload = {
         organizationId,
         propertyId: unitForm.propertyId,
+        useClass: unitForm.useClass,
         unitNumber: buildUnitNumber(unitNumberBase, index, unitCount),
         monthlyRentAmount,
         depositAmount,
@@ -322,6 +324,26 @@ export default function UnitCreateForm({
             {unitCreateOptions.map(({ property }) => (
               <option key={property.id} value={property.id}>
                 {property.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block text-sm font-medium text-gray-700">
+          <span className="mb-1.5 block">Usage du logement</span>
+          <select
+            value={unitForm.useClass}
+            onChange={(event) =>
+              setUnitForm((previous) => ({
+                ...previous,
+                useClass: event.target.value === "retail" ? "retail" : "residential"
+              }))
+            }
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal"
+          >
+            {UNIT_USE_CLASS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>

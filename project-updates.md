@@ -2,6 +2,30 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-18
+- Type: Deploy (Phase 5 schema applied)
+- Description: Applied `0085`, `0086`, and `0087` on Supabase project `limhbsmlftgiaqxpoxkf` after confirming the project ref from the pooler user and the public URL. Financial counts and the ledger sum were unchanged. Maintenance stayed on. The Orbit demonstration seed was not run.
+- Impact: production `use_class` columns, import tables, and maintenance-photo organization-prefix policies. Evidence `15-PHASE5_EVIDENCE.md`. Data dump restored locally to 19 organizations and 1,157 ledger entries before the apply. Database password rotation is still a manual dashboard step.
+- Tests: post-apply integrity query matched the pre-apply counts. Isolated storage policy script had already printed `STORAGE_POLICY_OK`.
+
+## 2026-12-18
+- Type: Security (Phase 5 pre-deploy checks, not applied)
+- Description: Photo ownership comparison now uses one canonical object key, so a path, a percent-encoded path, a storage reference, and a signed URL of the same object contest. `0087` also lets the uploading member read `{organizationId}/maintenance/{userId}/...`. Isolated storage checks passed. Production has no maintenance photo references, so nothing already stored becomes inaccessible.
+- Impact: web-manager export and `0087` select policy; `14-PHASE5_AUDIT.md`. Schema dump `/tmp/hhousing-phase5-pre-0085-schema.sql` taken first. Production migrations were not applied. Maintenance mode left on. Phase 6 not started. The Orbit demonstration seed was not run.
+- Tests: portability and storage-path vitest 14 passed; web-manager typecheck clean. Isolated `0087` policy script printed `STORAGE_POLICY_OK`. Read-only production count: 19 organizations, 1157 ledger entries, 0 maintenance requests, 0 photo objects.
+
+## 2026-12-18
+- Type: Security + Finance (Phase 5 hardening, not deployed)
+- Description: Closed the cross-organization photo export. A photo is included only when the decoded key is `{organizationId}/maintenance/...` and that raw string is not stored by another organization. User-prefix keys are withheld. Landlord account deletion now returns HTTP 409 before any organization or finance delete. Tenant grace deletion is unchanged. The permanent deletion plan is documented and not implemented.
+- Impact: web-manager export, maintenance photo scope, signed URLs, and profile delete; mobile upload path `{organizationId}/maintenance/{userId}/...`; `0087` prepared and not applied; `14-PHASE5_AUDIT.md`; `04-BACKLOG.md`; deletion runbook. `0085` and `0086` were applied only on a disposable local Postgres and verified there, including two demo-seed runs. No production migrate, seed, or deploy. Maintenance mode left on. Phase 6 not started. Phase 4/4B acceptance still open. New uploads fail storage policy until `0087` is applied. Legacy `{userId}/...` photos are no longer signed.
+- Tests: web-manager lint and typecheck clean; mobile-tenant typecheck clean; web-manager vitest 412 passed, 10 failed, 3 skipped; data-access vitest 51 passed; `next build` completed with network and did not log the sitemap DNS error. The 10 failures match pre-Phase 5 commit `1390002` (owner paid total, tenant grace days, `cookies()` outside request scope). Isolated import/export tests passed when `PHASE5_ISOLATED_DATABASE_URL` pointed at the disposable cluster; they skip otherwise.
+
+## 2026-12-16
+- Type: Feature (Phase 5 code, not applied)
+- Description: Phase 5 Core operational workflows in code only. Use class on properties and units, editable after create. CSV import with collectible opening invoices and deposit liabilities, one transaction, replay protection. Portability ZIP of operational and financial records plus attachments, with caps and portfolio scope. Operator tasks and messaging re-enabled; tenant mobile inbox stays deferred. Maintenance resolve covered by test; module gaps documented. Landlord deletion reviewed and left unchanged. Demo seed procedure is dry-run only.
+- Impact: `0085` and `0086` prepared, not applied; domain/data-access/web-manager use class, import, export, deferred flags; `04-BACKLOG.md`; `14-PHASE5_AUDIT.md`; seed runbook. No production seed or deploy. Maintenance mode left on. Phase 6 not started. Phase 4/4B manual acceptance still open.
+- Tests: web-manager lint clean; focused Phase 5 vitest 27 passed; data-access vitest 51 passed; web-manager build completed. Full web-manager suite in the same session: 404 passed, 10 failed in files this change does not edit (owner portfolio paid total, tenant grace days, `cookies()` outside request scope on members and property-client routes). Import and export were not run against a database.
+
 ## 2026-12-16
 - Type: Security + Ops (Phase 4B post-review hardenings)
 - Description: Closed security/QA residuals before Phase 4B acceptance: invitation create/validate/accept enforce registration mode; invite-only signup requires validated `/activate?token=`; `grantResellerAdmin` attaches operating-org membership for `/dashboard/team`; `initialCommercialSubscriptionStatus` separates commercial package grant from payment; revoked exposed manual invite and issued a fresh one. Maintenance left on; Phase 5 not started.

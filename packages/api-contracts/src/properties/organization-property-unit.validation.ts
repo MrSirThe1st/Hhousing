@@ -63,7 +63,8 @@ const createPropertyUnitTemplateSchema = z.object({
   }),
   amenities: textList.optional(),
   features: textList.optional(),
-  unitCount: z.number().int().min(1).max(200).optional()
+  unitCount: z.number().int().min(1).max(200).optional(),
+  useClass: z.enum(["residential", "retail"]).optional().default("residential")
 });
 
 const createPropertySchema = z.object({
@@ -74,6 +75,7 @@ const createPropertySchema = z.object({
   countryCode: nonEmptyText,
   ownerId: nonEmptyText,
   propertyType: z.enum(["single_unit", "multi_unit"]),
+  useClass: z.enum(["residential", "mixed_use"]).optional().default("residential"),
   yearBuilt: z.number().int().min(1800).max(2200).nullable().optional(),
   photoUrls: z.array(nonEmptyText).max(20).optional(),
   unitTemplate: createPropertyUnitTemplateSchema.optional()
@@ -130,7 +132,8 @@ const createUnitSchema = z.object({
     message: "sizeSqm must be greater than 0"
   }),
   amenities: textList.optional(),
-  features: textList.optional()
+  features: textList.optional(),
+  useClass: z.enum(["residential", "retail"]).optional().default("residential")
 });
 
 function mapZodError(error: z.ZodError): ApiResult<never> {

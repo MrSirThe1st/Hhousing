@@ -27,7 +27,7 @@ export const CORE_MODULE_COVERAGE: readonly CoreModuleCoverage[] = [
   {
     moduleKey: "portfolio",
     labelFr: "Portefeuille (biens / unités)",
-    apiRoutePrefixes: ["/api/properties", "/api/units"],
+    apiRoutePrefixes: ["/api/properties", "/api/units", "/api/imports"],
     dashboardPathPrefixes: ["/dashboard/properties", "/dashboard/units"],
     permissionTags: ["VIEW_PROPERTIES", "MANAGE_PROPERTIES", "VIEW_UNITS", "MANAGE_UNITS"]
   },
@@ -72,7 +72,7 @@ export const CORE_MODULE_COVERAGE: readonly CoreModuleCoverage[] = [
   {
     moduleKey: "documents",
     labelFr: "Documents",
-    apiRoutePrefixes: ["/api/documents"],
+    apiRoutePrefixes: ["/api/documents", "/api/exports"],
     dashboardPathPrefixes: ["/dashboard/documents"],
     permissionTags: ["VIEW_DOCUMENTS", "MANAGE_DOCUMENTS"]
   },

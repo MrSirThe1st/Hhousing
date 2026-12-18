@@ -9,6 +9,12 @@ import { patchWithAuth, deleteWithAuth } from "../../../../lib/api-client";
 import ActionMenu from "../../../../components/action-menu";
 import CitySelect from "../../../../components/city-select";
 import UniversalLoadingState from "../../../../components/universal-loading-state";
+import {
+  PROPERTY_USE_CLASS_OPTIONS,
+  propertyUseClassLabel,
+  readPropertyUseClass,
+  type PropertyUseClass
+} from "../../../../components/property-form-options";
 
 const ContextualDocumentPanel = dynamic(
   () => import("../../../../components/contextual-document-panel"),
@@ -27,7 +33,20 @@ type PropertyFormData = {
   countryCode: string;
   managementContext: "owned" | "managed";
   clientId: string;
+  useClass: PropertyUseClass;
 };
+
+function propertyFormFrom(property: Property, useClass: PropertyUseClass): PropertyFormData {
+  return {
+    name: property.name,
+    address: property.address,
+    city: property.city,
+    countryCode: property.countryCode,
+    managementContext: property.managementContext,
+    clientId: property.clientId ?? "",
+    useClass
+  };
+}
 
 interface PropertyDetailClientProps {
   id: string;
@@ -66,20 +85,16 @@ export default function PropertyDetailClient({
 }: PropertyDetailClientProps): React.ReactElement {
   const router = useRouter();
   const [property, setProperty] = useState<Property>(initialProperty);
+  const [useClass, setUseClass] = useState<PropertyUseClass>(readPropertyUseClass(initialProperty));
   const [ownerClients] = useState<OwnerClient[]>(initialOwnerClients);
   const [units] = useState<Unit[]>(initialUnits);
   const [error, setError] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [documentModalOpen, setDocumentModalOpen] = useState(false);
   const [documentRefreshSignal, setDocumentRefreshSignal] = useState(0);
-  const [formData, setFormData] = useState<PropertyFormData>({
-    name: initialProperty.name,
-    address: initialProperty.address,
-    city: initialProperty.city,
-    countryCode: initialProperty.countryCode,
-    managementContext: initialProperty.managementContext,
-    clientId: initialProperty.clientId ?? ""
-  });
+  const [formData, setFormData] = useState<PropertyFormData>(
+    propertyFormFrom(initialProperty, readPropertyUseClass(initialProperty))
+  );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -96,7 +111,10 @@ export default function PropertyDetailClient({
       return;
     }
 
+    const savedUseClass = "useClass" in result.data ? readPropertyUseClass(result.data) : formData.useClass;
     setProperty(result.data);
+    setUseClass(savedUseClass);
+    setFormData(propertyFormFrom(result.data, savedUseClass));
     setEditMode(false);
     setSaving(false);
   }
@@ -153,6 +171,7 @@ export default function PropertyDetailClient({
                   <div className="mt-3 flex flex-wrap gap-2 text-sm text-slate-500">
                     <span className="rounded-full bg-slate-50 px-3 py-1 ring-1 ring-slate-200">{totalUnits} unités</span>
                     <span className="rounded-full bg-slate-50 px-3 py-1 ring-1 ring-slate-200">{occupancyRate}% d’occupation</span>
+                    <span className="rounded-full bg-slate-50 px-3 py-1 ring-1 ring-slate-200">{propertyUseClassLabel(useClass)}</span>
                     {showManagedPropertyMode && property.clientName ? (
                       <span className="rounded-full bg-slate-50 px-3 py-1 ring-1 ring-slate-200">
                         Client:{" "}
@@ -194,6 +213,25 @@ export default function PropertyDetailClient({
           </>
         ) : (
           <form onSubmit={handleSave} className="space-y-4 px-6 py-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Usage du bien</label>
+              <select
+                value={formData.useClass}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    useClass: e.target.value === "mixed_use" ? "mixed_use" : "residential"
+                  }))
+                }
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"
+              >
+                {PROPERTY_USE_CLASS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Nom de la propriété</label>
               <input
@@ -278,14 +316,7 @@ export default function PropertyDetailClient({
                 type="button"
                 onClick={() => {
                   setEditMode(false);
-                  setFormData({
-                    name: property.name,
-                    address: property.address,
-                    city: property.city,
-                    countryCode: property.countryCode,
-                    managementContext: property.managementContext,
-                    clientId: property.clientId ?? ""
-                  });
+                  setFormData(propertyFormFrom(property, useClass));
                 }}
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >

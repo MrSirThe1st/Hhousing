@@ -21,13 +21,14 @@ function extensionFor(mimeType: string | null | undefined, uri: string): { ext: 
 
 export async function uploadMaintenancePhoto(
   uri: string,
+  organizationId: string,
   userId: string,
   mimeType?: string | null
 ): Promise<string> {
   const response = await fetch(uri);
   const body = await response.arrayBuffer();
   const { ext, contentType } = extensionFor(mimeType, uri);
-  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `${organizationId}/maintenance/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
     contentType,
     upsert: false

@@ -104,6 +104,7 @@ export async function createProperty(
       countryCode: parsed.data.countryCode,
       ownerId: owner.id,
       propertyType: parsed.data.propertyType,
+      useClass: parsed.data.useClass,
       yearBuilt: parsed.data.yearBuilt ?? null,
       photoUrls: parsed.data.photoUrls ?? [],
       ownerName: owner.name,
@@ -121,7 +122,8 @@ export async function createProperty(
       bathroomCount: parsed.data.unitTemplate!.bathroomCount ?? null,
       sizeSqm: parsed.data.unitTemplate!.sizeSqm ?? null,
       amenities: parsed.data.unitTemplate!.amenities ?? [],
-      features: parsed.data.unitTemplate!.features ?? []
+      features: parsed.data.unitTemplate!.features ?? [],
+      useClass: parsed.data.unitTemplate!.useClass
     }))
   });
 

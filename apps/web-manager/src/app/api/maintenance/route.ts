@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<Response> {
   const requests = await Promise.all(
     filterMaintenanceRequestsByScope(result.body.data.requests, scoped).map(async (request) => ({
       ...request,
-      photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls)
+      photoUrls: await resolveAccessibleMaintenancePhotoUrls(request.photoUrls, request.organizationId)
     }))
   );
   return jsonResponse(200, {
@@ -112,7 +112,7 @@ export async function POST(request: Request): Promise<Response> {
     success: true,
     data: {
       ...result.body.data,
-      photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls)
+      photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls, result.body.data.organizationId)
     }
   });
 }

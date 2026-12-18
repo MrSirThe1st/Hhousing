@@ -38,7 +38,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
             ...result.body.data,
             request: {
               ...result.body.data.request,
-              photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.request.photoUrls)
+              photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.request.photoUrls, access.data.organizationId)
             }
           }
         },

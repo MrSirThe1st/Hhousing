@@ -139,9 +139,15 @@ export default function MaintenanceScreen(): React.ReactElement {
     setSubmitting(true);
     setFormError(null);
     try {
+      const leaseResult = await getWithAuth<{ lease: { organizationId?: string } | null }>("/api/mobile/lease");
+      const organizationId = leaseResult.success ? leaseResult.data.lease?.organizationId : undefined;
+      if (!organizationId) {
+        setFormError(t("common.sessionExpired"));
+        return;
+      }
       const photoUrls: string[] = [];
       for (const photo of photos) {
-        photoUrls.push(await uploadMaintenancePhoto(photo.uri, userId, photo.mimeType));
+        photoUrls.push(await uploadMaintenancePhoto(photo.uri, organizationId, userId, photo.mimeType));
       }
 
       const result = await postWithAuth<MaintenanceRequestView>("/api/mobile/maintenance", {

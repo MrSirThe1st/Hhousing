@@ -17,6 +17,7 @@ export interface PropertyFormState {
   countryCode: string;
   clientId: string;
   propertyType: "single_unit" | "multi_unit";
+  useClass: "residential" | "mixed_use";
   yearBuilt: string;
   monthlyRentAmount: string;
   depositAmount: string;
@@ -31,6 +32,7 @@ export interface PropertyFormState {
 
 export interface UnitFormState {
   propertyId: string;
+  useClass: "residential" | "retail";
   unitNumber: string;
   monthlyRentAmount: string;
   depositAmount: string;

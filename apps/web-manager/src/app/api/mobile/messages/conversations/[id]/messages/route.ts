@@ -1,6 +1,7 @@
 import { sendTenantMessage } from "../../../../../../../api";
 import { mapErrorCodeToHttpStatus } from "../../../../../../../api/shared";
 import { extractTenantSessionFromRequest } from "../../../../../../../auth/session-adapter";
+import { rejectIfV1FeatureDeferred } from "../../../../../../../lib/v1-deferred-feature-guard";
 import {
   createId,
   createMessageRepo,
@@ -31,6 +32,11 @@ export async function POST(request: Request, { params }: RouteParams): Promise<R
 
   if (!access.success) {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
+  }
+
+  const deferred = rejectIfV1FeatureDeferred("tenantMessaging");
+  if (deferred !== null) {
+    return jsonResponse(403, deferred);
   }
 
   const result = await sendTenantMessage(

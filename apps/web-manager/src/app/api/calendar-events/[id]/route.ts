@@ -5,6 +5,7 @@ import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../ap
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { filterCalendarEventsByScope, getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import { validateWorkflowEntitySelection } from "../../../../lib/workflow-entity-validation";
+import { rejectIfV1FeatureDeferred } from "../../../../lib/v1-deferred-feature-guard";
 import { createCalendarEventRepo, jsonResponse, parseJsonBody } from "../../shared";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
@@ -20,6 +21,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   );
   if (entitlementDenied) {
     return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
+  const deferred = rejectIfV1FeatureDeferred("tasksCalendar");
+  if (deferred !== null) {
+    return jsonResponse(403, deferred);
   }
 
   const { id } = await params;
@@ -100,6 +106,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   );
   if (entitlementDenied) {
     return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
+  }
+
+  const deferred = rejectIfV1FeatureDeferred("tasksCalendar");
+  if (deferred !== null) {
+    return jsonResponse(403, deferred);
   }
 
   const { id } = await params;

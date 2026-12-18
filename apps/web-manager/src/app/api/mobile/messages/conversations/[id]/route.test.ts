@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   extractTenantSessionFromRequestMock,
-  getTenantConversationDetailMock
+  getTenantConversationDetailMock,
+  isV1FeatureDeferredMock
 } = vi.hoisted(() => ({
   extractTenantSessionFromRequestMock: vi.fn(),
-  getTenantConversationDetailMock: vi.fn()
+  getTenantConversationDetailMock: vi.fn(),
+  isV1FeatureDeferredMock: vi.fn((_feature: string) => false)
 }));
 
 vi.mock("../../../../../../auth/session-adapter", () => ({
   extractTenantSessionFromRequest: extractTenantSessionFromRequestMock
+}));
+
+vi.mock("../../../../../../lib/v1-deferred-features", () => ({
+  isV1FeatureDeferred: (feature: string) => isV1FeatureDeferredMock(feature)
 }));
 
 vi.mock("../../../../shared", async () => {
@@ -42,6 +48,7 @@ import { GET } from "./route";
 describe("GET /api/mobile/messages/conversations/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isV1FeatureDeferredMock.mockImplementation(() => false);
   });
 
   it("returns not found", async () => {
@@ -121,5 +128,28 @@ describe("GET /api/mobile/messages/conversations/[id]", () => {
     const json = await response.json();
     expect(json.success).toBe(true);
     expect(json.data.conversation.conversationId).toBe("conv-1");
+  });
+
+  it("returns 403 when messaging is deferred", async () => {
+    isV1FeatureDeferredMock.mockImplementation((feature: string) => feature === "tenantMessaging");
+    extractTenantSessionFromRequestMock.mockResolvedValue({
+      success: true,
+      data: {
+        userId: "tenant-auth-1",
+        role: "tenant",
+        organizationId: "org-1",
+        capabilities: { canOwnProperties: false },
+        memberships: []
+      }
+    });
+
+    const response = await GET(
+      new Request("http://localhost/api/mobile/messages/conversations/conv-1"),
+      { params: Promise.resolve({ id: "conv-1" }) }
+    );
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("FEATURE_DISABLED");
+    expect(getTenantConversationDetailMock).not.toHaveBeenCalled();
   });
 });

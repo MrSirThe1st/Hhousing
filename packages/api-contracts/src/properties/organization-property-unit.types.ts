@@ -1,4 +1,4 @@
-import type { Organization, OwnerType, Property, PropertyManagementContext, PropertyType, Unit } from "@hhousing/domain";
+import type { Organization, OwnerType, Property, PropertyManagementContext, PropertyType, PropertyUseClass, Unit, UnitUseClass } from "@hhousing/domain";
 
 export interface CreateOrganizationInput {
   name: string;
@@ -38,6 +38,7 @@ export interface CreatePropertyInput {
   countryCode: string;
   ownerId: string;
   propertyType: PropertyType;
+  useClass?: PropertyUseClass;
   yearBuilt?: number | null;
   photoUrls?: string[];
   unitTemplate?: CreatePropertyUnitTemplateInput;
@@ -58,6 +59,7 @@ export interface CreatePropertyUnitTemplateInput {
   amenities?: string[];
   features?: string[];
   unitCount?: number;
+  useClass?: UnitUseClass;
 }
 
 export interface CreateUnitInput {
@@ -72,6 +74,7 @@ export interface CreateUnitInput {
   sizeSqm?: number | null;
   amenities?: string[];
   features?: string[];
+  useClass?: UnitUseClass;
 }
 
 export interface CreateUnitOutput {

@@ -1,10 +1,14 @@
 export type UnitStatus = "vacant" | "occupied" | "inactive";
 
+/** Unit use. `retail` is ground-floor commerce inside a mixed-use building. */
+export type UnitUseClass = "residential" | "retail";
+
 export interface Unit {
   id: string;
   organizationId: string;
   propertyId: string;
   unitNumber: string;
+  useClass: UnitUseClass;
   monthlyRentAmount: number;
   depositAmount: number;
   currencyCode: string;

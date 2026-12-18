@@ -477,7 +477,10 @@ async function withTransaction<T>(
   databaseClient: TransactionCapableClient,
   operation: (queryable: TenantLeaseQueryable) => Promise<T>
 ): Promise<T> {
-  if (!databaseClient.connect) {
+  // Pool has connect(). A checked-out PoolClient also has connect() from pg.Client
+  // and release(). Joining that client keeps lease writes inside the caller transaction.
+  const release = (databaseClient as { release?: unknown }).release;
+  if (typeof databaseClient.connect !== "function" || typeof release === "function") {
     return operation(databaseClient);
   }
 

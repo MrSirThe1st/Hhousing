@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { CreatePropertyOutput } from "@hhousing/api-contracts";
 import type { Owner } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
-import { AMENITY_OPTIONS, FEATURE_OPTIONS } from "./property-form-options";
+import { AMENITY_OPTIONS, FEATURE_OPTIONS, PROPERTY_USE_CLASS_OPTIONS, propertyUseClassLabel } from "./property-form-options";
 import type { PropertyFormState } from "./property-management.types";
 import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
@@ -30,6 +30,7 @@ const INITIAL_PROPERTY_FORM: PropertyFormState = {
   countryCode: "CD",
   clientId: "",
   propertyType: "single_unit",
+  useClass: "residential",
   yearBuilt: "",
   monthlyRentAmount: "",
   depositAmount: "",
@@ -391,6 +392,7 @@ export default function PropertyCreateForm({
       countryCode: propertyForm.countryCode.trim().toUpperCase(),
       ownerId: propertyForm.clientId,
       propertyType: propertyForm.propertyType,
+      useClass: propertyForm.useClass,
       yearBuilt,
       photoUrls,
       unitTemplate: {
@@ -554,6 +556,25 @@ export default function PropertyCreateForm({
                 </p>
               </button>
             </div>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-gray-700">Usage du bien</span>
+              <select
+                value={propertyForm.useClass}
+                onChange={(event) =>
+                  setPropertyForm((previous) => ({
+                    ...previous,
+                    useClass: event.target.value === "mixed_use" ? "mixed_use" : "residential"
+                  }))
+                }
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
+              >
+                {PROPERTY_USE_CLASS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </section>
         ) : null}
 
@@ -826,6 +847,10 @@ export default function PropertyCreateForm({
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Type</dt>
                 <dd className="text-right font-medium text-[#010a19]">{typeLabel}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-slate-500">Usage</dt>
+                <dd className="text-right font-medium text-[#010a19]">{propertyUseClassLabel(propertyForm.useClass)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Bien</dt>

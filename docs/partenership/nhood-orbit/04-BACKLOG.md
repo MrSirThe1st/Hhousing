@@ -459,6 +459,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-37 — Minimal mixed-use / ground-floor retail attributes
 
 - **Description:** Minimal attributes for 10-unit acceptance seed (not full CAM/NNN).
+- **Status (2026-12-18):** `0085` applied on project `limhbsmlftgiaqxpoxkf`. Existing properties and units default to `residential`. Use class stays editable. Manual acceptance still open.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Seed model can represent mixed-use + ground-floor retail without commercial CAM scope creep.
@@ -468,6 +469,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-38 — Synthetic French demo seed
 
 - **Description:** Safe, non-destructive French 10-unit mixed-use building seed.
+- **Status (2026-12-18):** Procedure verified twice on a disposable local database (`PHASE5_DEMO_INSERTED`, then `PHASE5_DEMO_ALREADY_PRESENT`; 10 units, one retail, `mixed_use`). Production and the Orbit demonstration database were not seeded.
 - **Dependencies:** NHO-37, NHO-10
 - **Priority:** P1
 - **Acceptance criteria:** Seed runnable on synthetic data; no prod wipe; French labels usable in demo.
@@ -476,7 +478,8 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 
 ### NHO-39 — CSV migration import (strengthened)
 
-- **Description:** CSV templates/import for Core entities with **opening balances**, **validation**, **duplicate detection**, and **import error reporting**.
+- **Description:** CSV templates/import for Core entities with **opening balances**, **validation**, **duplicate detection**, and **import error reporting**. Opening receivables are issued invoices so existing allocation can collect them.
+- **Status (2026-12-18):** `0086` applied on project `limhbsmlftgiaqxpoxkf`. Import tables are empty. Finance review approved the writer. Isolated checks passed for atomic reject, collectible USD opening receivable, CDF deposit liability, replay, and concurrent duplicate import. Production import smoke is still required.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Templates documented; invalid rows reported; duplicates detected; opening balances importable where Core finance requires; no silent partial success without report.
@@ -485,7 +488,8 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 
 ### NHO-47 — Export records + attachments (strengthened)
 
-- **Description:** Structured export package of records **and** attachments with **secure downloads** and **record relationship preservation** (IDs/links between entities and files intact).
+- **Description:** Structured export package of records **and** attachments with **secure downloads** and **record relationship preservation** (IDs/links between entities and files intact). Includes financial records. Over-cap requests fail instead of truncating.
+- **Status (2026-12-18):** `0087` applied on project `limhbsmlftgiaqxpoxkf`. Security and QA approved the canonical-key contest and the member select policy. Production had 0 maintenance photo references, so no legacy copy was required.
 - **Dependencies:** NHO-40 recommended when docs were public
 - **Priority:** P0
 - **Acceptance criteria:** Scenario 8 passes; package includes attachments; relationships reconstructible; download auth enforced.
@@ -494,7 +498,8 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 
 ### NHO-48 — Module 18 tasks & communications
 
-- **Description:** Core-usable tasks & communications path (re-enable deferred APIs/UI or scoped substitute).
+- **Description:** Core-usable tasks & communications path (re-enable deferred APIs/UI or scoped substitute). Operator web only. Tenant mobile inbox stays deferred.
+- **Status (2026-12-16):** Operator tasks, calendar, and messaging re-enabled. Tenant mobile inbox remains disabled. Not acceptance-verified while platform maintenance mode is on.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Operator can complete Core tasks/comms flows required for pilot; not left entirely V1-deferred.
@@ -503,7 +508,8 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 
 ### NHO-49 — Maintenance resolve readiness
 
-- **Description:** Maintenance resolve path ready for acceptance (module 07).
+- **Description:** Maintenance resolve path ready for acceptance (module 07). Existing request-to-resolution only. Unsupported capabilities stay documented gaps.
+- **Status (2026-12-16):** Resolve path verified in unit test. Not a full maintenance-module claim. Platform maintenance mode stays enabled.
 - **Dependencies:** —
 - **Priority:** P1
 - **Acceptance criteria:** Scenario 6 request→resolved works on demo data.
@@ -513,6 +519,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-57 — Portfolio and occupant management verification
 
 - **Description:** **Verify** modules 01/02 against existing Implemented/Partial paths (do **not** reclassify working create-tenant/lease/portfolio hierarchy as Missing). Confirm acceptance seed + occupant flows meet Core script with NHO-37 attributes. Corporate occupants/guarantors remain Outside per matrix unless Marc expands.
+- **Status (2026-12-16):** Verification recorded in `14-PHASE5_AUDIT.md`. No rebuild. Manual acceptance still open.
 - **Dependencies:** NHO-37
 - **Priority:** P1
 - **Acceptance criteria:** Verification checklist signed; gaps are only evidenced Partials/Outside items; no unjustified Missing labels.
@@ -522,6 +529,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-60 — Retention, deletion, portability (technical)
 
 - **Description:** Verify/adjust **technical** retention, deletion, and portability mechanisms (REQ-IO-03). Not legal compliance. Portability aligns with NHO-47 export; do not build a separate legal-DPA product.
+- **Status (2026-12-18):** Landlord `POST /api/profile/delete` now fails closed with HTTP 409 before any organization or finance delete and before auth-user removal. Security and finance approved that safeguard. Tenant grace deletion is unchanged. The permanent plan in `runbooks/phase5-account-deletion-remediation.md` is not approved to implement.
 - **Dependencies:** NHO-0; complements NHO-47
 - **Priority:** P2 (explicit pilot knowledge mentions retention/deletion; not a ten-scenario blocker alone)
 - **Acceptance criteria:** Documented mechanisms; destructive org wipe risks noted; portability path identified (export); gaps logged vs Legal/ops.

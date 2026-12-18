@@ -8,6 +8,8 @@ import type {
   MaintenanceTimelineEvent
 } from "@hhousing/domain";
 import { logOperatorAuditEvent } from "../audit-log";
+import { extractStorageObjectPath, MAINTENANCE_PHOTOS_BUCKET } from "../../lib/storage/documents-storage-paths";
+import { isOrganizationScopedMaintenancePhoto } from "../../lib/storage/maintenance-photo-scope";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 
@@ -90,6 +92,16 @@ export function parsePhotoUrls(value: unknown): { ok: true; urls: string[] } | {
   }
 
   return { ok: true, urls };
+}
+
+export function organizationScopedPhotoError(urls: string[], organizationId: string): string | null {
+  for (const url of urls) {
+    const objectPath = extractStorageObjectPath(url, MAINTENANCE_PHOTOS_BUCKET);
+    if (!objectPath || !isOrganizationScopedMaintenancePhoto(objectPath, organizationId)) {
+      return "Chaque photo doit être un fichier de cette organisation.";
+    }
+  }
+  return null;
 }
 
 function assertTextLength(title: string, description: string): string | null {
@@ -210,6 +222,10 @@ export async function createOperatorMaintenanceRequest(
   const photos = parsePhotoUrls(raw?.photoUrls);
   if (!photos.ok) {
     return failure(400, "VALIDATION_ERROR", photos.error);
+  }
+  const photoScope = organizationScopedPhotoError(photos.urls, sessionResult.data.organizationId);
+  if (photoScope !== null) {
+    return failure(400, "VALIDATION_ERROR", photoScope);
   }
 
   const created = await deps.repository.createMaintenanceRequest({
@@ -385,6 +401,10 @@ export async function createTenantMaintenanceRequest(
   const photos = parsePhotoUrls(raw.photoUrls);
   if (!photos.ok) {
     return failure(400, "VALIDATION_ERROR", photos.error);
+  }
+  const photoScope = organizationScopedPhotoError(photos.urls, actor.organizationId);
+  if (photoScope !== null) {
+    return failure(400, "VALIDATION_ERROR", photoScope);
   }
 
   const lease = await deps.leaseRepository.getCurrentLeaseByTenantAuthUserId(

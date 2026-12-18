@@ -79,7 +79,7 @@ describe("POST /api/mobile/messages/conversations/[id]/messages", () => {
     expect((await response.json()).code).toBe("UNAUTHORIZED");
   });
 
-  it("sends tenant message", async () => {
+  it("keeps tenant send disabled", async () => {
     extractTenantSessionFromRequestMock.mockResolvedValue({
       success: true,
       data: {
@@ -118,9 +118,8 @@ describe("POST /api/mobile/messages/conversations/[id]/messages", () => {
       { params: Promise.resolve({ id: "conv-1" }) }
     );
 
-    expect(response.status).toBe(201);
-    const json = await response.json();
-    expect(json.success).toBe(true);
-    expect(json.data.message.senderSide).toBe("tenant");
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("FEATURE_DISABLED");
+    expect(sendTenantMessageMock).not.toHaveBeenCalled();
   });
 });

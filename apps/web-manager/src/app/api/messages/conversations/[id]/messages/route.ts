@@ -3,6 +3,7 @@ import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../..
 import { rejectIfApiPathModuleNotEntitled } from "../../../../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../../../../auth/session-adapter";
 import { getScopedPortfolioData } from "../../../../../../lib/operator-scope-portfolio";
+import { rejectIfV1FeatureDeferred } from "../../../../../../lib/v1-deferred-feature-guard";
 import {
   createId,
   createMessageRepo,
@@ -29,6 +30,12 @@ export async function POST(request: Request, { params }: RouteParams): Promise<R
   if (entitlementDenied) {
     return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
+
+  const deferred = rejectIfV1FeatureDeferred("messaging");
+  if (deferred !== null) {
+    return jsonResponse(403, deferred);
+  }
+
   const messageRepo = createMessageRepo();
 
   let body: unknown;

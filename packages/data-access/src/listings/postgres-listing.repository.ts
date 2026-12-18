@@ -64,6 +64,7 @@ interface PropertyRow extends QueryResultRow {
   property_country_code: string;
   property_management_context: PropertyManagementContext;
   property_type: "single_unit" | "multi_unit";
+  property_use_class?: "residential" | "mixed_use" | null;
   property_year_built: number | null;
   property_photo_urls: string[];
   property_client_id: string | null;
@@ -77,6 +78,7 @@ interface UnitRow extends QueryResultRow {
   unit_organization_id: string;
   unit_property_id: string;
   unit_number: string;
+  unit_use_class?: "residential" | "retail" | null;
   unit_monthly_rent_amount: string | number;
   unit_deposit_amount: string | number;
   unit_currency_code: string;
@@ -250,6 +252,7 @@ function mapProperty(row: PropertyRow): Property {
     countryCode: row.property_country_code,
     managementContext: row.property_management_context,
     propertyType: row.property_type,
+    useClass: row.property_use_class === "mixed_use" ? "mixed_use" : "residential",
     yearBuilt: row.property_year_built,
     photoUrls: row.property_photo_urls,
     ownerId,
@@ -268,6 +271,7 @@ function mapUnit(row: UnitRow): Unit {
     organizationId: row.unit_organization_id,
     propertyId: row.unit_property_id,
     unitNumber: row.unit_number,
+    useClass: row.unit_use_class === "retail" ? "retail" : "residential",
     monthlyRentAmount: toNumber(row.unit_monthly_rent_amount),
     depositAmount: toNumber(row.unit_deposit_amount),
     currencyCode: row.unit_currency_code,

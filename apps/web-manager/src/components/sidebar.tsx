@@ -105,7 +105,8 @@ export default function Sidebar({
       items: [
         { href: "/dashboard/maintenance", label: "Maintenance", icon: "maintenance", badgeCount: badgeCounts.maintenance },
         { href: "/dashboard/prestataires", label: "Artisans et services", icon: "team" },
-        { href: "/dashboard/documents", label: "Documents", icon: "documents" }
+        { href: "/dashboard/documents", label: "Documents", icon: "documents" },
+        { href: "/dashboard/messages", label: "Messages", icon: "messages" }
       ]
     },
     {

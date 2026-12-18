@@ -1,4 +1,4 @@
-import type { Organization, Owner, OwnerType, Property, PropertyManagementContext, PropertyType, Unit } from "@hhousing/domain";
+import type { Organization, Owner, OwnerType, Property, PropertyManagementContext, PropertyType, PropertyUseClass, Unit, UnitUseClass } from "@hhousing/domain";
 
 export interface CreateOrganizationRecordInput {
   id: string;
@@ -37,6 +37,7 @@ export interface CreatePropertyRecordInput {
   photoUrls: string[];
   ownerName: string;
   ownerType: OwnerType;
+  useClass?: PropertyUseClass;
 }
 
 export interface CreateOwnerRecordInput {
@@ -86,6 +87,7 @@ export interface CreateUnitRecordInput {
   sizeSqm: number | null;
   amenities: string[];
   features: string[];
+  useClass?: UnitUseClass;
 }
 
 export interface CreatePropertyWithUnitsRecordInput {
@@ -103,6 +105,7 @@ export interface UpdatePropertyRecordInput {
   ownerId: string;
   ownerName: string;
   ownerType: OwnerType;
+  useClass?: PropertyUseClass;
 }
 
 export interface ListPropertiesWithUnitsFilter {
@@ -119,6 +122,7 @@ export interface UpdateUnitRecordInput {
   monthlyRentAmount: number;
   currencyCode: string;
   status: "vacant" | "occupied" | "inactive";
+  useClass?: UnitUseClass;
 }
 
 export interface PropertyWithUnitsRecord {

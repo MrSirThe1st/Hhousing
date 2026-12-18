@@ -4,7 +4,8 @@ import type { MaintenanceRequestRepository } from "@hhousing/data-access";
 import {
   createOperatorMaintenanceRequest,
   createTenantMaintenanceRequest,
-  toTenantMaintenanceView
+  toTenantMaintenanceView,
+  updateOperatorMaintenanceRequest
 } from "./maintenance-request";
 
 function sampleRequest(overrides: Partial<MaintenanceRequest> = {}): MaintenanceRequest {
@@ -54,7 +55,7 @@ describe("maintenance requests", () => {
         title: "Fuite",
         description: "Sous l'évier",
         priority: "urgent",
-        photoUrls: ["https://cdn.example.com/leak.jpg"]
+        photoUrls: ["org-1/maintenance/user-1/1710000000-abc.jpg"]
       },
       {
         repository,
@@ -70,7 +71,7 @@ describe("maintenance requests", () => {
     expect(result.status).toBe(201);
     expect(stored.current?.unitId).toBe("unit-9");
     expect(stored.current?.tenantId).toBe("tenant-9");
-    expect(stored.current?.photoUrls).toEqual(["https://cdn.example.com/leak.jpg"]);
+    expect(stored.current?.photoUrls).toEqual(["org-1/maintenance/user-1/1710000000-abc.jpg"]);
   });
 
   it("rejects a tenant request when there is no lease", async () => {
@@ -90,6 +91,23 @@ describe("maintenance requests", () => {
 
     expect(result.status).toBe(409);
     expect(result.body.success).toBe(false);
+  });
+
+  it("rejects a user-scoped photo even when that user belongs to the organization", async () => {
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-shared", organizationId: "org-1" },
+      { title: "Fuite", description: "Sous l'évier", photoUrls: ["user-shared/1710000000-abc.jpg"] },
+      {
+        repository: {} as MaintenanceRequestRepository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+    expect(result.status).toBe(400);
   });
 
   it("rejects a photo that is neither https nor an object path", async () => {
@@ -117,7 +135,7 @@ describe("maintenance requests", () => {
       {
         title: "Fuite",
         description: "Sous l'évier",
-        photoUrls: ["user-1/1710000000-abc.jpg"]
+        photoUrls: ["org-1/maintenance/user-1/1710000000-abc.jpg"]
       },
       {
         repository: {
@@ -148,7 +166,61 @@ describe("maintenance requests", () => {
     );
 
     expect(result.status).toBe(201);
-    expect(stored.current?.photoUrls).toEqual(["user-1/1710000000-abc.jpg"]);
+    expect(stored.current?.photoUrls).toEqual(["org-1/maintenance/user-1/1710000000-abc.jpg"]);
+  });
+
+  it("resolves an operator request and records resolvedAt", async () => {
+    const updated = sampleRequest({
+      status: "resolved",
+      resolutionNotes: "Joint remplacé",
+      resolvedAt: "2026-12-16T12:00:00.000Z"
+    });
+    const updatedInput: { status?: string } = {};
+    const repository = {
+      getMaintenanceRequestById: async () => sampleRequest(),
+      updateMaintenanceRequest: async (input: { status?: string }) => {
+        updatedInput.status = input.status;
+        return updated;
+      },
+      listMaintenanceRequestTimeline: async () => []
+    } as unknown as MaintenanceRequestRepository;
+    const result = await updateOperatorMaintenanceRequest(
+      {
+        session: {
+          userId: "user-1",
+          role: "landlord",
+          organizationId: "org-1",
+          capabilities: { canOwnProperties: true },
+          memberships: [
+            {
+              id: "mem-1",
+              userId: "user-1",
+              organizationId: "org-1",
+              organizationName: "Org One",
+              role: "landlord",
+              status: "active",
+              capabilities: { canOwnProperties: true },
+              createdAtIso: "2026-01-01T00:00:00.000Z"
+            }
+          ]
+        },
+        requestId: "mnt_1",
+        body: { status: "resolved", resolutionNotes: "Joint remplacé" },
+        unitAllowed: () => true
+      },
+      {
+        repository,
+        teamFunctionsRepository: { listMemberFunctions: async () => [] },
+        createId: () => "evt_1"
+      }
+    );
+    expect(result.status).toBe(200);
+    if (!result.body.success) {
+      throw new Error(result.body.error);
+    }
+    expect(result.body.data.status).toBe("resolved");
+    expect(result.body.data.resolvedAt).toBe("2026-12-16T12:00:00.000Z");
+    expect(updatedInput.status).toBe("resolved");
   });
 
   it("rejects an operator request for a unit outside the portfolio", async () => {

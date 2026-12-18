@@ -119,7 +119,8 @@ export async function createUnit(
       bathroomCount: parsed.data.bathroomCount ?? null,
       sizeSqm: parsed.data.sizeSqm ?? null,
       amenities: parsed.data.amenities ?? [],
-      features: parsed.data.features ?? []
+      features: parsed.data.features ?? [],
+      useClass: parsed.data.useClass
     });
   } catch (error) {
     if (error instanceof Error && error.message.includes("SINGLE_UNIT_PROPERTY_ALREADY_HAS_UNIT")) {

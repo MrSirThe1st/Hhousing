@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
 
-  const deferred = rejectIfV1FeatureDeferred("messaging");
+  const deferred = rejectIfV1FeatureDeferred("tenantMessaging");
   if (deferred !== null) {
     return jsonResponse(403, deferred);
   }

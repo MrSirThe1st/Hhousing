@@ -4,6 +4,9 @@ export type PropertyManagementContext = "owned" | "managed";
 
 export type PropertyType = "single_unit" | "multi_unit";
 
+/** Building use. `mixed_use` is a residential building with ground-floor retail. Not a commercial lease product. */
+export type PropertyUseClass = "residential" | "mixed_use";
+
 export type PropertyOwnerType = "organization" | "client";
 
 export interface Property {
@@ -14,6 +17,7 @@ export interface Property {
   city: string;
   countryCode: string;
   propertyType: PropertyType;
+  useClass: PropertyUseClass;
   yearBuilt: number | null;
   photoUrls: string[];
   ownerId: string;

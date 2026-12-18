@@ -1,3 +1,4 @@
+import { landlordAccountDeletionDecision } from "../../../../api/profile/landlord-deletion-guard";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { createClient } from "@supabase/supabase-js";
 import { Pool } from "pg";
@@ -32,6 +33,14 @@ export async function POST(): Promise<Response> {
     );
 
     const organizationIdsToDelete = membershipsResult.rows.map((row) => row.organization_id);
+    if (landlordAccountDeletionDecision(organizationIdsToDelete.length) === "refuse") {
+      await client.query("ROLLBACK");
+      return jsonResponse(409, {
+        success: false,
+        code: "ACCOUNT_DELETION_UNAVAILABLE",
+        error: "La suppression du compte bailleur est temporairement indisponible. Les organisations et les écritures financières sont conservées."
+      });
+    }
 
     for (const orgId of organizationIdsToDelete) {
       // applications, ledger entries, inspections, move-out child items

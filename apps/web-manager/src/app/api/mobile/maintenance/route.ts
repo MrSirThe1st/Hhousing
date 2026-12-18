@@ -35,7 +35,7 @@ export async function GET(request: Request): Promise<Response> {
       const requests = await Promise.all(
         result.body.data.requests.map(async (item) => ({
           ...item,
-          photoUrls: await resolveAccessibleMaintenancePhotoUrls(item.photoUrls)
+          photoUrls: await resolveAccessibleMaintenancePhotoUrls(item.photoUrls, access.data.organizationId)
         }))
       );
       return jsonResponse(200, { success: true, data: { requests } }, request);
@@ -89,7 +89,7 @@ export async function POST(request: Request): Promise<Response> {
           success: true,
           data: {
             ...result.body.data,
-            photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls)
+            photoUrls: await resolveAccessibleMaintenancePhotoUrls(result.body.data.photoUrls, access.data.organizationId)
           }
         },
         request

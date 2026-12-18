@@ -4,16 +4,18 @@
  * `true` means the feature is deferred for V1: keep code/tables, but do not
  * expose it in navigation or execute it on the active V1 data path.
  *
- * Re-enabling later is an intentional product reintegration (UX + perf +
- * data-layer review), not a flip-and-ship toggle.
+ * Tasks, calendar, and operator messaging are re-enabled for the Core pilot
+ * operator web path. The tenant mobile inbox stays deferred. Audit stays
+ * deferred. This is an intentional product reintegration, not a flip-and-ship toggle.
  */
 
 export const V1_DEFERRED_FEATURES = {
   audit: true,
   expenses: false,
   reports: false,
-  tasksCalendar: true,
-  messaging: true,
+  tasksCalendar: false,
+  messaging: false,
+  tenantMessaging: true,
   maintenance: false
 } as const;
 
