@@ -77,6 +77,22 @@ export default function RevenuesLedgerTable({
               </p>
             </div>
           )
+        },
+        {
+          header: "Change historique",
+          render: (entry) => (
+            <span className="text-xs text-slate-600">
+              {entry.originalAmount !== null && entry.originalCurrencyCode
+                ? `${entry.originalAmount.toLocaleString("fr-FR")} ${entry.originalCurrencyCode}`
+                : "—"}
+              {entry.appliedRate !== null ? ` · taux ${entry.appliedRate}` : ""}
+              {entry.convertedAmount !== null ? ` · converti ${entry.convertedAmount.toLocaleString("fr-FR")}` : ""}
+              {entry.rateSelectedAtIso ? ` · ${entry.rateSelectedAtIso}` : ""}
+              {entry.invoiceRemainingAmount !== null && entry.invoiceCurrencyCode
+                ? ` · reste ${entry.invoiceRemainingAmount.toLocaleString("fr-FR")} ${entry.invoiceCurrencyCode}`
+                : ""}
+            </span>
+          )
         }
       ]}
       renderMobileCard={(entry) => (

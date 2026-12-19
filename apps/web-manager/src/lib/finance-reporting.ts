@@ -1,44 +1,31 @@
-import type { MembershipAuthSession } from "@hhousing/api-contracts";
-import type { Expense, ExpenseCategory, Payment } from "@hhousing/domain";
-import { type ScopedPortfolioData } from "./operator-scope-portfolio";
+import { subtractCurrencyTotals as subtractDomainCurrencyTotals } from "@hhousing/domain";
+import type { ExpenseCategory } from "@hhousing/domain";
 import { getNow } from "./time";
 import type {
   CurrencyTotal,
   ExpenseDataset,
-  ExpenseLedgerEntry,
-  FinanceNetMonthlyBucket,
   FinanceFilters,
-  FinanceMonthlyBucket,
-  FinancePropertyOption,
+  FinanceNetMonthlyBucket,
   PropertyFinanceSummary,
-  PropertyExpenseSummary,
-  PropertyRevenueSummary,
-  RevenueDataset,
-  RevenueLedgerEntry
+  RevenueDataset
 } from "./finance-reporting.types";
-
-const GENERAL_EXPENSE_BUCKET_LABEL = "Organisation générale";
+import type { LoadedFinancialStatement } from "@hhousing/data-access";
+import type { ReportingCurrencyConversion } from "@hhousing/domain";
 
 function isIsoDate(value: string | undefined): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-function startOfMonthMonthsAgo(monthsAgo: number): string {
-  const today = getNow();
-  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsAgo, 1))
+function startOfMonthMonthsAgo(monthsAgo: number, now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1))
     .toISOString()
     .slice(0, 10);
 }
 
-function endOfCurrentMonth(): string {
-  const today = getNow();
-  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0))
+function endOfCurrentMonth(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
     .toISOString()
     .slice(0, 10);
-}
-
-function addAmount(summary: Map<string, number>, currencyCode: string, amount: number): void {
-  summary.set(currencyCode, (summary.get(currencyCode) ?? 0) + amount);
 }
 
 function toCurrencyTotals(summary: Map<string, number>): CurrencyTotal[] {
@@ -58,37 +45,24 @@ function formatMonthLabel(month: string): string {
   }).format(new Date(Date.UTC(year, monthIndex, 1)));
 }
 
-function getPropertyOptions(scopedPortfolio: ScopedPortfolioData): FinancePropertyOption[] {
-  return scopedPortfolio.properties
-    .map((item) => ({ id: item.property.id, name: item.property.name }))
-    .sort((left, right) => left.name.localeCompare(right.name, "fr"));
-}
-
-function getPropertyUnitOptions(scopedPortfolio: ScopedPortfolioData): ExpenseDataset["propertyUnitOptions"] {
-  return scopedPortfolio.properties
-    .map((item) => ({
-      propertyId: item.property.id,
-      propertyName: item.property.name,
-      units: item.units
-        .map((unit) => ({ id: unit.id, label: unit.unitNumber }))
-        .sort((left, right) => left.label.localeCompare(right.label, "fr"))
-    }))
-    .sort((left, right) => left.propertyName.localeCompare(right.propertyName, "fr"));
-}
-
-export function normalizeFinanceFilters(searchParams: Record<string, string | string[] | undefined> | undefined): FinanceFilters {
+export function normalizeFinanceFilters(
+  searchParams: Record<string, string | string[] | undefined> | undefined,
+  now: Date = getNow()
+): FinanceFilters {
   const propertyValue = searchParams?.propertyId;
+  const ownerValue = searchParams?.ownerId;
   const fromValue = searchParams?.from;
   const toValue = searchParams?.to;
   const propertyId = typeof propertyValue === "string" && propertyValue.trim().length > 0 ? propertyValue : null;
-  const from = typeof fromValue === "string" && isIsoDate(fromValue) ? fromValue : startOfMonthMonthsAgo(11);
-  const to = typeof toValue === "string" && isIsoDate(toValue) ? toValue : endOfCurrentMonth();
+  const ownerId = typeof ownerValue === "string" && ownerValue.trim().length > 0 ? ownerValue : null;
+  const from = typeof fromValue === "string" && isIsoDate(fromValue) ? fromValue : startOfMonthMonthsAgo(11, now);
+  const to = typeof toValue === "string" && isIsoDate(toValue) ? toValue : endOfCurrentMonth(now);
 
   if (from <= to) {
-    return { propertyId, from, to };
+    return { propertyId, ownerId, from, to };
   }
 
-  return { propertyId, from: to, to: from };
+  return { propertyId, ownerId, from: to, to: from };
 }
 
 export function formatCurrencySummary(totals: CurrencyTotal[]): string {
@@ -141,6 +115,9 @@ export function buildFinanceQueryString(
   if (filters.propertyId) {
     params.set("propertyId", filters.propertyId);
   }
+  if (filters.ownerId) {
+    params.set("ownerId", filters.ownerId);
+  }
 
   params.set("from", filters.from);
   params.set("to", filters.to);
@@ -157,17 +134,7 @@ export function buildFinanceQueryString(
 }
 
 export function subtractCurrencyTotals(minuend: CurrencyTotal[], subtrahend: CurrencyTotal[]): CurrencyTotal[] {
-  const result = new Map<string, number>();
-
-  for (const item of minuend) {
-    result.set(item.currencyCode, item.amount);
-  }
-
-  for (const item of subtrahend) {
-    result.set(item.currencyCode, (result.get(item.currencyCode) ?? 0) - item.amount);
-  }
-
-  return toCurrencyTotals(result).filter((item) => item.amount !== 0);
+  return subtractDomainCurrencyTotals(minuend, subtrahend);
 }
 
 function toTotalsMap(totals: CurrencyTotal[]): Map<string, number> {
@@ -216,7 +183,7 @@ export function buildPropertyFinanceSummary(
 
       return {
         propertyId,
-        propertyName: revenue?.propertyName ?? expense?.propertyName ?? GENERAL_EXPENSE_BUCKET_LABEL,
+        propertyName: revenue?.propertyName ?? expense?.propertyName ?? "Organisation générale",
         paymentCount: revenue?.paymentCount ?? 0,
         expenseCount: expense?.expenseCount ?? 0,
         revenueTotals: revenue?.totals ?? [],
@@ -240,9 +207,49 @@ function escapeCsvCell(value: string | number | null): string {
   return `"${text.replace(/\"/g, '""')}"`;
 }
 
+const FINANCE_CSV_WIDTH = 20;
+
+function csvLine(cells: Array<string | number | null>): string {
+  const padded = [...cells];
+  while (padded.length < FINANCE_CSV_WIDTH) {
+    padded.push("");
+  }
+  return padded.map((cell) => escapeCsvCell(cell)).join(",");
+}
+
+function pushCurrencyMetricRows(
+  lines: string[],
+  section: string,
+  scope: string,
+  label: string,
+  metric: string,
+  totals: CurrencyTotal[]
+): void {
+  if (totals.length === 0) {
+    lines.push(csvLine([section, scope, label, metric, "", 0]));
+    return;
+  }
+
+  for (const total of totals) {
+    lines.push(csvLine([section, scope, label, metric, total.currencyCode, total.amount]));
+  }
+}
+
+function pushConsolidatedMetric(
+  lines: string[],
+  label: string,
+  currency: string,
+  amount: number | null
+): void {
+  lines.push(csvLine(["summary", "portfolio", label, "consolidated", currency, amount ?? ""]));
+}
+
 export function buildFinanceReportCsv(
   revenueDataset: RevenueDataset,
-  expenseDataset: ExpenseDataset
+  expenseDataset: ExpenseDataset,
+  statement?: LoadedFinancialStatement,
+  reportingCurrency?: string,
+  reportingConversion?: ReportingCurrencyConversion
 ): string {
   const lines: string[] = [
     [
@@ -258,36 +265,123 @@ export function buildFinanceReportCsv(
       "category",
       "vendor",
       "payee",
-      "note"
+      "note",
+      "fx_original_amount",
+      "fx_original_currency",
+      "fx_applied_rate",
+      "fx_converted_amount",
+      "fx_rate_at",
+      "invoice_remaining",
+      "invoice_currency"
     ].join(",")
   ];
 
   const propertySummary = buildPropertyFinanceSummary(revenueDataset, expenseDataset);
   const monthlySummary = buildMonthlyNetBuckets(revenueDataset, expenseDataset);
 
-  const summaryRows = [
-    ["summary", "portfolio", "revenus", "total", formatCurrencySummary(revenueDataset.revenueTotals), "", "", "", "", "", "", "", ""],
-    ["summary", "portfolio", "depots_passif", "total", formatCurrencySummary(revenueDataset.depositLiabilityTotals), "", "", "", "", "", "", "", ""],
-    ["summary", "portfolio", "depenses", "total", formatCurrencySummary(expenseDataset.expenseTotals), "", "", "", "", "", "", "", ""],
-    [
+  if (reportingCurrency) {
+    lines.push(
+      csvLine([
+        "summary",
+        "portfolio",
+        "devise_reporting",
+        reportingConversion?.available ? "converted" : "unavailable",
+        reportingCurrency,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        reportingConversion?.available
+          ? `opening_as_of=${reportingConversion.openingAsOfDate};closing_as_of=${reportingConversion.closingAsOfDate}`
+          : "historical_rate_missing"
+      ])
+    );
+  }
+
+  if (reportingConversion) {
+    if (reportingConversion.available) {
+      pushConsolidatedMetric(lines, "revenus_consolides", reportingConversion.reportingCurrency, reportingConversion.collected);
+      pushConsolidatedMetric(lines, "depenses_consolidees", reportingConversion.reportingCurrency, reportingConversion.expenses);
+      pushConsolidatedMetric(
+        lines,
+        "performance_nette_consolidee",
+        reportingConversion.reportingCurrency,
+        reportingConversion.performanceNet
+      );
+      pushConsolidatedMetric(
+        lines,
+        "creances_ouverture_consolidees",
+        reportingConversion.reportingCurrency,
+        reportingConversion.receivableOpening
+      );
+      pushConsolidatedMetric(
+        lines,
+        "creances_cloture_consolidees",
+        reportingConversion.reportingCurrency,
+        reportingConversion.receivableClosing
+      );
+      pushConsolidatedMetric(
+        lines,
+        "cautions_ouverture_consolidees",
+        reportingConversion.reportingCurrency,
+        reportingConversion.depositsOpening
+      );
+      pushConsolidatedMetric(
+        lines,
+        "cautions_cloture_consolidees",
+        reportingConversion.reportingCurrency,
+        reportingConversion.depositsClosing
+      );
+    } else {
+      lines.push(
+        csvLine([
+          "summary",
+          "portfolio",
+          "consolidation",
+          "unavailable",
+          reportingCurrency ?? reportingConversion.reportingCurrency,
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "historical_rate_missing"
+        ])
+      );
+    }
+  }
+
+  pushCurrencyMetricRows(lines, "summary", "portfolio", "revenus", "total", revenueDataset.revenueTotals);
+  pushCurrencyMetricRows(lines, "summary", "portfolio", "depenses", "total", expenseDataset.expenseTotals);
+  pushCurrencyMetricRows(
+    lines,
+    "summary",
+    "portfolio",
+    "performance_nette",
+    "total",
+    statement?.performanceNet ?? subtractCurrencyTotals(revenueDataset.revenueTotals, expenseDataset.expenseTotals)
+  );
+  if (statement) {
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "creances_ouverture", "total", statement.receivable.opening);
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "creances_cloture", "total", statement.receivable.closing);
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "cautions_ouverture", "total", statement.deposits.opening);
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "cautions_recues", "total", statement.deposits.periodCredits);
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "cautions_remboursees", "total", statement.deposits.periodDebits);
+    pushCurrencyMetricRows(lines, "summary", "portfolio", "cautions_cloture", "total", statement.deposits.closing);
+  } else {
+    pushCurrencyMetricRows(
+      lines,
       "summary",
       "portfolio",
-      "net",
+      "cautions_recues_periode",
       "total",
-      formatCurrencySummary(subtractCurrencyTotals(revenueDataset.revenueTotals, expenseDataset.expenseTotals)),
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
-    ]
-  ];
-
-  for (const row of summaryRows) {
-    lines.push(row.map((cell) => escapeCsvCell(cell)).join(","));
+      revenueDataset.depositIntakeTotals ?? revenueDataset.depositLiabilityTotals
+    );
   }
 
   for (const month of monthlySummary) {
@@ -302,51 +396,9 @@ export function buildFinanceReportCsv(
     const netMap = toTotalsMap(month.netTotals);
 
     for (const currencyCode of totalsByCurrency) {
-      lines.push([
-        "monthly",
-        month.month,
-        month.label,
-        "revenus",
-        currencyCode,
-        revenueMap.get(currencyCode) ?? 0,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
-      lines.push([
-        "monthly",
-        month.month,
-        month.label,
-        "depenses",
-        currencyCode,
-        expenseMap.get(currencyCode) ?? 0,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
-      lines.push([
-        "monthly",
-        month.month,
-        month.label,
-        "net",
-        currencyCode,
-        netMap.get(currencyCode) ?? 0,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
+      lines.push(csvLine(["monthly", month.month, month.label, "revenus", currencyCode, revenueMap.get(currencyCode) ?? 0]));
+      lines.push(csvLine(["monthly", month.month, month.label, "depenses", currencyCode, expenseMap.get(currencyCode) ?? 0]));
+      lines.push(csvLine(["monthly", month.month, month.label, "performance_nette", currencyCode, netMap.get(currencyCode) ?? 0]));
     }
   }
 
@@ -362,56 +414,14 @@ export function buildFinanceReportCsv(
     const netMap = toTotalsMap(property.netTotals);
 
     for (const currencyCode of totalsByCurrency) {
-      lines.push([
-        "property",
-        property.propertyId ?? "general",
-        property.propertyName,
-        "revenus",
-        currencyCode,
-        revenueMap.get(currencyCode) ?? 0,
-        property.paymentCount,
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
-      lines.push([
-        "property",
-        property.propertyId ?? "general",
-        property.propertyName,
-        "depenses",
-        currencyCode,
-        expenseMap.get(currencyCode) ?? 0,
-        property.expenseCount,
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
-      lines.push([
-        "property",
-        property.propertyId ?? "general",
-        property.propertyName,
-        "net",
-        currencyCode,
-        netMap.get(currencyCode) ?? 0,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        ""
-      ].map((cell) => escapeCsvCell(cell)).join(","));
+      lines.push(csvLine(["property", property.propertyId ?? "general", property.propertyName, "revenus", currencyCode, revenueMap.get(currencyCode) ?? 0, property.paymentCount]));
+      lines.push(csvLine(["property", property.propertyId ?? "general", property.propertyName, "depenses", currencyCode, expenseMap.get(currencyCode) ?? 0, property.expenseCount]));
+      lines.push(csvLine(["property", property.propertyId ?? "general", property.propertyName, "performance_nette", currencyCode, netMap.get(currencyCode) ?? 0]));
     }
   }
 
   for (const payment of revenueDataset.ledger) {
-    lines.push([
+    lines.push(csvLine([
       "revenue_ledger",
       payment.propertyId ?? "unmapped",
       payment.propertyName,
@@ -424,12 +434,19 @@ export function buildFinanceReportCsv(
       "",
       "",
       payment.tenantName,
-      payment.note
-    ].map((cell) => escapeCsvCell(cell)).join(","));
+      [payment.fxMismatch ? "fx_mismatch" : null, payment.note].filter((value): value is string => Boolean(value)).join(" | "),
+      payment.originalAmount,
+      payment.originalCurrencyCode,
+      payment.appliedRate,
+      payment.convertedAmount,
+      payment.rateSelectedAtIso,
+      payment.invoiceRemainingAmount,
+      payment.invoiceCurrencyCode
+    ]));
   }
 
   for (const expense of expenseDataset.ledger) {
-    lines.push([
+    lines.push(csvLine([
       "expense_ledger",
       expense.propertyId ?? "general",
       expense.propertyName,
@@ -443,229 +460,10 @@ export function buildFinanceReportCsv(
       expense.vendorName,
       expense.payeeName,
       expense.note
-    ].map((cell) => escapeCsvCell(cell)).join(","));
+    ]));
   }
 
   return lines.join("\n");
 }
 
-/**
- * @deprecated Full-table finance loader. Do not use on UI paths.
- * Prefer loadExpensesPageData / loadRevenuesPageData / loadReportsPageData / loadFinanceExportDatasets.
- */
-export async function loadScopedFinanceData(
-  session: MembershipAuthSession
-): Promise<{ payments: Payment[]; expenses: Expense[]; scopedPortfolio: ScopedPortfolioData }> {
-  throw new Error(
-    "loadScopedFinanceData is removed from UI paths. Use SQL aggregate + paginated loaders instead."
-  );
-}
-
-/**
- * @deprecated Prefer loadRevenuesPageData.
- */
-export async function loadScopedPayments(session: MembershipAuthSession): Promise<{ payments: Payment[]; scopedPortfolio: ScopedPortfolioData }> {
-  throw new Error(
-    "loadScopedPayments is removed from UI paths. Use loadRevenuesPageData instead."
-  );
-}
-
-export function buildRevenueDataset(
-  payments: Payment[],
-  scopedPortfolio: ScopedPortfolioData,
-  filters: FinanceFilters
-): RevenueDataset {
-  const propertyOptions = getPropertyOptions(scopedPortfolio);
-
-  const propertyByUnitId = new Map(
-    scopedPortfolio.properties.flatMap((item) => item.units.map((unit) => [unit.id, {
-      propertyId: item.property.id,
-      propertyName: item.property.name,
-      unitNumber: unit.unitNumber
-    }]))
-  );
-  const leaseById = new Map(scopedPortfolio.leases.map((lease) => [lease.id, lease]));
-
-  const paidLedger: RevenueLedgerEntry[] = payments
-    .filter((payment) => payment.status === "paid" && payment.paidDate !== null)
-    .map((payment) => {
-      const lease = leaseById.get(payment.leaseId);
-      const propertyUnit = lease ? propertyByUnitId.get(lease.unitId) : undefined;
-
-      return {
-        paymentId: payment.id,
-        propertyId: propertyUnit?.propertyId ?? null,
-        propertyName: propertyUnit?.propertyName ?? "Portefeuille hors mapping",
-        unitNumber: propertyUnit?.unitNumber ?? "-",
-        tenantName: lease?.tenantFullName ?? `Locataire ${payment.tenantId}`,
-        paidDate: payment.paidDate as string,
-        dueDate: payment.dueDate,
-        paymentKind: payment.paymentKind,
-        currencyCode: payment.currencyCode,
-        amount: payment.amount,
-        note: payment.note
-      };
-    })
-    .filter((entry) => entry.paidDate >= filters.from && entry.paidDate <= filters.to)
-    .filter((entry) => filters.propertyId === null || entry.propertyId === filters.propertyId)
-    .sort((left, right) => {
-      if (left.paidDate === right.paidDate) {
-        return right.amount - left.amount;
-      }
-
-      return right.paidDate.localeCompare(left.paidDate);
-    });
-
-  const depositLedger = paidLedger.filter((entry) => entry.paymentKind === "deposit");
-  const ledger = paidLedger.filter((entry) => entry.paymentKind !== "deposit");
-
-  const revenueSummary = new Map<string, number>();
-  const depositLiabilitySummary = new Map<string, number>();
-  const monthlySummary = new Map<string, Map<string, number>>();
-  const propertySummary = new Map<string, { propertyId: string; propertyName: string; paymentCount: number; totals: Map<string, number> }>();
-
-  for (const entry of ledger) {
-    addAmount(revenueSummary, entry.currencyCode, entry.amount);
-
-    const month = entry.paidDate.slice(0, 7);
-    const monthSummary = monthlySummary.get(month) ?? new Map<string, number>();
-    addAmount(monthSummary, entry.currencyCode, entry.amount);
-    monthlySummary.set(month, monthSummary);
-
-    if (entry.propertyId !== null) {
-      const propertyEntry = propertySummary.get(entry.propertyId) ?? {
-        propertyId: entry.propertyId,
-        propertyName: entry.propertyName,
-        paymentCount: 0,
-        totals: new Map<string, number>()
-      };
-      propertyEntry.paymentCount += 1;
-      addAmount(propertyEntry.totals, entry.currencyCode, entry.amount);
-      propertySummary.set(entry.propertyId, propertyEntry);
-    }
-  }
-
-  for (const entry of depositLedger) {
-    addAmount(depositLiabilitySummary, entry.currencyCode, entry.amount);
-  }
-
-  const monthlyRevenue: FinanceMonthlyBucket[] = [...monthlySummary.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([month, summary]) => ({
-      month,
-      label: formatMonthLabel(month),
-      totals: toCurrencyTotals(summary)
-    }));
-
-  const propertyRevenue: PropertyRevenueSummary[] = [...propertySummary.values()]
-    .map((item) => ({
-      propertyId: item.propertyId,
-      propertyName: item.propertyName,
-      paymentCount: item.paymentCount,
-      totals: toCurrencyTotals(item.totals)
-    }))
-    .sort((left, right) => left.propertyName.localeCompare(right.propertyName, "fr"));
-
-  return {
-    filters,
-    propertyOptions,
-    revenueTotals: toCurrencyTotals(revenueSummary),
-    depositLiabilityTotals: toCurrencyTotals(depositLiabilitySummary),
-    monthlyRevenue,
-    propertyRevenue,
-    ledger,
-    recordedPaymentCount: ledger.length,
-    recordedDepositCount: depositLedger.length
-  };
-}
-
-export function buildExpenseDataset(
-  expenses: Expense[],
-  scopedPortfolio: ScopedPortfolioData,
-  filters: FinanceFilters
-): ExpenseDataset {
-  const propertyOptions = getPropertyOptions(scopedPortfolio);
-  const propertyUnitOptions = getPropertyUnitOptions(scopedPortfolio);
-  const propertyById = new Map(scopedPortfolio.properties.map((item) => [item.property.id, item.property.name]));
-  const unitById = new Map(
-    scopedPortfolio.properties.flatMap((item) => item.units.map((unit) => [unit.id, unit.unitNumber]))
-  );
-
-  const ledger: ExpenseLedgerEntry[] = expenses
-    .map((expense) => ({
-      expenseId: expense.id,
-      propertyId: expense.propertyId,
-      propertyName: expense.propertyId ? propertyById.get(expense.propertyId) ?? GENERAL_EXPENSE_BUCKET_LABEL : GENERAL_EXPENSE_BUCKET_LABEL,
-      unitId: expense.unitId,
-      unitLabel: expense.unitId ? unitById.get(expense.unitId) ?? expense.unitId : null,
-      title: expense.title,
-      category: expense.category,
-      vendorName: expense.vendorName,
-      payeeName: expense.payeeName,
-      expenseDate: expense.expenseDate,
-      currencyCode: expense.currencyCode,
-      amount: expense.amount,
-      note: expense.note
-    }))
-    .filter((entry) => entry.expenseDate >= filters.from && entry.expenseDate <= filters.to)
-    .filter((entry) => filters.propertyId === null || entry.propertyId === filters.propertyId)
-    .sort((left, right) => {
-      if (left.expenseDate === right.expenseDate) {
-        return right.amount - left.amount;
-      }
-
-      return right.expenseDate.localeCompare(left.expenseDate);
-    });
-
-  const expenseSummary = new Map<string, number>();
-  const monthlySummary = new Map<string, Map<string, number>>();
-  const propertySummary = new Map<string, { propertyId: string | null; propertyName: string; expenseCount: number; totals: Map<string, number> }>();
-
-  for (const entry of ledger) {
-    addAmount(expenseSummary, entry.currencyCode, entry.amount);
-
-    const month = entry.expenseDate.slice(0, 7);
-    const monthSummary = monthlySummary.get(month) ?? new Map<string, number>();
-    addAmount(monthSummary, entry.currencyCode, entry.amount);
-    monthlySummary.set(month, monthSummary);
-
-    const propertyKey = entry.propertyId ?? "general";
-    const propertyEntry = propertySummary.get(propertyKey) ?? {
-      propertyId: entry.propertyId,
-      propertyName: entry.propertyName,
-      expenseCount: 0,
-      totals: new Map<string, number>()
-    };
-    propertyEntry.expenseCount += 1;
-    addAmount(propertyEntry.totals, entry.currencyCode, entry.amount);
-    propertySummary.set(propertyKey, propertyEntry);
-  }
-
-  const monthlyExpenses: FinanceMonthlyBucket[] = [...monthlySummary.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([month, summary]) => ({
-      month,
-      label: formatMonthLabel(month),
-      totals: toCurrencyTotals(summary)
-    }));
-
-  const propertyExpenses: PropertyExpenseSummary[] = [...propertySummary.values()]
-    .map((item) => ({
-      propertyId: item.propertyId,
-      propertyName: item.propertyName,
-      expenseCount: item.expenseCount,
-      totals: toCurrencyTotals(item.totals)
-    }))
-    .sort((left, right) => left.propertyName.localeCompare(right.propertyName, "fr"));
-
-  return {
-    filters,
-    propertyOptions,
-    propertyUnitOptions,
-    expenseTotals: toCurrencyTotals(expenseSummary),
-    monthlyExpenses,
-    propertyExpenses,
-    ledger,
-    recordedExpenseCount: ledger.length
-  };
-}
+export { toCurrencyTotals };

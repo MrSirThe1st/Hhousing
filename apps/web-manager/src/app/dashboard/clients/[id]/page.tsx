@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createPaymentRepo, createRepositoryFromEnv, createTenantLeaseRepo } from "../../../api/shared";
+import { createFinanceLedgerRepo, createRepositoryFromEnv, createTenantLeaseRepo } from "../../../api/shared";
 import ClientDetailActions from "./ClientDetailActions";
 import ClientPortfolioTable from "../../../../components/client-portfolio-table";
 import OwnerDocumentsSectionClient from "../../../../components/owner-documents-section-client";
@@ -39,12 +39,11 @@ export default async function ClientDetailPage(
   }
 
   const tenantLeaseRepo = createTenantLeaseRepo();
-  const [client, properties, leases, tenants, payments] = await Promise.all([
+  const [client, properties, leases, tenants] = await Promise.all([
     repoResult.data.getOwnerById(id, session.organizationId),
     repoResult.data.listPropertiesWithUnits(session.organizationId, { ownerId: id }),
     tenantLeaseRepo.listLeasesByOrganization(session.organizationId),
-    tenantLeaseRepo.listTenantsByOrganization(session.organizationId),
-    createPaymentRepo().listPayments({ organizationId: session.organizationId })
+    tenantLeaseRepo.listTenantsByOrganization(session.organizationId)
   ]);
 
   if (!client || client.ownerType !== "client") {
@@ -75,26 +74,40 @@ export default async function ClientDetailPage(
     .map((tenantId) => tenantsById.get(tenantId))
     .filter((tenant): tenant is NonNullable<typeof tenant> => tenant !== undefined)
     .sort((left, right) => left.fullName.localeCompare(right.fullName, "fr"));
-  const clientLeaseIds = new Set(clientLeases.map((lease) => lease.id));
-  const clientPayments = payments.filter((payment) => clientLeaseIds.has(payment.leaseId));
   const currentMonth = getNow().toISOString().slice(0, 7);
+  const monthStart = `${currentMonth}-01`;
+  const monthEnd = new Date(Date.UTC(getNow().getUTCFullYear(), getNow().getUTCMonth() + 1, 0))
+    .toISOString()
+    .slice(0, 10);
+  const today = getNow().toISOString().slice(0, 10);
+  const propertyIds = properties.map((item) => item.property.id);
+  const ledger = createFinanceLedgerRepo();
+  const [collectedSummary, receivableAsOf] = await Promise.all([
+    ledger.sumCollectedRevenue({
+      organizationId: session.organizationId,
+      from: monthStart,
+      to: monthEnd,
+      propertyIds,
+      includeOrgGeneralExpenses: false
+    }),
+    ledger.sumReceivableBalancesAsOf({
+      organizationId: session.organizationId,
+      asOf: today,
+      comparison: "lte",
+      propertyIds
+    })
+  ]);
 
   const monthlyExpected = new Map<string, number>();
-  const collectedThisMonth = new Map<string, number>();
-  const overdueBalance = new Map<string, number>();
+  const collectedThisMonth = new Map<string, number>(
+    collectedSummary.revenueTotals.map((item) => [item.currencyCode, item.amount])
+  );
+  const overdueBalance = new Map<string, number>(
+    receivableAsOf.map((item) => [item.currencyCode, item.amount])
+  );
 
   for (const lease of activeLeases) {
     addAmount(monthlyExpected, lease.currencyCode, lease.monthlyRentAmount);
-  }
-
-  for (const payment of clientPayments) {
-    if (payment.status === "paid" && payment.paidDate?.startsWith(currentMonth)) {
-      addAmount(collectedThisMonth, payment.currencyCode, payment.amount);
-    }
-
-    if (payment.status === "overdue") {
-      addAmount(overdueBalance, payment.currencyCode, payment.amount);
-    }
   }
 
   const recentTenantLeases = activeLeases
@@ -183,7 +196,7 @@ export default async function ClientDetailPage(
           <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(collectedThisMonth)}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">Solde en retard</p>
+          <p className="text-sm text-gray-500">Créances (grand livre)</p>
           <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(overdueBalance)}</p>
         </div>
       </div>

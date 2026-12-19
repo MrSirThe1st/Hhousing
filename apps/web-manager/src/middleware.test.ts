@@ -54,6 +54,24 @@ describe("middleware", () => {
     expect(response.headers.get("location")).toBe("http://localhost/login");
   });
 
+  it("redirects unauthenticated finance print to login", async () => {
+    getUserMock.mockResolvedValue({ data: { user: null } });
+
+    const request = new NextRequest("http://localhost/reports/finance/print");
+    const response = await middleware(request);
+
+    expect(response.headers.get("location")).toBe("http://localhost/login");
+  });
+
+  it("redirects unauthenticated owner statement print to login", async () => {
+    getUserMock.mockResolvedValue({ data: { user: null } });
+
+    const request = new NextRequest("http://localhost/owner-portal/reports/print");
+    const response = await middleware(request);
+
+    expect(response.headers.get("location")).toBe("http://localhost/login");
+  });
+
   it("redirects authenticated login access to dashboard", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "usr_1" } } });
 

@@ -323,6 +323,20 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  // Printable finance reports use the same operator gate as the dashboard.
+  if (pathname.startsWith("/reports")) {
+    if (user === null) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    if (await hasPlatformAdmin(user.id)) {
+      return NextResponse.redirect(new URL("/admin", request.url));
+    }
+    if (await hasResellerAdmin(user.id) && readWorkspaceModeFromRequest() !== "operator") {
+      return NextResponse.redirect(new URL("/reseller", request.url));
+    }
+    return response;
+  }
+
   // Dashboard: operators only (platform admins go to /admin)
   if (pathname.startsWith("/dashboard")) {
     if (user === null) {
@@ -348,7 +362,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
 
   // Owner portal dashboard: requires authenticated user with active owner access.
-  if (pathname.startsWith("/owner-portal/dashboard")) {
+  if (pathname.startsWith("/owner-portal/dashboard") || pathname.startsWith("/owner-portal/reports")) {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
@@ -424,6 +438,7 @@ export const config = {
     "/account/:path*",
     "/onboarding",
     "/dashboard/:path*",
+    "/reports/:path*",
     "/admin",
     "/admin/:path*",
     "/reseller",

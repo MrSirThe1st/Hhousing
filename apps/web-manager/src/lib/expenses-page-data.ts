@@ -1,4 +1,5 @@
 import { createExpenseRepo, createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { resolveManagerLedgerFilters } from "./load-manager-financial-report";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import type { ExpenseCategory } from "@hhousing/domain";
 import type {
@@ -7,6 +8,7 @@ import type {
   ExpenseLedgerEntry,
   FinanceFilters,
   FinanceMonthlyBucket,
+  FinanceOwnerOption,
   FinancePropertyOption,
   PropertyExpenseSummary
 } from "./finance-reporting.types";
@@ -31,6 +33,7 @@ function asExpenseCategory(value: string | null): ExpenseCategory {
 
 export type ExpensesPageData = ExpenseDataset & {
   nextCursor: string | null;
+  ownerOptions: FinanceOwnerOption[];
   editingExpense: ExpenseLedgerEntry | null;
   ledgerEmpty: boolean;
 };
@@ -56,17 +59,10 @@ export async function loadExpensesPageData(
     throw new Error(propertyRepo.error);
   }
 
-  const financeFilters = {
-    organizationId: session.organizationId,
-    from: filters.from,
-    to: filters.to,
-    propertyId: filters.propertyId
-  };
+  const scope = await resolveManagerLedgerFilters(session, filters);
+  const financeFilters = scope.ledgerFilters;
 
-  const [propertyOptions, propertyUnitOptions] = await Promise.all([
-    propertyRepo.data.listPropertyOptions(session.organizationId),
-    propertyRepo.data.listPropertyUnitOptions(session.organizationId)
-  ]);
+  const propertyUnitOptions = await propertyRepo.data.listPropertyUnitOptions(session.organizationId);
   const [summary, page] = await Promise.all([
     ledger.sumOperatingExpenses(financeFilters),
     ledger.listExpenseLedgerPage({
@@ -108,12 +104,12 @@ export async function loadExpensesPageData(
     totals: item.totals
   }));
 
-  const typedPropertyOptions: FinancePropertyOption[] = propertyOptions;
+  const typedPropertyOptions: FinancePropertyOption[] = scope.propertyOptions;
 
   let editingExpense: ExpenseLedgerEntry | null = null;
   if (editingExpenseRecord) {
     const propertyName =
-      propertyOptions.find((item) => item.id === editingExpenseRecord.propertyId)?.name ??
+      scope.propertyOptions.find((item) => item.id === editingExpenseRecord.propertyId)?.name ??
       "Organisation générale";
     const unitLabel =
       propertyUnitOptions
@@ -140,6 +136,7 @@ export async function loadExpensesPageData(
   return {
     filters,
     propertyOptions: typedPropertyOptions,
+    ownerOptions: scope.ownerOptions,
     propertyUnitOptions,
     expenseTotals,
     monthlyExpenses,

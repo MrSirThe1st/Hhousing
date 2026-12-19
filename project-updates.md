@@ -3,6 +3,24 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-19
+- Type: Feature (Phase 6 reporting, conversion gated, not deployed)
+- Description: Implemented approved NHO-54 ledger-primary financial reporting. Manager reports, owner portal, print, and CSV share posted-ledger statement totals. USD/CDF stay grouped. Reporting currency converts consolidated totals with historical rates and fails closed when a rate is missing. Owner dashboard charts convert posted rows at paid date. Print routes gained finances/`VIEW_PAYMENTS`/entitlement checks and the maintenance matcher. No migration was required. Maintenance stayed on. Orbit demonstration seed was not run. Phase 7 was not started.
+- Impact: domain statement and reporting-currency conversion; data-access as-of AR/deposit readers, `loadFinancialStatement`, and statement conversion; web-manager reports, owner portal, CSV/print, dashboard default currency, client-detail KPIs; `17-PHASE6_EVIDENCE.md`; `04-BACKLOG.md`. No deploy in this entry.
+- Tests: domain 63 passed; data-access 57 passed; lint and typecheck passed; web-manager 430 passed, 9 failed, 4 skipped (pre-existing grace-days and `cookies()` failures); build completed. Finance-auditor PASS WITH NOTES; security-auditor PASS WITH NOTES; QA CONDITIONAL GO. Local print routes rewrote to `/maintenance`; report export APIs returned 503.
+
+## 2026-12-19
+- Type: Feature (Phase 6 reporting, not deployed)
+- Description: Implemented approved NHO-54 ledger-primary financial reporting. Manager reports, owner portal, print, and CSV now share posted-ledger statement totals: collected income, expenses, performance net, opening/closing receivables, and deposit liabilities. USD/CDF stay grouped, reporting currency is a label, and collected detail shows historical settlement FX. Print routes gained finances/`VIEW_PAYMENTS`/entitlement checks and the maintenance matcher. No migration was required. Maintenance stayed on. Orbit demonstration seed was not run. Phase 7 was not started.
+- Impact: domain statement math; data-access as-of AR/deposit readers and `loadFinancialStatement`; web-manager reports, owner portal, CSV/print, dashboard default currency, client-detail KPIs; `17-PHASE6_EVIDENCE.md`; `04-BACKLOG.md`. No deploy.
+- Tests: domain 59 passed; data-access 55 passed; lint and typecheck passed; web-manager 430 passed, 9 failed, 4 skipped (pre-existing grace-days and `cookies()` failures); build completed. Finance-auditor PASS WITH NOTES; security-auditor PASS WITH NOTES; QA CONDITIONAL GO. Local print routes rewrote to `/maintenance`; report export APIs returned 503.
+
+## 2026-12-19
+- Type: Docs (Phase 6 audit, not implemented)
+- Description: Completed a read-only audit of NHO-54 and owner/manager financial reporting. Documented implemented, partial, missing, and defective paths; proposed a ledger-primary statement architecture; recorded finance-auditor PASS WITH NOTES; and wrote an approval-gated Phase 6 plan. Phase 4, 4B, and 5 acceptance items stay open and unverified. No code, migration, seed, or deploy.
+- Impact: `docs/partenership/nhood-orbit/16-PHASE6_AUDIT.md`; NHO-54 status note in `04-BACKLOG.md`. Maintenance mode left on. Orbit demonstration seed not run. Phase 7 not started.
+- Tests: `owner-portfolio-view.test.ts` 1 failed, 1 passed (stale paid-total expectation). No other suites run for this read-only audit.
+
+## 2026-12-19
 - Type: Fix + Deploy (Phase 5 smoke)
 - Description: Deployed `e15977c` so opening receivables with a null charge period settle by due-date month, deposits stay liabilities, finance writes force a read-write transaction, synthetic document URLs are withheld in the portability manifest, and a validated mobile Bearer bypass user can pass maintenance only on `/api/mobile`. Repeated the failed production smoke with maintenance still on. The Orbit demonstration seed was not run. Phase 6 was not started.
 - Impact: payment collection, CSV invoice keys, portability export, task-list errors, mobile maintenance gate, `0088` recorded in git; `15-PHASE5_EVIDENCE.md`; `14-PHASE5_AUDIT.md`; `04-BACKLOG.md`. Collection, export, Haraka tasks, and mobile bypass passed. `reseller3` messaging stayed 403. Authorized Orbit operator messaging was not signed in. Database password rotation remains a dashboard step.

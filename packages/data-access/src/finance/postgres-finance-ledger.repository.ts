@@ -16,9 +16,11 @@ import { getSharedPool } from "../pg-pool";
 import { readDatabaseEnv, type DatabaseEnvSource } from "../database/database-env";
 import type {
   FinanceLedgerRepository,
+  LedgerAsOfFilters,
   LedgerExpensePageRow,
   LedgerCurrencyTotal,
   LedgerMonthlyAggregate,
+  LedgerPeriodMovementTotals,
   LedgerPropertyAggregate,
   LedgerReportFilters,
   ListExpenseLedgerPageInput,
@@ -365,6 +367,12 @@ function buildPropertyLeaseJoinFilter(
     whereExtra += ` and pr.id = $${idx++}`;
     values.push(filters.propertyId);
   }
+  if (filters.propertyIds && filters.propertyIds.length > 0) {
+    whereExtra += ` and pr.id = any($${idx++}::text[])`;
+    values.push([...filters.propertyIds]);
+  } else if (filters.propertyIds && filters.propertyIds.length === 0) {
+    whereExtra += " and false";
+  }
   if (filters.leaseIds && filters.leaseIds.length > 0) {
     whereExtra += ` and fle.lease_id = any($${idx++}::text[])`;
     values.push([...filters.leaseIds]);
@@ -380,6 +388,86 @@ function toCurrencyTotals(rows: CurrencyAmountRow[]): LedgerCurrencyTotal[] {
     currencyCode: row.currency_code,
     amount: toNumber(row.amount)
   }));
+}
+
+function asOfOperator(comparison: LedgerAsOfFilters["comparison"]): "<" | "<=" {
+  return comparison === "lt" ? "<" : "<=";
+}
+
+function buildExpenseScopeFilter(
+  filters: Pick<
+    LedgerReportFilters,
+    "propertyId" | "propertyIds" | "includeOrgGeneralExpenses"
+  >,
+  startIndex: number
+): { whereExtra: string; values: unknown[]; nextIndex: number } {
+  const values: unknown[] = [];
+  let idx = startIndex;
+  let whereExtra = "";
+
+  if (filters.propertyId) {
+    whereExtra += ` and e.property_id = $${idx++}`;
+    values.push(filters.propertyId);
+  }
+  if (filters.propertyIds && filters.propertyIds.length > 0) {
+    whereExtra += ` and e.property_id = any($${idx++}::text[])`;
+    values.push([...filters.propertyIds]);
+  } else if (filters.propertyIds && filters.propertyIds.length === 0) {
+    whereExtra += " and false";
+  }
+  if (filters.includeOrgGeneralExpenses === false) {
+    whereExtra += " and e.property_id is not null";
+  }
+
+  return { whereExtra, values, nextIndex: idx };
+}
+
+function toIsoTimestamp(value: string | Date | null | undefined): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+async function sumAccountPeriodMovements(
+  client: FinanceLedgerQueryable,
+  accountCode: "tenant_receivable" | "deposit_liability",
+  filters: LedgerReportFilters
+): Promise<LedgerPeriodMovementTotals> {
+  requireOrganizationId(filters.organizationId);
+  const scope = buildPropertyLeaseJoinFilter(filters, 4);
+  const values: unknown[] = [filters.organizationId, filters.from, filters.to, ...scope.values];
+  const result = await client.query<{
+    currency_code: string;
+    debit_amount: string | number;
+    credit_amount: string | number;
+  }>(
+    `select fle.currency_code,
+            coalesce(sum(case when fle.direction = 'debit' then fle.amount else 0 end), 0) as debit_amount,
+            coalesce(sum(case when fle.direction = 'credit' then fle.amount else 0 end), 0) as credit_amount
+     from finance_ledger_entries fle
+     ${scope.joinSql}
+     where fle.organization_id = $1
+       and fle.status = 'posted'
+       and fle.account_code = '${accountCode}'
+       and fle.effective_date >= $2::date
+       and fle.effective_date <= $3::date
+       ${scope.whereExtra}
+     group by fle.currency_code
+     order by fle.currency_code`,
+    values
+  );
+
+  return {
+    debits: result.rows.map((row) => ({
+      currencyCode: row.currency_code,
+      amount: toNumber(row.debit_amount)
+    })),
+    credits: result.rows.map((row) => ({
+      currencyCode: row.currency_code,
+      amount: toNumber(row.credit_amount)
+    }))
+  };
 }
 
 function foldPropertyAggregates(
@@ -665,6 +753,94 @@ export function createPostgresFinanceLedgerRepository(
       return toCurrencyTotals(result.rows);
     },
 
+    async sumReceivableBalancesAsOf(filters: LedgerAsOfFilters): Promise<LedgerCurrencyTotal[]> {
+      requireOrganizationId(filters.organizationId);
+      const scope = buildPropertyLeaseJoinFilter(
+        {
+          organizationId: filters.organizationId,
+          from: filters.asOf,
+          to: filters.asOf,
+          propertyId: filters.propertyId,
+          propertyIds: filters.propertyIds,
+          leaseIds: filters.leaseIds
+        },
+        3
+      );
+      const values: unknown[] = [filters.organizationId, filters.asOf, ...scope.values];
+      const result = await client.query<CurrencyAmountRow>(
+        `select fle.currency_code,
+                coalesce(sum(
+                  case
+                    when fle.direction = 'debit' then fle.amount
+                    when fle.direction = 'credit' then -fle.amount
+                    else 0
+                  end
+                ), 0) as amount
+         from finance_ledger_entries fle
+         ${scope.joinSql}
+         where fle.organization_id = $1
+           and fle.status = 'posted'
+           and fle.account_code = 'tenant_receivable'
+           and fle.effective_date ${asOfOperator(filters.comparison)} $2::date
+           ${scope.whereExtra}
+         group by fle.currency_code
+         order by fle.currency_code`,
+        values
+      );
+      return toCurrencyTotals(result.rows);
+    },
+
+    async sumReceivablePeriodMovements(
+      filters: LedgerReportFilters
+    ): Promise<LedgerPeriodMovementTotals> {
+      return sumAccountPeriodMovements(client, "tenant_receivable", filters);
+    },
+
+    async sumDepositLiabilityBalancesAsOf(
+      filters: LedgerAsOfFilters
+    ): Promise<LedgerCurrencyTotal[]> {
+      requireOrganizationId(filters.organizationId);
+      const scope = buildPropertyLeaseJoinFilter(
+        {
+          organizationId: filters.organizationId,
+          from: filters.asOf,
+          to: filters.asOf,
+          propertyId: filters.propertyId,
+          propertyIds: filters.propertyIds,
+          leaseIds: filters.leaseIds
+        },
+        3
+      );
+      const values: unknown[] = [filters.organizationId, filters.asOf, ...scope.values];
+      const result = await client.query<CurrencyAmountRow>(
+        `select fle.currency_code,
+                coalesce(sum(
+                  case
+                    when fle.direction = 'credit' then fle.amount
+                    when fle.direction = 'debit' then -fle.amount
+                    else 0
+                  end
+                ), 0) as amount
+         from finance_ledger_entries fle
+         ${scope.joinSql}
+         where fle.organization_id = $1
+           and fle.status = 'posted'
+           and fle.account_code = 'deposit_liability'
+           and fle.effective_date ${asOfOperator(filters.comparison)} $2::date
+           ${scope.whereExtra}
+         group by fle.currency_code
+         order by fle.currency_code`,
+        values
+      );
+      return toCurrencyTotals(result.rows);
+    },
+
+    async sumDepositLiabilityPeriodMovements(
+      filters: LedgerReportFilters
+    ): Promise<LedgerPeriodMovementTotals> {
+      return sumAccountPeriodMovements(client, "deposit_liability", filters);
+    },
+
     async listEntriesUpToEventId(
       organizationId: string,
       upToEventId: number,
@@ -888,21 +1064,8 @@ export function createPostgresFinanceLedgerRepository(
 
     async sumOperatingExpenses(filters: LedgerReportFilters): Promise<SumOperatingExpensesResult> {
       requireOrganizationId(filters.organizationId);
-      const values: unknown[] = [filters.organizationId, filters.from, filters.to];
-      let idx = 4;
-      let propertyClause = "";
-      let leaseClause = "";
-
-      if (filters.propertyId) {
-        propertyClause = ` and e.property_id = $${idx++}`;
-        values.push(filters.propertyId);
-      }
-      if (filters.leaseIds && filters.leaseIds.length > 0) {
-        // Expenses are not lease-scoped; empty when lease filter alone is used.
-        leaseClause = " and false";
-      } else if (filters.leaseIds && filters.leaseIds.length === 0) {
-        leaseClause = " and false";
-      }
+      const scope = buildExpenseScopeFilter(filters, 4);
+      const values: unknown[] = [filters.organizationId, filters.from, filters.to, ...scope.values];
 
       const where = `
         fle.organization_id = $1
@@ -911,8 +1074,7 @@ export function createPostgresFinanceLedgerRepository(
         and fle.direction = 'debit'
         and fle.effective_date >= $2::date
         and fle.effective_date <= $3::date
-        ${propertyClause}
-        ${leaseClause}`;
+        ${scope.whereExtra}`;
 
       const joinExpenses = `
         left join expenses e
@@ -1025,6 +1187,15 @@ export function createPostgresFinanceLedgerRepository(
         currency_code: string;
         amount: string | number;
         note: string | null;
+        original_amount: string | number | null;
+        original_currency_code: string | null;
+        applied_rate: string | number | null;
+        exchange_rate_id: string | null;
+        converted_amount: string | number | null;
+        rate_selected_at: string | Date | null;
+        application_created_at: string | Date | null;
+        invoice_remaining_amount: string | number | null;
+        invoice_currency_code: string | null;
       }>(
         `select
            fle.ledger_event_id,
@@ -1040,11 +1211,29 @@ export function createPostgresFinanceLedgerRepository(
            fle.category_code,
            fle.currency_code,
            fle.amount,
-           p.note
+           p.note,
+           ipa.original_amount,
+           ipa.original_currency_code,
+           ipa.applied_rate,
+           ipa.exchange_rate_id,
+           ipa.converted_amount,
+           ipa.rate_selected_at,
+           ipa.created_at as application_created_at,
+           case
+             when inv.id is null then null
+             else (inv.total_amount - inv.amount_paid)
+           end as invoice_remaining_amount,
+           inv.currency_code as invoice_currency_code
          from finance_ledger_entries fle
          ${scope.joinSql}
          left join payments p on p.id = fle.payment_id
          left join tenants t on t.id = coalesce(fle.tenant_id, p.tenant_id)
+         left join invoice_payment_applications ipa
+           on ipa.organization_id = fle.organization_id
+          and ipa.payment_id = fle.payment_id
+         left join invoices inv
+           on inv.id = ipa.invoice_id
+          and inv.organization_id = fle.organization_id
          where fle.organization_id = $1
            and fle.status = 'posted'
            and fle.category_code = 'tenant_payment'
@@ -1076,7 +1265,28 @@ export function createPostgresFinanceLedgerRepository(
         categoryCode: row.category_code,
         currencyCode: row.currency_code,
         amount: toNumber(row.amount),
-        note: row.note
+        note: row.note,
+        originalAmount:
+          row.original_amount === null || row.original_amount === undefined
+            ? null
+            : toNumber(row.original_amount),
+        originalCurrencyCode: row.original_currency_code,
+        appliedRate:
+          row.applied_rate === null || row.applied_rate === undefined
+            ? null
+            : toNumber(row.applied_rate),
+        exchangeRateId: row.exchange_rate_id,
+        convertedAmount:
+          row.converted_amount === null || row.converted_amount === undefined
+            ? null
+            : toNumber(row.converted_amount),
+        rateSelectedAtIso:
+          toIsoTimestamp(row.rate_selected_at) ?? toIsoTimestamp(row.application_created_at),
+        invoiceRemainingAmount:
+          row.invoice_remaining_amount === null || row.invoice_remaining_amount === undefined
+            ? null
+            : toNumber(row.invoice_remaining_amount),
+        invoiceCurrencyCode: row.invoice_currency_code
       }));
 
       return {
@@ -1094,16 +1304,9 @@ export function createPostgresFinanceLedgerRepository(
       requireOrganizationId(input.organizationId);
       const limit = Math.min(Math.max(1, Math.floor(input.limit || 50)), 50);
       const values: unknown[] = [input.organizationId, input.from, input.to];
-      let idx = 4;
-      let propertyClause = "";
-      if (input.propertyId) {
-        propertyClause = ` and e.property_id = $${idx++}`;
-        values.push(input.propertyId);
-      }
-      if (input.leaseIds) {
-        // Expenses are not lease-scoped.
-        return { rows: [], nextCursor: null };
-      }
+      const scope = buildExpenseScopeFilter(input, 4);
+      values.push(...scope.values);
+      let idx = scope.nextIndex;
 
       let cursorClause = "";
       if (input.cursor) {
@@ -1162,7 +1365,7 @@ export function createPostgresFinanceLedgerRepository(
            and fle.direction = 'debit'
            and fle.effective_date >= $2::date
            and fle.effective_date <= $3::date
-           ${propertyClause}
+           ${scope.whereExtra}
            ${cursorClause}
          order by fle.effective_date desc, fle.ledger_event_id desc
          limit $${idx}`,

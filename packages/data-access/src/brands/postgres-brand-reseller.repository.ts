@@ -190,6 +190,7 @@ interface OrganizationRow extends QueryResultRow {
   brand_id: string;
   reseller_id: string | null;
   org_kind?: string | null;
+  reporting_currency?: string | null;
 }
 
 interface UsageRow extends QueryResultRow {
@@ -241,7 +242,7 @@ const ORGANIZATION_SELECT = `
   id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url,
   address, email_signature, status, created_at, registration_number, vat_number,
   capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id,
-  org_kind
+  org_kind, reporting_currency
 `;
 
 const BRAND_HOST_SELECT = `
@@ -440,7 +441,8 @@ function mapOrganization(row: OrganizationRow): Organization {
     zipCode: row.zip_code,
     brandId: row.brand_id,
     resellerId: row.reseller_id,
-    orgKind: (row.org_kind ?? "customer") as OrganizationKind
+    orgKind: (row.org_kind ?? "customer") as OrganizationKind,
+    reportingCurrency: row.reporting_currency?.trim() || "USD"
   };
 }
 

@@ -34,6 +34,7 @@ export const V1_DEFERRED_ROUTE_PREFIXES: ReadonlyArray<{
   { feature: "reports", prefix: "/dashboard/reports" },
   { feature: "reports", prefix: "/reports/finance/print" },
   { feature: "reports", prefix: "/owner-portal/dashboard/reports" },
+  { feature: "reports", prefix: "/owner-portal/reports/print" },
   { feature: "audit", prefix: "/dashboard/audit" },
   { feature: "messaging", prefix: "/dashboard/messages" },
   { feature: "maintenance", prefix: "/dashboard/maintenance" }

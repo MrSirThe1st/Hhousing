@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { FinanceFilters, FinancePropertyOption } from "../lib/finance-reporting.types";
+import type { FinanceFilters, FinanceOwnerOption, FinancePropertyOption } from "../lib/finance-reporting.types";
 import {
   FILTER_BAR_CLASS,
   FILTER_DATE_CLASS,
@@ -21,14 +21,16 @@ interface FinanceFilterFormProps {
   actionPath: string;
   filters: FinanceFilters;
   propertyOptions: FinancePropertyOption[];
+  ownerOptions?: FinanceOwnerOption[];
 }
 
 function buildFinanceHref(
   actionPath: string,
-  next: { propertyId: string; from: string; to: string }
+  next: { propertyId: string; ownerId: string; from: string; to: string }
 ): string {
   const params = new URLSearchParams();
   if (next.propertyId) params.set("propertyId", next.propertyId);
+  if (next.ownerId) params.set("ownerId", next.ownerId);
   if (next.from) params.set("from", next.from);
   if (next.to) params.set("to", next.to);
   const query = params.toString();
@@ -38,20 +40,23 @@ function buildFinanceHref(
 export default function FinanceFilterForm({
   actionPath,
   filters,
-  propertyOptions
+  propertyOptions,
+  ownerOptions = []
 }: FinanceFilterFormProps): React.ReactElement {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [propertyId, setPropertyId] = useState(filters.propertyId ?? "");
+  const [ownerId, setOwnerId] = useState(filters.ownerId ?? "");
   const [from, setFrom] = useState(filters.from);
   const [to, setTo] = useState(filters.to);
   const dateDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setPropertyId(filters.propertyId ?? "");
+    setOwnerId(filters.ownerId ?? "");
     setFrom(filters.from);
     setTo(filters.to);
-  }, [filters.propertyId, filters.from, filters.to]);
+  }, [filters.propertyId, filters.ownerId, filters.from, filters.to]);
 
   useEffect(() => {
     return () => {
@@ -61,7 +66,7 @@ export default function FinanceFilterForm({
     };
   }, []);
 
-  function navigateTo(next: { propertyId: string; from: string; to: string }): void {
+  function navigateTo(next: { propertyId: string; ownerId: string; from: string; to: string }): void {
     startTransition(() => {
       router.push(buildFinanceHref(actionPath, next));
     });
@@ -69,7 +74,12 @@ export default function FinanceFilterForm({
 
   function handlePropertyChange(nextPropertyId: string): void {
     setPropertyId(nextPropertyId);
-    navigateTo({ propertyId: nextPropertyId, from, to });
+    navigateTo({ propertyId: nextPropertyId, ownerId, from, to });
+  }
+
+  function handleOwnerChange(nextOwnerId: string): void {
+    setOwnerId(nextOwnerId);
+    navigateTo({ propertyId, ownerId: nextOwnerId, from, to });
   }
 
   function scheduleDateNavigation(nextFrom: string, nextTo: string): void {
@@ -77,7 +87,7 @@ export default function FinanceFilterForm({
       clearTimeout(dateDebounceRef.current);
     }
     dateDebounceRef.current = setTimeout(() => {
-      navigateTo({ propertyId, from: nextFrom, to: nextTo });
+      navigateTo({ propertyId, ownerId, from: nextFrom, to: nextTo });
     }, DATE_DEBOUNCE_MS);
   }
 
@@ -109,6 +119,27 @@ export default function FinanceFilterForm({
         </div>
       ) : null}
       <div className={FILTER_BAR_CLASS}>
+        {ownerOptions.length > 0 ? (
+          <div className={FILTER_FIELD_GROW_CLASS}>
+            <label className={FILTER_LABEL_CLASS} htmlFor="finance-owner">
+              Propriétaire
+            </label>
+            <select
+              id="finance-owner"
+              value={ownerId}
+              onChange={(event) => handleOwnerChange(event.target.value)}
+              disabled={isPending}
+              className={FILTER_SELECT_CLASS}
+            >
+              <option value="">Tous les propriétaires</option>
+              {ownerOptions.map((owner) => (
+                <option key={owner.id} value={owner.id}>
+                  {owner.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className={FILTER_FIELD_GROW_CLASS}>
           <label className={FILTER_LABEL_CLASS} htmlFor="finance-property">
             Propriété

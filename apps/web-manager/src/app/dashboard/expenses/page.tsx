@@ -86,6 +86,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps):
         actionPath="/dashboard/expenses"
         filters={dataset.filters}
         propertyOptions={dataset.propertyOptions}
+        ownerOptions={dataset.ownerOptions}
       />
 
       <section>

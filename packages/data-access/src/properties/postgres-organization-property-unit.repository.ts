@@ -50,6 +50,7 @@ interface OrganizationRow extends QueryResultRow {
   brand_id?: string | null;
   reseller_id?: string | null;
   org_kind?: string | null;
+  reporting_currency?: string | null;
 }
 
 interface PropertyRow extends QueryResultRow {
@@ -343,9 +344,12 @@ function mapOrganization(row: OrganizationRow): Organization {
     zipCode: row.zip_code,
     brandId: row.brand_id ?? undefined,
     resellerId: row.reseller_id ?? null,
-    orgKind: (row.org_kind as OrganizationKind | null) ?? "customer"
+    orgKind: (row.org_kind as OrganizationKind | null) ?? "customer",
+    reportingCurrency: row.reporting_currency?.trim() || "USD"
   };
 }
+
+const ORGANIZATION_SELECT = `id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind, reporting_currency`;
 
 function propertyUseClassSelect(schema: PropertyStorageSchema, qualified = "use_class"): string {
   return schema.hasPropertyUseClass ? qualified : "'residential'::text as use_class";
@@ -479,7 +483,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
       const result = await client.query<OrganizationRow>(
         `insert into organizations (id, name)
          values ($1, $2)
-         returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind`,
+         returning ${ORGANIZATION_SELECT}`,
         [input.id, input.name]
       );
 
@@ -487,7 +491,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
     },
     async getOrganizationById(organizationId: string): Promise<Organization | null> {
       const result = await client.query<OrganizationRow>(
-        `select id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind
+        `select ${ORGANIZATION_SELECT}
          from organizations
          where id = $1`,
         [organizationId]
@@ -497,7 +501,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
     },
     async getOrganizationByName(name: string): Promise<Organization | null> {
       const result = await client.query<OrganizationRow>(
-        `select id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind
+        `select ${ORGANIZATION_SELECT}
          from organizations
          where lower(name) = lower($1)`,
         [name]
@@ -532,7 +536,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
              state = $15,
              zip_code = $16
          where id = $1
-         returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind`,
+         returning ${ORGANIZATION_SELECT}`,
         [
           input.id,
           input.name,
@@ -562,7 +566,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
         `update organizations
          set platform_experience = $2
          where id = $1
-         returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind`,
+         returning ${ORGANIZATION_SELECT}`,
         [input.id, input.platformExperience]
       );
 

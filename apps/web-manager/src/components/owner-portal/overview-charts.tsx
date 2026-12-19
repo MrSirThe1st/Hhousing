@@ -224,7 +224,7 @@ function OwnerPaymentStatusChart({
 }): React.ReactElement {
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const total = paidAmount + pendingAmount + overdueAmount;
+  const total = paidAmount;
   const legendColor = isDark ? "#cbd5e1" : "#475569";
 
   const slices = [
@@ -279,7 +279,7 @@ function OwnerPaymentStatusChart({
       <div>
         <h2 className="text-base font-semibold text-[#010a19] dark:text-white">Statut des loyers</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Répartition des montants{currencyCode ? ` · ${currencyCode}` : ""}
+          Encaissé du grand livre et suivi opérationnel, uniquement en {currencyCode || "devise de reporting"}. Les autres devises restent sur les cartes.
         </p>
       </div>
 
@@ -300,7 +300,7 @@ function OwnerPaymentStatusChart({
                 {formatMoney(total, currencyCode)}
               </p>
               <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Total
+                Encaisse
               </p>
             </div>
           </div>

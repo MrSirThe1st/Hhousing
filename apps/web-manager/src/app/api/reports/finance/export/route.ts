@@ -39,18 +39,33 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const { searchParams } = new URL(request.url);
-  const { filters, revenueDataset, expenseDataset } = await loadFinanceExportDatasets(access.data, {
-    propertyId: searchParams.get("propertyId") ?? undefined,
-    from: searchParams.get("from") ?? undefined,
-    to: searchParams.get("to") ?? undefined
-  });
-  const csv = buildFinanceReportCsv(revenueDataset, expenseDataset);
+  try {
+    const { filters, reportingCurrency, statement, reportingConversion, revenueDataset, expenseDataset } =
+      await loadFinanceExportDatasets(access.data, {
+        propertyId: searchParams.get("propertyId") ?? undefined,
+        ownerId: searchParams.get("ownerId") ?? undefined,
+        from: searchParams.get("from") ?? undefined,
+        to: searchParams.get("to") ?? undefined
+      });
+    const csv = buildFinanceReportCsv(
+      revenueDataset,
+      expenseDataset,
+      statement,
+      reportingCurrency,
+      reportingConversion
+    );
 
-  return new Response(csv, {
-    status: 200,
-    headers: {
-      "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="finance-report-${filters.from}-to-${filters.to}.csv"`
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="finance-report-${filters.from}-to-${filters.to}.csv"`
+      }
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "FinanceExportCapError") {
+      return jsonResponse(400, { success: false, error: error.message });
     }
-  });
+    throw error;
+  }
 }

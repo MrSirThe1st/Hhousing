@@ -20,6 +20,8 @@
 | `09-PHASE1_EVIDENCE.md` | Phase 1 security implementation evidence (NHO-40/41/42/55) |
 | `10-PHASE2_EVIDENCE.md` | Phase 2 ledger-primary evidence (NHO-20–24 + void slice); `0071`/`0072` + backfill 2026-12-14 |
 | `11-PHASE3_EVIDENCE.md` | Phase 3 leases/invoices/FX evidence (NHO-30–36); `0073`–`0079` prepared not applied |
+| `16-PHASE6_AUDIT.md` | Phase 6 read-only audit and approval-gated NHO-54 plan (2026-12-19) |
+| `17-PHASE6_EVIDENCE.md` | Phase 6 reporting implementation evidence, including historical reporting-currency conversion; not deployed; scenario 5 unverified |
 | `runbooks/phase1-storage-deploy-sequence.md` | Deploy / env / migration / post-verify sequence for Storage privatisation |
 | `runbooks/vendor-backup-restore.md` | NHO-2 non-destructive backup/PITR runbook |
 

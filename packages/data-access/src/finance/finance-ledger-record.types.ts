@@ -18,8 +18,28 @@ export interface LedgerReportFilters {
   from: string;
   to: string;
   propertyId?: string | null;
+  /** Owner or multi-property scope. Empty array matches nothing. */
+  propertyIds?: readonly string[] | null;
   /** Optional lease scope (owner portal / move-out). */
   leaseIds?: readonly string[] | null;
+  /** When false, org-general expenses (null property) are excluded. Default true. */
+  includeOrgGeneralExpenses?: boolean;
+}
+
+export type LedgerAsOfComparison = "lt" | "lte";
+
+export interface LedgerAsOfFilters {
+  organizationId: string;
+  asOf: string;
+  comparison: LedgerAsOfComparison;
+  propertyId?: string | null;
+  propertyIds?: readonly string[] | null;
+  leaseIds?: readonly string[] | null;
+}
+
+export interface LedgerPeriodMovementTotals {
+  debits: LedgerCurrencyTotal[];
+  credits: LedgerCurrencyTotal[];
 }
 
 export interface LedgerPropertyAggregate {
@@ -73,6 +93,14 @@ export interface RevenueLedgerPageRow {
   currencyCode: string;
   amount: number;
   note: string | null;
+  originalAmount: number | null;
+  originalCurrencyCode: string | null;
+  appliedRate: number | null;
+  exchangeRateId: string | null;
+  convertedAmount: number | null;
+  rateSelectedAtIso: string | null;
+  invoiceRemainingAmount: number | null;
+  invoiceCurrencyCode: string | null;
 }
 
 export interface ListRevenueLedgerPageInput extends LedgerReportFilters {
@@ -175,6 +203,22 @@ export interface FinanceLedgerRepository {
     organizationId: string,
     options?: { leaseIds?: readonly string[] | null; currencyCode?: string | null }
   ): Promise<LedgerCurrencyTotal[]>;
+
+  /** Signed posted tenant_receivable as of a date, grouped by currency. */
+  sumReceivableBalancesAsOf(filters: LedgerAsOfFilters): Promise<LedgerCurrencyTotal[]>;
+
+  /** Posted tenant_receivable debit/credit movements in the inclusive period. */
+  sumReceivablePeriodMovements(
+    filters: LedgerReportFilters
+  ): Promise<LedgerPeriodMovementTotals>;
+
+  /** Signed posted deposit_liability as of a date, grouped by currency. */
+  sumDepositLiabilityBalancesAsOf(filters: LedgerAsOfFilters): Promise<LedgerCurrencyTotal[]>;
+
+  /** Posted deposit_liability credit/debit movements in the inclusive period. */
+  sumDepositLiabilityPeriodMovements(
+    filters: LedgerReportFilters
+  ): Promise<LedgerPeriodMovementTotals>;
 
   listEntriesUpToEventId(
     organizationId: string,

@@ -1,9 +1,11 @@
-import { createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
+import { createFinanceLedgerRepo } from "../app/api/shared";
+import { resolveManagerLedgerFilters } from "./load-manager-financial-report";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import type {
   CurrencyTotal,
   FinanceFilters,
   FinanceMonthlyBucket,
+  FinanceOwnerOption,
   FinancePropertyOption,
   PropertyRevenueSummary,
   RevenueDataset,
@@ -25,6 +27,7 @@ function formatMonthLabel(month: string): string {
 
 export type RevenuesPageData = RevenueDataset & {
   nextCursor: string | null;
+  ownerOptions: FinanceOwnerOption[];
   /** True when ledger returned no collected rows for the filter window. */
   ledgerEmpty: boolean;
 };
@@ -38,19 +41,9 @@ export async function loadRevenuesPageData(
   const cursor = typeof cursorValue === "string" && cursorValue.length > 0 ? cursorValue : null;
 
   const ledger = createFinanceLedgerRepo();
-  const propertyRepo = createRepositoryFromEnv();
-  if (!propertyRepo.success) {
-    throw new Error(propertyRepo.error);
-  }
+  const scope = await resolveManagerLedgerFilters(session, filters);
+  const financeFilters = scope.ledgerFilters;
 
-  const financeFilters = {
-    organizationId: session.organizationId,
-    from: filters.from,
-    to: filters.to,
-    propertyId: filters.propertyId
-  };
-
-  const propertyOptions = await propertyRepo.data.listPropertyOptions(session.organizationId);
   const [collected, depositActivity, page] = await Promise.all([
     ledger.sumCollectedRevenue(financeFilters),
     ledger.sumDepositLiabilityActivity(financeFilters),
@@ -78,16 +71,29 @@ export async function loadRevenuesPageData(
     dueDate: row.dueDate,
     paymentKind: row.paymentKind,
     currencyCode: row.currencyCode,
-    amount: row.amount,
-    note: row.note
-  }));
-  const typedPropertyOptions: FinancePropertyOption[] = propertyOptions;
+        amount: row.amount,
+        note: row.note,
+        originalAmount: row.originalAmount,
+        originalCurrencyCode: row.originalCurrencyCode,
+        appliedRate: row.appliedRate,
+        exchangeRateId: row.exchangeRateId,
+        convertedAmount: row.convertedAmount,
+        rateSelectedAtIso: row.rateSelectedAtIso,
+        invoiceRemainingAmount: row.invoiceRemainingAmount,
+        invoiceCurrencyCode: row.invoiceCurrencyCode,
+        fxMismatch:
+          Boolean(row.originalCurrencyCode) &&
+          row.originalCurrencyCode !== row.currencyCode &&
+          row.appliedRate === null
+      }));
+  const typedPropertyOptions: FinancePropertyOption[] = scope.propertyOptions;
   const revenueTotals: CurrencyTotal[] = collected.revenueTotals;
   const depositLiabilityTotals: CurrencyTotal[] = depositActivity.depositLiabilityTotals;
 
   return {
     filters,
     propertyOptions: typedPropertyOptions,
+    ownerOptions: scope.ownerOptions,
     revenueTotals,
     depositLiabilityTotals,
     monthlyRevenue,

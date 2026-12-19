@@ -8,6 +8,7 @@ import { loadDashboardInitial } from "../../lib/dashboard-overview";
 import { buildDashboardWorkflowData } from "../../lib/dashboard-workflow";
 import { getIndividualExperienceFeatures } from "../../lib/individual-experience";
 import { getServerOperatorContext } from "../../lib/operator-context";
+import { getDashboardRequestContext } from "../../lib/dashboard-request-context";
 import { isV1FeatureDeferred } from "../../lib/v1-deferred-features";
 import type { PlatformExperience } from "@hhousing/domain";
 
@@ -54,7 +55,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const allowTasksCalendar =
     !isV1FeatureDeferred("tasksCalendar") && individualFeatures.dashboardTasksCalendar;
   const activeTab = getDashboardTab(params?.tab, allowTasksCalendar);
-  const selectedCurrency = params?.currency === "CDF" || params?.currency === "FC" ? "CDF" : "USD";
+  const dashboardContext = await getDashboardRequestContext();
+  const reportingCurrency =
+    dashboardContext?.organization?.reportingCurrency?.trim().toUpperCase() === "CDF" ? "CDF" : "USD";
+  const selectedCurrency =
+    params?.currency === "CDF" || params?.currency === "FC"
+      ? "CDF"
+      : params?.currency === "USD"
+        ? "USD"
+        : reportingCurrency;
   const header = getVariantHeader(operatorContext.experience);
 
   const initial = activeTab === "overview"
@@ -81,7 +90,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     if (tabId !== "overview") {
       query.set("tab", tabId);
     }
-    if (selectedCurrency !== "USD") {
+    if (selectedCurrency !== reportingCurrency) {
       query.set("currency", selectedCurrency);
     }
     const queryString = query.toString();
@@ -93,7 +102,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     if (activeTab !== "overview") {
       query.set("tab", activeTab);
     }
-    if (currencyCode !== "USD") {
+    if (currencyCode !== reportingCurrency) {
       query.set("currency", currencyCode);
     }
     const queryString = query.toString();

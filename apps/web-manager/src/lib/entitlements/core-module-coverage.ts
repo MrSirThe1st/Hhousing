@@ -104,6 +104,8 @@ export const CORE_MODULE_COVERAGE: readonly CoreModuleCoverage[] = [
     ],
     dashboardPathPrefixes: [
       "/dashboard/reports",
+      "/reports/finance/print",
+      "/owner-portal/reports/print",
       "/dashboard/owners",
       "/dashboard/clients"
     ],

@@ -44,7 +44,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
         <div className="hidden h-10 w-px self-center bg-slate-200 sm:block" />
 
         <div className="min-w-[9rem]">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions (passif)</p>
+          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions reçues (période)</p>
           <div className="mt-2">
             <CurrencyTotalStack totals={dataset.depositLiabilityTotals} tone="muted" />
           </div>
@@ -67,6 +67,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
         actionPath="/dashboard/revenues"
         filters={dataset.filters}
         propertyOptions={dataset.propertyOptions}
+        ownerOptions={dataset.ownerOptions}
       />
 
       <section className="grid items-stretch gap-6 xl:grid-cols-12">

@@ -322,4 +322,61 @@ describe("reporting aggregates", () => {
     const sql = String(query.mock.calls[0]?.[0] ?? "");
     expect(sql).toMatch(/deposit_liability/);
   });
+
+  it("sumReceivableBalancesAsOf uses signed posted tenant_receivable before from", async () => {
+    const query = vi.fn().mockResolvedValueOnce({
+      rows: [{ currency_code: "USD", amount: "200" }],
+      rowCount: 1
+    });
+    const repo = createPostgresFinanceLedgerRepository(makeQueryable(query));
+    const totals = await repo.sumReceivableBalancesAsOf({
+      organizationId: "org_1",
+      asOf: "2026-04-01",
+      comparison: "lt",
+      propertyIds: ["prop_1"]
+    });
+    expect(totals).toEqual([{ currencyCode: "USD", amount: 200 }]);
+    const sql = String(query.mock.calls[0]?.[0] ?? "");
+    expect(sql).toMatch(/tenant_receivable/);
+    expect(sql).toMatch(/effective_date </);
+    expect(sql).toMatch(/status = 'posted'/);
+    expect(query.mock.calls[0]?.[1]).toEqual(["org_1", "2026-04-01", ["prop_1"]]);
+  });
+
+  it("sumOperatingExpenses scopes owner properties and can exclude org-general rows", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    const repo = createPostgresFinanceLedgerRepository(makeQueryable(query));
+    await repo.sumOperatingExpenses({
+      organizationId: "org_1",
+      from: "2026-04-01",
+      to: "2026-04-30",
+      propertyIds: ["prop_1"],
+      includeOrgGeneralExpenses: false
+    });
+    const sql = String(query.mock.calls[0]?.[0] ?? "");
+    expect(sql).toMatch(/operating_expense_charge/);
+    expect(sql).toMatch(/e.property_id = any/);
+    expect(sql).toMatch(/e.property_id is not null/);
+    expect(sql).not.toMatch(/lease_id = any/);
+  });
+
+  it("empty propertyIds matches nothing", async () => {
+    const query = vi.fn().mockResolvedValueOnce({
+      rows: [],
+      rowCount: 0
+    });
+    const repo = createPostgresFinanceLedgerRepository(makeQueryable(query));
+    await repo.sumReceivableBalancesAsOf({
+      organizationId: "org_1",
+      asOf: "2026-04-01",
+      comparison: "lte",
+      propertyIds: []
+    });
+    const sql = String(query.mock.calls[0]?.[0] ?? "");
+    expect(sql).toMatch(/and false/);
+  });
 });

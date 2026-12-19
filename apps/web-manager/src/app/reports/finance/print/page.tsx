@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import type { Organization } from "@hhousing/domain";
 import ReportPrintTrigger from "../../../../components/report-print-trigger";
@@ -7,34 +6,41 @@ import {
   buildMonthlyNetBuckets,
   buildPropertyFinanceSummary,
   formatCurrencySummary,
-  formatExpenseCategory,
-  subtractCurrencyTotals
+  formatExpenseCategory
 } from "../../../../lib/finance-reporting";
 import { loadFinanceExportDatasets } from "../../../../lib/finance-export-data";
+import ReportingCurrencyConsolidated from "../../../../components/reporting-currency-consolidated";
 import { createRepositoryFromEnv } from "../../../api/shared";
-import { getServerAuthSession } from "../../../../lib/session";
 import { redirectIfV1FeatureDeferred } from "../../../../lib/v1-deferred-feature-guard";
 import { sanitizeBrandAccentColor } from "../../../../lib/invoices/invoice-document";
+import { requireFinanceReportPageAccess } from "../../../../lib/require-finance-report-access";
+import { FinanceExportCapError } from "../../../../lib/finance-export-cap";
 
 type PrintReportPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function PrintReportPage({ searchParams }: PrintReportPageProps): Promise<React.ReactElement> {
-  const session = await getServerAuthSession();
-  if (!session) redirect("/login");
-  if (session.role === "platform_admin") redirect("/admin");
-  if (session.role === "tenant" || !session.organizationId) redirect("/account-type");
+  const { session } = await requireFinanceReportPageAccess();
 
   redirectIfV1FeatureDeferred("reports");
 
   const params = await searchParams;
-  const { filters, revenueDataset, expenseDataset } = await loadFinanceExportDatasets(session, params);
+  let exportData;
+  try {
+    exportData = await loadFinanceExportDatasets(session, params);
+  } catch (error) {
+    if (error instanceof FinanceExportCapError) {
+      return <div className="p-8 text-sm text-rose-700">{error.message}</div>;
+    }
+    throw error;
+  }
+
+  const { filters, revenueDataset, expenseDataset, statement, reportingCurrency, reportingConversion } = exportData;
   const query = buildFinanceQueryString(filters);
   const backHref = `/dashboard/reports${query.length > 0 ? `?${query}` : ""}`;
   const propertySummary = buildPropertyFinanceSummary(revenueDataset, expenseDataset);
   const monthlyNet = buildMonthlyNetBuckets(revenueDataset, expenseDataset);
-  const netTotals = subtractCurrencyTotals(revenueDataset.revenueTotals, expenseDataset.expenseTotals);
 
   const repositoryResult = createRepositoryFromEnv();
   const organization: Organization | null = repositoryResult.success
@@ -42,11 +48,13 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
     : null;
 
   let brandPrimaryColor: string | null = null;
+  let brandName: string | null = null;
   if (organization?.brandId) {
     try {
       const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
       const brand = await brandRepo.getBrandById(organization.brandId);
       brandPrimaryColor = brand?.primaryColor ?? null;
+      brandName = brand?.displayName ?? null;
     } catch {
       brandPrimaryColor = null;
     }
@@ -65,11 +73,14 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
                 className="text-xs font-semibold uppercase tracking-[0.22em]"
                 style={{ color: accent }}
               >
-                Finance · Rapport imprimable
+                {brandName ?? "Haraka Property"} · Rapport imprimable
               </p>
               <h1 className="mt-2 text-3xl font-semibold">Rapport financier</h1>
               <p className="mt-2 text-sm text-gray-600">
                 Période du {filters.from} au {filters.to}
+              </p>
+              <p className="mt-1 text-sm text-gray-500">
+                Devise de reporting : {reportingCurrency}. Totaux consolidés convertis aux taux historiques ; historique comptabilisé non réécrit.
               </p>
             </div>
             {organization ? (
@@ -94,6 +105,10 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
           </div>
         </section>
 
+        <div className="mt-6">
+          <ReportingCurrencyConsolidated conversion={reportingConversion} />
+        </div>
+
         <section className="mt-6 grid gap-4 md:grid-cols-4">
           <article className="rounded-xl border border-gray-200 p-4">
             <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Revenus (hors dépôts)</p>
@@ -104,12 +119,32 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
             <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(expenseDataset.expenseTotals)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions (passif)</p>
-            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(revenueDataset.depositLiabilityTotals)}</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Performance nette</p>
+            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.performanceNet)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Net</p>
-            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(netTotals)}</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Créances de clôture</p>
+            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.receivable.closing)}</p>
+          </article>
+        </section>
+
+        <section className="mt-6 grid gap-4 md:grid-cols-4">
+          <article className="rounded-xl border border-gray-200 p-4">
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Créances d&apos;ouverture</p>
+            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.receivable.opening)}</p>
+          </article>
+          <article className="rounded-xl border border-gray-200 p-4">
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions d&apos;ouverture</p>
+            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.deposits.opening)}</p>
+          </article>
+          <article className="rounded-xl border border-gray-200 p-4">
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions reçues / remboursées</p>
+            <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(statement.deposits.periodCredits)}</p>
+            <p className="mt-1 text-sm text-gray-600">{formatCurrencySummary(statement.deposits.periodDebits)}</p>
+          </article>
+          <article className="rounded-xl border border-gray-200 p-4">
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions de clôture</p>
+            <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.deposits.closing)}</p>
           </article>
         </section>
 
@@ -158,6 +193,45 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
                     <td className="py-3">{formatCurrencySummary(property.revenueTotals)}</td>
                     <td className="py-3">{formatCurrencySummary(property.expenseTotals)}</td>
                     <td className="py-3 font-medium">{formatCurrencySummary(property.netTotals)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">Encaissements et historique de change</h2>
+          <div className="mt-4 overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="border-b border-gray-200 text-left text-xs uppercase tracking-[0.14em] text-gray-400">
+                <tr>
+                  <th className="pb-3">Date</th>
+                  <th className="pb-3">Bien</th>
+                  <th className="pb-3">Locataire</th>
+                  <th className="pb-3">Montant comptabilisé</th>
+                  <th className="pb-3">Change historique</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {revenueDataset.ledger.map((payment) => (
+                  <tr key={payment.paymentId}>
+                    <td className="py-3">{payment.paidDate}</td>
+                    <td className="py-3">{payment.propertyName}</td>
+                    <td className="py-3">{payment.tenantName}</td>
+                    <td className="py-3">{payment.amount.toLocaleString("fr-FR")} {payment.currencyCode}</td>
+                    <td className="py-3">
+                      {payment.originalAmount !== null && payment.originalCurrencyCode
+                        ? `${payment.originalAmount.toLocaleString("fr-FR")} ${payment.originalCurrencyCode}`
+                        : "—"}
+                      {payment.appliedRate !== null ? ` · taux ${payment.appliedRate}` : ""}
+                      {payment.convertedAmount !== null ? ` · converti ${payment.convertedAmount.toLocaleString("fr-FR")}` : ""}
+                      {payment.rateSelectedAtIso ? ` · ${payment.rateSelectedAtIso}` : ""}
+                      {payment.invoiceRemainingAmount !== null && payment.invoiceCurrencyCode
+                        ? ` · reste facture ${payment.invoiceRemainingAmount.toLocaleString("fr-FR")} ${payment.invoiceCurrencyCode}`
+                        : ""}
+                      {payment.fxMismatch ? " · écart de change non rapproché" : ""}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,22 +1,10 @@
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
-import { loadOwnerPortfolio } from "@/lib/owner-portal/owner-portfolio";
-import { buildOwnerPortfolioView } from "@/lib/owner-portal/owner-portfolio-view";
-import { buildOwnerStatementCsv, buildOwnerStatementRows } from "@/lib/owner-portal/owner-reporting";
+import { loadOwnerFinancialReport } from "@/lib/owner-portal/load-owner-financial-report";
+import { buildOwnerStatementCsv } from "@/lib/owner-portal/owner-reporting";
 import { jsonResponse } from "@/app/api/shared";
 import { rejectIfV1FeatureDeferred } from "@/lib/v1-deferred-feature-guard";
-
-function normalizePeriod(value: string | null): string | null {
-  if (value === null) {
-    return null;
-  }
-
-  const period = value.trim();
-  if (/^\d{4}-\d{2}$/.test(period)) {
-    return period;
-  }
-
-  return null;
-}
+import { normalizeFinanceFilters } from "@/lib/finance-reporting";
+import { FinanceExportCapError } from "@/lib/finance-export-cap";
 
 export async function GET(request: Request): Promise<Response> {
   const session = await getOwnerPortalSession();
@@ -32,16 +20,43 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(403, deferred);
   }
 
-  const period = normalizePeriod(new URL(request.url).searchParams.get("period"));
-  const view = buildOwnerPortfolioView(await loadOwnerPortfolio(session));
-  const rows = buildOwnerStatementRows(view, period);
-  const csv = buildOwnerStatementCsv(rows);
-
-  return new Response(csv, {
-    status: 200,
-    headers: {
-      "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="owner-statement-${period ?? "global"}.csv"`
-    }
+  const url = new URL(request.url);
+  const filters = normalizeFinanceFilters({
+    from: url.searchParams.get("from") ?? undefined,
+    to: url.searchParams.get("to") ?? undefined
   });
+
+  try {
+    const report = await loadOwnerFinancialReport(session, filters.from, filters.to, {
+      includeLedger: true
+    });
+    if (session.accesses.length > 0 && report.scopes.length === 0) {
+      return jsonResponse(403, {
+        success: false,
+        error: "Les rapports propriétaire ne sont pas inclus dans l'offre de cette organisation"
+      });
+    }
+    const csv = buildOwnerStatementCsv({
+      from: report.from,
+      to: report.to,
+      reportingCurrency: report.reportingCurrency,
+      statement: report.statement,
+      reportingConversion: report.reportingConversion,
+      revenueLedger: report.revenueLedger,
+      expenseLedger: report.expenseLedger
+    });
+
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="owner-statement-${filters.from}-to-${filters.to}.csv"`
+      }
+    });
+  } catch (error) {
+    if (error instanceof FinanceExportCapError) {
+      return jsonResponse(400, { success: false, error: error.message });
+    }
+    throw error;
+  }
 }

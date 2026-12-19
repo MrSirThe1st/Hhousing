@@ -124,7 +124,10 @@ export interface InvoiceRepository {
   /**
    * NHO-35: open invoice rows (issued/partial with remaining > 0) for arrears aging.
    */
-  listOpenInvoiceArrears(organizationId: string): Promise<ArrearsAgingInvoiceInput[]>;
+  listOpenInvoiceArrears(
+    organizationId: string,
+    options?: { leaseIds?: readonly string[] | null }
+  ): Promise<ArrearsAgingInvoiceInput[]>;
   getInvoiceById(invoiceId: string, organizationId: string): Promise<Invoice | null>;
   getInvoiceDetail(invoiceId: string, organizationId: string): Promise<InvoiceDetailRecord | null>;
   /**

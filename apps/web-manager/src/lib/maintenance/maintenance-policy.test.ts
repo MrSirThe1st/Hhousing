@@ -30,6 +30,8 @@ describe("classifyMaintenancePath", () => {
     expect(classifyMaintenancePath("/api/leases")).toBe("api");
     expect(classifyMaintenancePath("/api/mobile/payments")).toBe("api");
     expect(classifyMaintenancePath("/dashboard")).toBe("page");
+    expect(classifyMaintenancePath("/reports/finance/print")).toBe("page");
+    expect(classifyMaintenancePath("/owner-portal/reports/print")).toBe("page");
     expect(classifyMaintenancePath("/reseller")).toBe("page");
     expect(classifyMaintenancePath("/")).toBe("page");
   });

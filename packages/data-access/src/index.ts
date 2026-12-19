@@ -148,11 +148,20 @@ export {
   createFinanceLedgerRepositoryFromEnv,
   createPostgresFinanceLedgerRepository
 } from "./finance/postgres-finance-ledger.repository";
+export { loadFinancialStatement } from "./finance/load-financial-statement";
+export type { LoadedFinancialStatement } from "./finance/load-financial-statement";
+export {
+  consolidateStatementReportingCurrency,
+  listReportingPairRates
+} from "./finance/consolidate-statement-reporting-currency";
 export type {
   FinanceLedgerRepository,
+  LedgerAsOfComparison,
+  LedgerAsOfFilters,
   LedgerCurrencyTotal,
   LedgerExpensePageRow,
   LedgerMonthlyAggregate,
+  LedgerPeriodMovementTotals,
   LedgerPropertyAggregate,
   LedgerReportFilters,
   ListExpenseLedgerPageInput,

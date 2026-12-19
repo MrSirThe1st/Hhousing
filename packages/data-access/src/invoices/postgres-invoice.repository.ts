@@ -1086,8 +1086,18 @@ export function createPostgresInvoiceRepository(client: InvoiceQueryable): Invoi
     },
 
     async listOpenInvoiceArrears(
-      organizationId: string
+      organizationId: string,
+      options?: { leaseIds?: readonly string[] | null }
     ): Promise<ArrearsAgingInvoiceInput[]> {
+      const values: unknown[] = [organizationId];
+      let leaseClause = "";
+      if (options?.leaseIds && options.leaseIds.length > 0) {
+        leaseClause = " and lease_id = any($2::text[])";
+        values.push([...options.leaseIds]);
+      } else if (options?.leaseIds && options.leaseIds.length === 0) {
+        return [];
+      }
+
       const result = await client.query<{
         due_date: string | Date;
         remaining_amount: string | number;
@@ -1101,8 +1111,9 @@ export function createPostgresInvoiceRepository(client: InvoiceQueryable): Invoi
          where organization_id = $1
            and status in ('issued', 'partial')
            and (total_amount - amount_paid) > 0
+           ${leaseClause}
          order by due_date asc`,
-        [organizationId]
+        values
       );
 
       return result.rows.map((row) => ({

@@ -1,17 +1,20 @@
-import { createFinanceLedgerRepo, createRepositoryFromEnv } from "../app/api/shared";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
 import type {
   CurrencyTotal,
   ExpenseDataset,
   FinanceFilters,
   FinanceMonthlyBucket,
+  FinanceOwnerOption,
   FinancePropertyOption,
   PropertyExpenseSummary,
   PropertyFinanceSummary,
   PropertyRevenueSummary,
   RevenueDataset
 } from "./finance-reporting.types";
-import { normalizeFinanceFilters, subtractCurrencyTotals } from "./finance-reporting";
+import { subtractCurrencyTotals } from "./finance-reporting";
+import { loadManagerFinancialReport } from "./load-manager-financial-report";
+import type { LoadedFinancialStatement } from "@hhousing/data-access";
+import type { ReportingCurrencyConversion } from "@hhousing/domain";
 
 function formatMonthLabel(month: string): string {
   const year = Number(month.slice(0, 4));
@@ -26,9 +29,13 @@ function formatMonthLabel(month: string): string {
 export type ReportsPageData = {
   filters: FinanceFilters;
   propertyOptions: FinancePropertyOption[];
+  ownerOptions: FinanceOwnerOption[];
+  reportingCurrency: string;
+  statement: LoadedFinancialStatement;
+  reportingConversion: ReportingCurrencyConversion;
   revenueDataset: Pick<
     RevenueDataset,
-    "revenueTotals" | "depositLiabilityTotals" | "monthlyRevenue" | "propertyRevenue"
+    "revenueTotals" | "depositLiabilityTotals" | "depositIntakeTotals" | "monthlyRevenue" | "propertyRevenue"
   >;
   expenseDataset: Pick<
     ExpenseDataset,
@@ -43,24 +50,9 @@ export async function loadReportsPageData(
   session: MembershipAuthSession,
   searchParams: Record<string, string | string[] | undefined> | undefined
 ): Promise<ReportsPageData> {
-  const filters = normalizeFinanceFilters(searchParams);
-  const ledger = createFinanceLedgerRepo();
-  const propertyRepo = createRepositoryFromEnv();
-  if (!propertyRepo.success) {
-    throw new Error(propertyRepo.error);
-  }
-
-  const financeFilters = {
-    organizationId: session.organizationId,
-    from: filters.from,
-    to: filters.to,
-    propertyId: filters.propertyId
-  };
-
-  const propertyOptions = await propertyRepo.data.listPropertyOptions(session.organizationId);
-  const revenueSummary = await ledger.sumCollectedRevenue(financeFilters);
-  const depositActivity = await ledger.sumDepositLiabilityActivity(financeFilters);
-  const expenseSummary = await ledger.sumOperatingExpenses(financeFilters);
+  const report = await loadManagerFinancialReport(session, searchParams);
+  const revenueSummary = report.statement.collectedSummary;
+  const expenseSummary = report.statement.expenseSummary;
 
   const monthlyRevenue: FinanceMonthlyBucket[] = revenueSummary.monthlyRevenue.map((item) => ({
     month: item.month,
@@ -104,20 +96,25 @@ export async function loadReportsPageData(
     .sort((left, right) => left.propertyName.localeCompare(right.propertyName, "fr"));
 
   return {
-    filters,
-    propertyOptions,
+    filters: report.filters,
+    propertyOptions: report.propertyOptions,
+    ownerOptions: report.ownerOptions,
+    reportingCurrency: report.reportingCurrency,
+    statement: report.statement,
+    reportingConversion: report.reportingConversion,
     revenueDataset: {
-      revenueTotals: revenueSummary.revenueTotals,
-      depositLiabilityTotals: depositActivity.depositLiabilityTotals,
+      revenueTotals: report.statement.collected,
+      depositLiabilityTotals: report.statement.deposits.closing,
+      depositIntakeTotals: report.statement.deposits.periodCredits,
       monthlyRevenue,
       propertyRevenue
     },
     expenseDataset: {
-      expenseTotals: expenseSummary.totals,
+      expenseTotals: report.statement.expenses,
       monthlyExpenses,
       propertyExpenses
     },
-    netTotals: subtractCurrencyTotals(revenueSummary.revenueTotals, expenseSummary.totals),
+    netTotals: report.statement.performanceNet,
     propertySummary,
     ledgerEmpty:
       revenueSummary.recordedPaymentCount === 0 && expenseSummary.recordedExpenseCount === 0

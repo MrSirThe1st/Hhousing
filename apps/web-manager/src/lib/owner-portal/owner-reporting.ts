@@ -1,25 +1,6 @@
-import type { OwnerPortfolioView } from "./owner-portfolio-view";
-
-export interface OwnerStatementRow {
-  paymentId: string;
-  period: string;
-  dueDate: string;
-  paidDate: string | null;
-  status: "paid" | "pending" | "overdue" | "cancelled";
-  propertyName: string;
-  unitNumber: string | null;
-  tenantName: string;
-  amount: number;
-  currencyCode: string;
-}
-
-export interface OwnerStatementSummary {
-  paidAmount: number;
-  pendingAmount: number;
-  overdueAmount: number;
-  totalAmount: number;
-}
-
+import type { LoadedFinancialStatement } from "@hhousing/data-access";
+import type { ReportingCurrencyConversion } from "@hhousing/domain";
+import type { ExpenseLedgerEntry, RevenueLedgerEntry } from "../finance-reporting.types";
 function escapeCsv(value: string): string {
   if (value.includes(",") || value.includes("\"") || value.includes("\n")) {
     return `"${value.replace(/\"/g, "\"\"")}"`;
@@ -27,87 +8,109 @@ function escapeCsv(value: string): string {
   return value;
 }
 
-export function buildOwnerStatementRows(
-  view: OwnerPortfolioView,
-  period: string | null
-): OwnerStatementRow[] {
-  return view.paymentRows
-    // Deposits are liability, not owner revenue (NHO-24).
-    .filter((row) => row.payment.paymentKind !== "deposit")
-    .map((row) => {
-      const rowPeriod = row.payment.chargePeriod ?? row.payment.dueDate.slice(0, 7);
-      return {
-        paymentId: row.payment.id,
-        period: rowPeriod,
-        dueDate: row.payment.dueDate,
-        paidDate: row.payment.paidDate,
-        status: row.payment.status,
-        propertyName: row.propertyName,
-        unitNumber: row.unitNumber,
-        tenantName: row.lease?.tenantFullName ?? "Locataire non resolu",
-        amount: row.payment.amount,
-        currencyCode: row.payment.currencyCode
-      };
-    })
-    .filter((row) => period === null || row.period === period)
-    .sort((left, right) => right.dueDate.localeCompare(left.dueDate));
+function pushTotals(lines: string[], label: string, totals: LoadedFinancialStatement["collected"]): void {
+  if (totals.length === 0) {
+    lines.push(["summary", label, "", "0"].map(escapeCsv).join(","));
+    return;
+  }
+  for (const total of totals) {
+    lines.push(["summary", label, total.currencyCode, String(total.amount)].map(escapeCsv).join(","));
+  }
 }
 
-export function buildOwnerStatementSummary(
-  rows: OwnerStatementRow[],
-  options?: { ledgerPaidAmount?: number | null }
-): OwnerStatementSummary {
-  // Pending/overdue remain operational workflow amounts.
-  const pendingAmount = rows
-    .filter((row) => row.status === "pending")
-    .reduce((sum, row) => sum + row.amount, 0);
-  const overdueAmount = rows
-    .filter((row) => row.status === "overdue")
-    .reduce((sum, row) => sum + row.amount, 0);
+export function buildOwnerStatementCsv(input: {
+  from: string;
+  to: string;
+  reportingCurrency: string;
+  statement: LoadedFinancialStatement;
+  reportingConversion?: ReportingCurrencyConversion;
+  revenueLedger: RevenueLedgerEntry[];
+  expenseLedger: ExpenseLedgerEntry[];
+}): string {
+  const lines = [
+    ["section", "label", "currency", "amount", "date", "property", "fx_original", "fx_rate", "fx_converted", "fx_at", "invoice_remaining", "invoice_currency", "note"]
+      .map(escapeCsv)
+      .join(",")
+  ];
 
-  // Paid/income: prefer explicit ledger total when provided (including 0).
-  // Do not silently fall back to payments sums when ledger overlay was requested.
-  const paidAmount =
-    options && "ledgerPaidAmount" in options && options.ledgerPaidAmount != null
-      ? options.ledgerPaidAmount
-      : rows
-          .filter((row) => row.status === "paid")
-          .reduce((sum, row) => sum + row.amount, 0);
+  lines.push(["summary", "periode", "", `${input.from}/${input.to}`].map(escapeCsv).join(","));
+  lines.push(
+    [
+      "summary",
+      "devise_reporting",
+      input.reportingCurrency,
+      input.reportingConversion?.available ? "converted" : "unavailable"
+    ]
+      .map(escapeCsv)
+      .join(",")
+  );
+  if (input.reportingConversion?.available) {
+    const conversion = input.reportingConversion;
+    lines.push(["summary", "revenus_consolides", conversion.reportingCurrency, String(conversion.collected)].map(escapeCsv).join(","));
+    lines.push(["summary", "depenses_consolidees", conversion.reportingCurrency, String(conversion.expenses)].map(escapeCsv).join(","));
+    lines.push(["summary", "performance_nette_consolidee", conversion.reportingCurrency, String(conversion.performanceNet)].map(escapeCsv).join(","));
+    lines.push(["summary", "creances_ouverture_consolidees", conversion.reportingCurrency, String(conversion.receivableOpening)].map(escapeCsv).join(","));
+    lines.push(["summary", "creances_cloture_consolidees", conversion.reportingCurrency, String(conversion.receivableClosing)].map(escapeCsv).join(","));
+    lines.push(["summary", "cautions_ouverture_consolidees", conversion.reportingCurrency, String(conversion.depositsOpening)].map(escapeCsv).join(","));
+    lines.push(["summary", "cautions_cloture_consolidees", conversion.reportingCurrency, String(conversion.depositsClosing)].map(escapeCsv).join(","));
+  } else if (input.reportingConversion) {
+    lines.push(["summary", "consolidation", input.reportingCurrency, "unavailable"].map(escapeCsv).join(","));
+  }
+  pushTotals(lines, "revenus_encaisses", input.statement.collected);
+  pushTotals(lines, "depenses", input.statement.expenses);
+  pushTotals(lines, "performance_nette", input.statement.performanceNet);
+  pushTotals(lines, "creances_ouverture", input.statement.receivable.opening);
+  pushTotals(lines, "creances_cloture", input.statement.receivable.closing);
+  pushTotals(lines, "cautions_ouverture", input.statement.deposits.opening);
+  pushTotals(lines, "cautions_recues", input.statement.deposits.periodCredits);
+  pushTotals(lines, "cautions_remboursees", input.statement.deposits.periodDebits);
+  pushTotals(lines, "cautions_cloture", input.statement.deposits.closing);
 
-  return {
-    paidAmount,
-    pendingAmount,
-    overdueAmount,
-    totalAmount: paidAmount + pendingAmount + overdueAmount
-  };
-}
+  for (const row of input.revenueLedger) {
+    lines.push(
+      [
+        "revenu",
+        row.tenantName,
+        row.currencyCode,
+        String(row.amount),
+        row.paidDate,
+        row.propertyName,
+        row.originalAmount !== null && row.originalCurrencyCode
+          ? `${row.originalAmount} ${row.originalCurrencyCode}`
+          : "",
+        row.appliedRate !== null ? String(row.appliedRate) : "",
+        row.convertedAmount !== null ? String(row.convertedAmount) : "",
+        row.rateSelectedAtIso ?? "",
+        row.invoiceRemainingAmount !== null ? String(row.invoiceRemainingAmount) : "",
+        row.invoiceCurrencyCode ?? "",
+        row.fxMismatch ? "fx_mismatch" : row.note ?? ""
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+  }
 
-export function buildOwnerStatementCsv(rows: OwnerStatementRow[]): string {
-  const header = [
-    "Paiement",
-    "Periode",
-    "Echeance",
-    "Date de paiement",
-    "Statut",
-    "Bien",
-    "Unite",
-    "Locataire",
-    "Montant",
-    "Devise"
-  ].join(",");
+  for (const row of input.expenseLedger) {
+    lines.push(
+      [
+        "depense",
+        row.title,
+        row.currencyCode,
+        String(row.amount),
+        row.expenseDate,
+        row.propertyName,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        row.note ?? ""
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+  }
 
-  const lines = rows.map((row) => [
-    row.paymentId,
-    row.period,
-    row.dueDate,
-    row.paidDate ?? "",
-    row.status,
-    row.propertyName,
-    row.unitNumber ?? "",
-    row.tenantName,
-    row.amount.toString(),
-    row.currencyCode
-  ].map((value) => escapeCsv(value)).join(","));
-
-  return [header, ...lines].join("\n");
+  return lines.join("\n");
 }

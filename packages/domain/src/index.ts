@@ -145,6 +145,37 @@ export {
   reconcileLeaseOperationalBalance
 } from "./finance/reconcile-lease-balances";
 export type {
+  DepositLiabilityRollforward,
+  FinancialStatementTotals,
+  ReceivableRollforward,
+  StatementCurrencyTotal
+} from "./finance/financial-statement";
+export {
+  addCurrencyTotals,
+  amountForCurrency,
+  assembleFinancialStatementTotals,
+  currencyTotalsEqual,
+  depositIdentityHolds,
+  normalizeCurrencyCode,
+  performanceNet,
+  receivableIdentityHolds,
+  rollforwardClosing,
+  sortCurrencyTotals,
+  subtractCurrencyTotals
+} from "./finance/financial-statement";
+export type {
+  DatedCurrencyAmount,
+  ReportingCurrencyConversion,
+  ReportingRateUse
+} from "./finance/reporting-currency";
+export {
+  consolidateCurrencyTotals,
+  consolidateDatedAmounts,
+  consolidateFinancialStatement,
+  convertSignedAmountToCurrency,
+  previousIsoDate
+} from "./finance/reporting-currency";
+export type {
   BuildPeriodInvoiceDraftInput,
   PeriodInvoiceChargeTemplateInput,
   PeriodInvoiceDraft,

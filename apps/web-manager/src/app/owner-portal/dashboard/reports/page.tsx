@@ -1,29 +1,19 @@
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
-import { loadOwnerPortfolio } from "@/lib/owner-portal/owner-portfolio";
-import { buildOwnerPortfolioView } from "@/lib/owner-portal/owner-portfolio-view";
-import {
-  buildOwnerStatementRows,
-  buildOwnerStatementSummary,
-  type OwnerStatementRow
-} from "@/lib/owner-portal/owner-reporting";
+import { loadOwnerFinancialReport } from "@/lib/owner-portal/load-owner-financial-report";
+import { normalizeFinanceFilters, formatCurrencySummary, buildFinanceQueryString } from "@/lib/finance-reporting";
 import { redirectIfV1FeatureDeferred } from "@/lib/v1-deferred-feature-guard";
+import CurrencyTotalStack from "@/components/currency-total-stack";
+import ReportingCurrencyConsolidated from "@/components/reporting-currency-consolidated";
+import Link from "next/link";
+import { FinanceExportCapError } from "@/lib/finance-export-cap";
 
-function formatCurrency(amount: number, currencyCode: string): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: currencyCode,
-    maximumFractionDigits: 0
-  }).format(amount);
-}
+type OwnerReportsPageProps = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
 
-function formatRowStatus(row: OwnerStatementRow): string {
-  if (row.status === "paid") return "Payé";
-  if (row.status === "overdue") return "En retard";
-  if (row.status === "cancelled") return "Annulé";
-  return "En attente";
-}
-
-export default async function OwnerPortalReportsPage(): Promise<React.ReactElement> {
+export default async function OwnerPortalReportsPage({
+  searchParams
+}: OwnerReportsPageProps): Promise<React.ReactElement> {
   redirectIfV1FeatureDeferred("reports", "/owner-portal/dashboard");
 
   const session = await getOwnerPortalSession();
@@ -31,184 +21,172 @@ export default async function OwnerPortalReportsPage(): Promise<React.ReactEleme
     return <div className="text-sm text-slate-500">Session owner introuvable.</div>;
   }
 
-  const portfolio = await loadOwnerPortfolio(session);
-  const view = buildOwnerPortfolioView(portfolio, portfolio.ledgerIncome);
-  const allStatementRows = buildOwnerStatementRows(view, null);
-  const statementSummary = buildOwnerStatementSummary(allStatementRows, {
-    ledgerPaidAmount: portfolio.ledgerIncome.paidAmount
-  });
-
-  const topMetrics = [
-    { label: "Biens couverts", value: String(view.propertyCount) },
-    { label: "Baux actifs", value: String(view.activeLeaseCount) },
-    {
-      label: "Encaisse cumulé",
-      value: formatCurrency(view.paidAmount, view.primaryCurrencyCode)
+  const params = await searchParams;
+  const filters = normalizeFinanceFilters(params);
+  let report;
+  try {
+    report = await loadOwnerFinancialReport(session, filters.from, filters.to, { includeLedger: true });
+  } catch (error) {
+    if (error instanceof FinanceExportCapError) {
+      return <div className="text-sm text-rose-700">{error.message}</div>;
     }
-  ];
-
-  const statementMetrics = [
-    {
-      label: "Total relevé",
-      value: formatCurrency(statementSummary.totalAmount, view.primaryCurrencyCode)
-    },
-    {
-      label: "Payé",
-      value: formatCurrency(statementSummary.paidAmount, view.primaryCurrencyCode)
-    },
-    {
-      label: "En attente",
-      value: formatCurrency(statementSummary.pendingAmount, view.primaryCurrencyCode)
-    },
-    {
-      label: "En retard",
-      value: formatCurrency(statementSummary.overdueAmount, view.primaryCurrencyCode)
-    }
-  ];
+    throw error;
+  }
+  if (session.accesses.length > 0 && report.scopes.length === 0) {
+    return (
+      <div className="text-sm text-rose-700">
+        Les rapports propriétaire ne sont pas inclus dans l&apos;offre de cette organisation.
+      </div>
+    );
+  }
+  const query = buildFinanceQueryString({ ...filters, propertyId: null, ownerId: null });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
-            Rapports
+            Relevé propriétaire
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-            Vue mensuelle des encaissements et lecture consolidée des indicateurs du portefeuille.
+            Période {filters.from} → {filters.to}. Devise de reporting : {report.reportingCurrency}. Les totaux consolidés utilisent les taux historiques.
+            La performance nette n&apos;est pas un cash reversé.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
-            href="/api/owner-portal/reports/export"
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            href={`/api/owner-portal/reports/export?${query}`}
+            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white"
           >
-            Exporter relevé global (CSV)
+            Exporter CSV
           </a>
-          {view.monthlyIncomeRows.map((row) => (
-            <a
-              key={row.period}
-              href={`/api/owner-portal/reports/export?period=${row.period}`}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800/60"
-            >
-              Export {row.period}
-            </a>
-          ))}
+          <Link
+            href={`/owner-portal/reports/print?${query}`}
+            target="_blank"
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold"
+          >
+            Imprimer / PDF
+          </Link>
         </div>
       </div>
 
-      <section className="grid gap-3 md:grid-cols-3">
-        {topMetrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]"
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {metric.label}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
-              {metric.value}
-            </p>
-          </div>
-        ))}
+      <form className="flex flex-wrap gap-3" method="get">
+        <label className="text-sm">
+          Du
+          <input className="ml-2 rounded border px-2 py-1" type="date" name="from" defaultValue={filters.from} />
+        </label>
+        <label className="text-sm">
+          Au
+          <input className="ml-2 rounded border px-2 py-1" type="date" name="to" defaultValue={filters.to} />
+        </label>
+        <button className="rounded-lg border px-3 py-1 text-sm" type="submit">Filtrer</button>
+      </form>
+
+      <ReportingCurrencyConsolidated conversion={report.reportingConversion} />
+
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Encaissé</p>
+          <div className="mt-2"><CurrencyTotalStack totals={report.statement.collected} /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Dépenses</p>
+          <div className="mt-2"><CurrencyTotalStack totals={report.statement.expenses} /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Performance nette</p>
+          <div className="mt-2"><CurrencyTotalStack totals={report.statement.performanceNet} /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Créances de clôture</p>
+          <div className="mt-2"><CurrencyTotalStack totals={report.statement.receivable.closing} /></div>
+        </article>
       </section>
 
       <section className="grid gap-3 md:grid-cols-4">
-        {statementMetrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]"
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {metric.label}
-            </p>
-            <p className="mt-2 text-xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
-              {metric.value}
-            </p>
-          </div>
-        ))}
+        <article className="rounded-xl border p-4">
+          <p className="text-xs uppercase text-slate-500">Créances d&apos;ouverture</p>
+          <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(report.statement.receivable.opening)}</p>
+        </article>
+        <article className="rounded-xl border p-4">
+          <p className="text-xs uppercase text-slate-500">Cautions d&apos;ouverture</p>
+          <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(report.statement.deposits.opening)}</p>
+        </article>
+        <article className="rounded-xl border p-4">
+          <p className="text-xs uppercase text-slate-500">Cautions reçues / remboursées</p>
+          <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(report.statement.deposits.periodCredits)}</p>
+          <p className="mt-1 text-sm">{formatCurrencySummary(report.statement.deposits.periodDebits)}</p>
+        </article>
+        <article className="rounded-xl border p-4">
+          <p className="text-xs uppercase text-slate-500">Cautions de clôture</p>
+          <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(report.statement.deposits.closing)}</p>
+        </article>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#0d1526]">
-        <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">Historique mensuel</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Basé sur les paiements marqués payés.
-        </p>
-
-        <div className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
-          {view.monthlyIncomeRows.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 px-6 py-8 text-center dark:border-slate-700">
-              <p className="text-sm text-slate-500">
-                Aucun encaissement payé n&apos;est encore disponible pour générer ce rapport
-              </p>
-            </div>
-          ) : (
-            view.monthlyIncomeRows.map((row) => (
-              <div
-                key={row.period}
-                className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
-              >
-                <div>
-                  <p className="font-semibold text-[#010a19] dark:text-white">{row.label}</p>
-                  <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-slate-500">
-                    {row.period}
-                  </p>
-                </div>
-                <p className="text-sm font-semibold text-[#010a19] dark:text-white">
-                  {formatCurrency(row.amount, view.primaryCurrencyCode)}
-                </p>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <div className="border-b border-slate-200 px-6 py-5 dark:border-slate-800">
-          <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">Relevé détaillé</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Paiements rattachés à votre périmètre owner.
-          </p>
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="border-b px-6 py-5">
+          <h2 className="text-lg font-semibold">Encaissements et change historique</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
+            <thead className="border-b bg-slate-50 text-slate-500">
               <tr>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Période</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Bien</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Locataire</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Échéance</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Statut</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Montant</th>
+                <th className="px-5 py-3">Date</th>
+                <th className="px-5 py-3">Bien</th>
+                <th className="px-5 py-3">Locataire</th>
+                <th className="px-5 py-3">Montant comptabilisé</th>
+                <th className="px-5 py-3">Change historique</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {allStatementRows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-500">
-                    Aucun paiement à afficher pour le moment
+            <tbody>
+              {report.revenueLedger.map((row) => (
+                <tr key={row.paymentId} className="border-b">
+                  <td className="px-5 py-3">{row.paidDate}</td>
+                  <td className="px-5 py-3">{row.propertyName}</td>
+                  <td className="px-5 py-3">{row.tenantName}</td>
+                  <td className="px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
+                  <td className="px-5 py-3">
+                    {row.originalAmount !== null && row.originalCurrencyCode
+                      ? `${row.originalAmount.toLocaleString("fr-FR")} ${row.originalCurrencyCode}`
+                      : "—"}
+                    {row.appliedRate !== null ? ` · taux ${row.appliedRate}` : ""}
+                    {row.convertedAmount !== null ? ` · converti ${row.convertedAmount}` : ""}
+                    {row.rateSelectedAtIso ? ` · ${row.rateSelectedAtIso}` : ""}
+                    {row.invoiceRemainingAmount !== null && row.invoiceCurrencyCode
+                      ? ` · reste facture ${row.invoiceRemainingAmount.toLocaleString("fr-FR")} ${row.invoiceCurrencyCode}`
+                      : ""}
+                    {row.fxMismatch ? " · écart non rapproché" : ""}
                   </td>
                 </tr>
-              ) : (
-                allStatementRows.map((row) => (
-                  <tr key={row.paymentId} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.period}</td>
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                      {row.propertyName}
-                      {row.unitNumber ? ` · Logement ${row.unitNumber}` : ""}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{row.tenantName}</td>
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                      {new Date(`${row.dueDate}T12:00:00`).toLocaleDateString("fr-FR")}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                      {formatRowStatus(row)}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
-                      {formatCurrency(row.amount, row.currencyCode)}
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="border-b px-6 py-5">
+          <h2 className="text-lg font-semibold">Dépenses</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Date</th>
+                <th className="px-5 py-3">Libellé</th>
+                <th className="px-5 py-3">Bien</th>
+                <th className="px-5 py-3">Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.expenseLedger.map((row) => (
+                <tr key={row.expenseId} className="border-b">
+                  <td className="px-5 py-3">{row.expenseDate}</td>
+                  <td className="px-5 py-3">{row.title}</td>
+                  <td className="px-5 py-3">{row.propertyName}</td>
+                  <td className="px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

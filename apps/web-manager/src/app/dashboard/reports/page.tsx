@@ -1,19 +1,18 @@
 import Link from "next/link";
+import CurrencyTotalStack from "../../../components/currency-total-stack";
 import FinanceFilterForm from "../../../components/finance-filter-form";
 import FinanceMonthlyChart from "../../../components/finance-monthly-chart";
-import {
-  buildFinanceQueryString,
-  formatCurrencySummary
-} from "../../../lib/finance-reporting";
+import ReportingCurrencyConsolidated from "../../../components/reporting-currency-consolidated";
+import { buildFinanceQueryString } from "../../../lib/finance-reporting";
 import { loadReportsPageData } from "../../../lib/reports-page-data";
-import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { requireFinanceReportPageAccess } from "../../../lib/require-finance-report-access";
 
 type ReportsPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function ReportsPage({ searchParams }: ReportsPageProps): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("finances");
+  const { session } = await requireFinanceReportPageAccess();
 
   const params = await searchParams;
   const data = await loadReportsPageData(session, params);
@@ -27,7 +26,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Rapports</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Sur les 12 derniers mois, ou la période que vous choisissez : ce que chaque maison a encaissé, ce que vous avez dépensé, et ce qu&apos;il reste.
+            Encaissements, dépenses, créances et cautions issus du grand livre, du {data.filters.from} au {data.filters.to}.
+            Devise de reporting : {data.reportingCurrency}. Les totaux consolidés convertissent les devises avec les taux historiques. Les montants comptabilisés restent groupés par devise.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -48,35 +48,60 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-8 border-b border-slate-200 pb-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Total revenus</p>
-          <p className="text-xl font-semibold text-slate-900">{formatCurrencySummary(data.revenueDataset.revenueTotals)}</p>
-        </div>
+      <ReportingCurrencyConsolidated conversion={data.reportingConversion} />
 
-        <div className="h-6 w-px bg-slate-200" />
+      {!data.statement.receivableIdentityOk || !data.statement.depositIdentityOk ? (
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          Le rapprochement d&apos;ouverture/clôture du grand livre n&apos;est pas tenu pour cette période.
+        </p>
+      ) : null}
 
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Total dépenses</p>
-          <p className="text-xl font-semibold text-slate-900">{formatCurrencySummary(data.expenseDataset.expenseTotals)}</p>
-        </div>
-
-        <div className="h-6 w-px bg-slate-200" />
-
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions (passif)</p>
-          <p className="text-xl font-semibold text-slate-900">{formatCurrencySummary(data.revenueDataset.depositLiabilityTotals)}</p>
-        </div>
-
-        <div className="h-6 w-px bg-slate-200" />
-
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Reste</p>
-          <p className="text-xl font-semibold text-slate-900">{formatCurrencySummary(data.netTotals)}</p>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Revenus encaissés</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.revenueDataset.revenueTotals} /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Dépenses</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.expenseDataset.expenseTotals} /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Performance nette</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.netTotals} /></div>
+          <p className="mt-1 text-xs text-slate-500">Encaissé moins dépenses. Ce n&apos;est pas un cash reversé.</p>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Créances de clôture</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.receivable.closing} /></div>
+        </article>
       </div>
 
-      <FinanceFilterForm actionPath="/dashboard/reports" filters={data.filters} propertyOptions={data.propertyOptions} />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Créances d&apos;ouverture</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.receivable.opening} size="sm" /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions d&apos;ouverture</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.opening} size="sm" /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions reçues / remboursées</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodCredits} size="sm" /></div>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodDebits} size="sm" tone="muted" /></div>
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions de clôture (passif)</p>
+          <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.closing} size="sm" /></div>
+        </article>
+      </div>
+
+      <FinanceFilterForm
+        actionPath="/dashboard/reports"
+        filters={data.filters}
+        propertyOptions={data.propertyOptions}
+        ownerOptions={data.ownerOptions}
+      />
 
       <section className="grid gap-6 xl:grid-cols-2">
         <FinanceMonthlyChart
@@ -110,11 +135,11 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
                       {property.paymentCount} revenu(x) · {property.expenseCount} dépense(s)
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-[#010a19]">Rev: {formatCurrencySummary(property.revenueTotals)}</p>
-                    <p className="mt-1 text-xs text-gray-500">Dép: {formatCurrencySummary(property.expenseTotals)}</p>
+                  <div className="text-right text-sm">
+                    <p className="font-semibold text-[#010a19]">Rev: {property.revenueTotals.map((item) => `${item.amount.toLocaleString("fr-FR")} ${item.currencyCode}`).join(" • ") || "0"}</p>
+                    <p className="mt-1 text-xs text-gray-500">Dép: {property.expenseTotals.map((item) => `${item.amount.toLocaleString("fr-FR")} ${item.currencyCode}`).join(" • ") || "0"}</p>
                     <p className="mt-1 text-xs font-medium text-gray-600">
-                      Net: {formatCurrencySummary(property.netTotals)}
+                      Net: {property.netTotals.map((item) => `${item.amount.toLocaleString("fr-FR")} ${item.currencyCode}`).join(" • ") || "0"}
                     </p>
                   </div>
                 </div>
