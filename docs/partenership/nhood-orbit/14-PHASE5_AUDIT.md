@@ -40,7 +40,7 @@ Isolated-database result (2026-12-18, local Postgres 14, not production): an inv
 
 ## NHO-47 — Data export
 
-**Status:** Implemented in code. Security review approved the organization-folder rule on 2026-12-18. Not acceptance-verified. Not deployed.
+**Status:** Deployed. Production `seed_org_01` export returned a ZIP after `e15977c`. Synthetic document URLs are withheld on the manifest. Manual acceptance still open.
 
 `GET /api/exports/portability` returns a ZIP to the authenticated operator. The manifest includes properties, units, tenants, leases, invoices, payments, ledger entries, document metadata, and maintenance requests, plus the file bytes that passed the path checks. Counts above the caps return HTTP 413 and no ZIP. Withheld photos are listed on the manifest so the omission is explicit.
 
@@ -172,6 +172,39 @@ alter table properties drop column if exists use_class;
 ```
 
 The database password that appeared in an earlier local command log could not be rotated from this machine. There is no Supabase management token and no Vercel project link. Rotation remains a manual dashboard step. Do not record the password in this file.
+
+## Maintenance bypass policy (2026-12-19)
+
+Production `maintenance_bypass_users` had RLS enabled. `maintenance_bypass_select_own` allowed `user_id = auth.uid()`. `deny_maintenance_bypass_writes` was restrictive `FOR ALL` with `USING (false)`. Because `FOR ALL` includes `SELECT`, the deny hid the caller's own row and the maintenance gate never opened.
+
+`0088_maintenance_bypass_select_own.sql` keeps select-own and replaces the blanket deny with restrictive insert, update, and delete policies for `authenticated`. The table owner still manages the allowlist. Bypass still only skips the maintenance gate.
+
+Isolated verification on disposable Postgres printed `BYPASS_POLICY_OK`. Security review approved the policy with no blocking finding. Residuals: an allowlisted user can read their own `note`; `0088` does not revoke table grants or force RLS; `TRUNCATE` is outside RLS and is not exposed by the Data API.
+
+`0088` was applied to `limhbsmlftgiaqxpoxkf` in one transaction. After apply, `landlord1@seed.demo` reached the Haraka dashboard. `/api/admin/maintenance` returned 403. The allowlist stayed at 15 rows. Global maintenance stayed enabled.
+
+Rollback, if the gate must close again:
+
+```sql
+drop policy if exists "deny_maintenance_bypass_insert" on public.maintenance_bypass_users;
+drop policy if exists "deny_maintenance_bypass_update" on public.maintenance_bypass_users;
+drop policy if exists "deny_maintenance_bypass_delete" on public.maintenance_bypass_users;
+-- Recreate deny_maintenance_bypass_writes from 0083 only if the gate must close again.
+```
+
+Operator smoke after `0088` is in `15-PHASE5_EVIDENCE.md`. Collection, portability export, and Haraka `GET /api/tasks` did not pass on the first post-`0088` smoke.
+
+## Production smoke fixes (2026-12-19)
+
+The first collection 500 was a payment update on a read-only pooler session, reported as a ledger failure. Isolated collection had passed on a writable local database with an explicit period. `e15977c` matches a null `charge_period` to the due-date month, skips invoice allocation for deposits, forces finance transactions read-write, and logs the transactional error. Production re-smoke collected the USD 25 opening receivable, settled the invoice, posted one ledger credit, and left that credit unchanged on a second mark-paid.
+
+`seed_doc_000001` is synthetic `https://seed.demo` data. The export now withholds missing or non-storage document references on the manifest and still rejects unsafe and cross-organization paths. Production re-smoke returned a ZIP with 26 withheld documents and the owned files included.
+
+Haraka `GET /api/tasks` failed earlier while system-task sync wrote on a read-only session. The route now returns a JSON 500 if that path throws. Production re-smoke returned 200, created a task, completed it, and refreshed reminders.
+
+Mobile maintenance bypass now accepts a validated Bearer token only on `/api/mobile`. Bypass tenant lease and maintenance reads passed. An ordinary tenant stayed 503. Bypass did not grant the deferred inbox or operator APIs.
+
+`reseller3@seed.demo` messaging 403 is the existing empty-function deny for a non-owner `property_manager`. The authorized Orbit operator login was not available, so that messaging check is still open. Manual acceptance stays open.
 
 ## What was not done
 

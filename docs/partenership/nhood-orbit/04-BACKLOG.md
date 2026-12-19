@@ -459,7 +459,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-37 — Minimal mixed-use / ground-floor retail attributes
 
 - **Description:** Minimal attributes for 10-unit acceptance seed (not full CAM/NNN).
-- **Status (2026-12-18):** `0085` applied on project `limhbsmlftgiaqxpoxkf`. Existing properties and units default to `residential`. Use class stays editable. Manual acceptance still open.
+- **Status (2026-12-19):** `0085` applied on project `limhbsmlftgiaqxpoxkf`. Production smoke created a `mixed_use` property and a `retail` unit on `seed_org_01`. Manual acceptance still open.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Seed model can represent mixed-use + ground-floor retail without commercial CAM scope creep.
@@ -479,7 +479,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-39 — CSV migration import (strengthened)
 
 - **Description:** CSV templates/import for Core entities with **opening balances**, **validation**, **duplicate detection**, and **import error reporting**. Opening receivables are issued invoices so existing allocation can collect them.
-- **Status (2026-12-18):** `0086` applied on project `limhbsmlftgiaqxpoxkf`. Import tables are empty. Finance review approved the writer. Isolated checks passed for atomic reject, collectible USD opening receivable, CDF deposit liability, replay, and concurrent duplicate import. Production import smoke is still required.
+- **Status (2026-12-19):** `0086` applied. Production import `phase5-smoke-20261219-a` committed and replayed. After `e15977c`, mark-paid collected payment `pay_1797663502012_h62x7rvf_nak5`, invoice `inv_5486fb5ffdf443ba998b12e58e3f4743` is paid for USD 25, and one `tenant_payment` credit posted. A second mark-paid did not add another credit. New receivable imports store the issued invoice id. The earlier smoke import key still points at the unused generated id.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Templates documented; invalid rows reported; duplicates detected; opening balances importable where Core finance requires; no silent partial success without report.
@@ -489,7 +489,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-47 — Export records + attachments (strengthened)
 
 - **Description:** Structured export package of records **and** attachments with **secure downloads** and **record relationship preservation** (IDs/links between entities and files intact). Includes financial records. Over-cap requests fail instead of truncating.
-- **Status (2026-12-18):** `0087` applied on project `limhbsmlftgiaqxpoxkf`. Security and QA approved the canonical-key contest and the member select policy. Production had 0 maintenance photo references, so no legacy copy was required.
+- **Status (2026-12-19):** `0087` applied. After `e15977c`, `seed_org_01` export returned a ZIP. `seed_doc_000001` and the other synthetic `https://seed.demo` references are withheld as `document_path_missing`. Organization-owned files were included. Cross-organization and unsafe paths still reject the export. Manual acceptance still open.
 - **Dependencies:** NHO-40 recommended when docs were public
 - **Priority:** P0
 - **Acceptance criteria:** Scenario 8 passes; package includes attachments; relationships reconstructible; download auth enforced.
@@ -499,7 +499,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-48 — Module 18 tasks & communications
 
 - **Description:** Core-usable tasks & communications path (re-enable deferred APIs/UI or scoped substitute). Operator web only. Tenant mobile inbox stays deferred.
-- **Status (2026-12-16):** Operator tasks, calendar, and messaging re-enabled. Tenant mobile inbox remains disabled. Not acceptance-verified while platform maintenance mode is on.
+- **Status (2026-12-19):** After `e15977c`, Haraka `GET /api/tasks` returned 200 and refreshed overdue-payment reminders. A manual task was created and completed. `reseller3@seed.demo` messages still return 403 `No team functions assigned`, which matches empty team functions for a non-owner `property_manager`. Messaging with the Orbit account-owner operator was not signed in. Tenant mobile inbox remains disabled. The task list API still returns at most 50 rows.
 - **Dependencies:** NHO-0
 - **Priority:** P0
 - **Acceptance criteria:** Operator can complete Core tasks/comms flows required for pilot; not left entirely V1-deferred.
@@ -509,7 +509,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-49 — Maintenance resolve readiness
 
 - **Description:** Maintenance resolve path ready for acceptance (module 07). Existing request-to-resolution only. Unsupported capabilities stay documented gaps.
-- **Status (2026-12-16):** Resolve path verified in unit test. Not a full maintenance-module claim. Platform maintenance mode stays enabled.
+- **Status (2026-12-19):** A tenant uploaded an organization-scoped maintenance photo. The Haraka operator attached it, the detail page signed it, and the request was resolved. After `e15977c`, bypass tenant `tenant1@seed.demo` reached `/api/mobile/lease` and `/api/mobile/maintenance` with a validated Bearer token. Ordinary tenant `tenant4@seed.demo` stayed on the maintenance 503. Bypass did not enable the deferred tenant inbox. Platform maintenance mode stays enabled.
 - **Dependencies:** —
 - **Priority:** P1
 - **Acceptance criteria:** Scenario 6 request→resolved works on demo data.
@@ -519,7 +519,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 ### NHO-57 — Portfolio and occupant management verification
 
 - **Description:** **Verify** modules 01/02 against existing Implemented/Partial paths (do **not** reclassify working create-tenant/lease/portfolio hierarchy as Missing). Confirm acceptance seed + occupant flows meet Core script with NHO-37 attributes. Corporate occupants/guarantors remain Outside per matrix unless Marc expands.
-- **Status (2026-12-16):** Verification recorded in `14-PHASE5_AUDIT.md`. No rebuild. Manual acceptance still open.
+- **Status (2026-12-19):** Haraka smoke created a mixed-use property and retail unit. Portfolio verification remains the 2026-12-16 record. Manual acceptance still open.
 - **Dependencies:** NHO-37
 - **Priority:** P1
 - **Acceptance criteria:** Verification checklist signed; gaps are only evidenced Partials/Outside items; no unjustified Missing labels.

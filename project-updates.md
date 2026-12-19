@@ -2,6 +2,18 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-19
+- Type: Fix + Deploy (Phase 5 smoke)
+- Description: Deployed `e15977c` so opening receivables with a null charge period settle by due-date month, deposits stay liabilities, finance writes force a read-write transaction, synthetic document URLs are withheld in the portability manifest, and a validated mobile Bearer bypass user can pass maintenance only on `/api/mobile`. Repeated the failed production smoke with maintenance still on. The Orbit demonstration seed was not run. Phase 6 was not started.
+- Impact: payment collection, CSV invoice keys, portability export, task-list errors, mobile maintenance gate, `0088` recorded in git; `15-PHASE5_EVIDENCE.md`; `14-PHASE5_AUDIT.md`; `04-BACKLOG.md`. Collection, export, Haraka tasks, and mobile bypass passed. `reseller3` messaging stayed 403. Authorized Orbit operator messaging was not signed in. Database password rotation remains a dashboard step.
+- Tests: focused vitest including isolated Phase 5 database 28 passed; data-access 51 passed; lint, typecheck, and build passed. Full web-manager suite 423 passed, 10 failed, 4 skipped. The 10 failures are the documented pre-existing ones.
+
+## 2026-12-19
+- Type: Security (maintenance bypass) + Deploy evidence
+- Description: Applied `0088` on project `limhbsmlftgiaqxpoxkf` so an authenticated user can read their own maintenance-bypass row, while authenticated insert, update, and delete stay denied. Repeated the Phase 5 operator smoke with maintenance still on. The Orbit demonstration seed was not run. Phase 6 was not started.
+- Impact: `maintenance_bypass_users` policies; `15-PHASE5_EVIDENCE.md`; `14-PHASE5_AUDIT.md`; `04-BACKLOG.md`. Haraka landlord access, mixed-use create, CSV import, messaging, calendar, manual task create, and maintenance photo resolution passed. Opening-balance collection, portability export, and Haraka `GET /api/tasks` did not pass. Database password rotation remains a dashboard step.
+- Tests: isolated script printed `BYPASS_POLICY_OK`. Production RLS checks showed select-own and denied authenticated writes. Full web-manager lint, typecheck, test, and build were not re-run for this policy-only migration.
+
 ## 2026-12-18
 - Type: Deploy (Phase 5 app)
 - Description: Pushed `859ec31` to `main`. Vercel reported the deployment complete. Anonymous Haraka and Orbit hosts still show maintenance. A platform admin reached `/admin` and the global maintenance flag stayed on. Operator smoke could not pass the gate because the maintenance-bypass select policy is blocked by a restrictive `FOR ALL` policy.
