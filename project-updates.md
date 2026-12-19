@@ -3,6 +3,18 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-19
+- Type: Smoke follow-up (Phase 6 reporting)
+- Description: Rechecked production after the Phase 6 deploy with maintenance still on. Invoice `INV-2026-000002` remained issued and unpaid, payment `pay_1797687765997_iipb6iuo_wx7l` remained overdue, and manager 2026 statement totals were unchanged. Tenant `tenant1@seed.demo` was denied manager dashboard, reports, print, and export. The CDF mark-paid HTTP 500 was not retried and remains undiagnosed because production runtime logs were not available. Orbit demonstration seed was not run. Phase 7 was not started.
+- Impact: `17-PHASE6_EVIDENCE.md`; `04-BACKLOG.md`; `project-updates.md`. Synthetic production leftovers unchanged.
+- Tests: anonymous maintenance probes still rewrite Haraka and Orbit to `/maintenance`; report export APIs still return 503. Scenario 5 FX collection remains unverified.
+
+## 2026-12-19
+- Type: Deploy + smoke (Phase 6 reporting)
+- Description: Deployed `33c87fa` so manager and owner reporting use posted ledger totals and historical reporting-currency conversion. Production smoke with maintenance still on confirmed grouped USD/CDF figures, converted consolidated totals, owner1 Villa Palmira scope, print/CSV branding, and fail-closed conversion before a covering rate. A synthetic USD/CDF rate, invoice `INV-2026-000002`, and unpaid CDF payment were created for Scenario 5. Marking that CDF receipt paid returned HTTP 500 twice and rolled back, so the FX settlement snapshot is still unverified. Orbit demonstration seed was not run. Phase 7 was not started.
+- Impact: production web-manager reporting; `17-PHASE6_EVIDENCE.md`; `04-BACKLOG.md`; `README.md`. Left in production: rate `er_e33728c9b35141129f6077951d67cf5e`, invoice `INV-2026-000002`, unpaid payment `pay_1797687765997_iipb6iuo_wx7l`.
+- Tests: pre-deploy domain 63, data-access 57, lint, typecheck, and build passed; web-manager 430 passed, 9 failed, 4 skipped (pre-existing). Post-deploy anonymous maintenance probes and landlord/owner statement reconcile recorded in the evidence file. Scenario 5 FX collection did not pass.
+
+## 2026-12-19
 - Type: Feature (Phase 6 reporting, conversion gated, not deployed)
 - Description: Implemented approved NHO-54 ledger-primary financial reporting. Manager reports, owner portal, print, and CSV share posted-ledger statement totals. USD/CDF stay grouped. Reporting currency converts consolidated totals with historical rates and fails closed when a rate is missing. Owner dashboard charts convert posted rows at paid date. Print routes gained finances/`VIEW_PAYMENTS`/entitlement checks and the maintenance matcher. No migration was required. Maintenance stayed on. Orbit demonstration seed was not run. Phase 7 was not started.
 - Impact: domain statement and reporting-currency conversion; data-access as-of AR/deposit readers, `loadFinancialStatement`, and statement conversion; web-manager reports, owner portal, CSV/print, dashboard default currency, client-detail KPIs; `17-PHASE6_EVIDENCE.md`; `04-BACKLOG.md`. No deploy in this entry.

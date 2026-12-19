@@ -1,6 +1,6 @@
 # Phase 6 — Financial reporting and owner statements (audit + plan)
 
-**Follow-up (2026-12-19):** Marc approved this plan, including shared-package ledger reads. Implementation evidence is in `17-PHASE6_EVIDENCE.md`. Scenario 5 is still not acceptance-verified. No migration was required or applied.
+**Follow-up (2026-12-19):** Marc approved this plan, including shared-package ledger reads. Implementation and deploy evidence are in `17-PHASE6_EVIDENCE.md`. Scenario 5 is still not fully acceptance-verified because the synthetic CDF settlement returned HTTP 500. Tenant manager-dashboard denial was rechecked after deploy. No migration was required or applied.
 
 **Date:** 2026-12-19  
 **Workspace:** `/Users/marcim/Hhousing`  

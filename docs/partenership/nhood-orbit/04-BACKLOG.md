@@ -546,7 +546,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 
 | ID | Type | Priority | Depends on | Covers | Specialist |
 |---|---|---|---|---|---|
-| NHO-54 | ACCEPT + ADJUST | P0 | NHO-33, NHO-24 | scenario 5; module 20; REQ-OWN-* | finance-auditor + web-specialist + backend-specialist | **Implemented in code with historical reporting-currency conversion; not deployed; scenario 5 not acceptance-verified** |
+| NHO-54 | ACCEPT + ADJUST | P0 | NHO-33, NHO-24 | scenario 5; module 20; REQ-OWN-* | finance-auditor + web-specialist + backend-specialist | **Deployed `33c87fa` with historical reporting-currency conversion; scenario 5 FX settlement not acceptance-verified** |
 
 ### NHO-54 — Owner statement acceptance (strengthened)
 
@@ -556,7 +556,7 @@ Extends Phase 4; does not replace brands/resellers/entitlements. See `13-PHASE4B
 - **Acceptance criteria:** Scenario 5 passes; expenses/fees included where applicable; FX-safe totals; PDF and/or CSV as required; numbers reconcile to ledger (or approved dual-run).
 - **Verification:** Scenario 5 + finance-auditor reconcile sign-off.
 - **Specialist:** finance-auditor + web-specialist + backend-specialist
-- **Status (2026-12-19):** **Implemented in code after plan approval, including historical reporting-currency conversion.** Evidence: `17-PHASE6_EVIDENCE.md`. Audit and approved plan remain in `16-PHASE6_AUDIT.md`. Finance-auditor post-implementation review: PASS WITH NOTES. Security-auditor: PASS WITH NOTES. QA: CONDITIONAL GO. No migration was required. Not deployed. Scenario 5 is not acceptance-verified. Phase 4, 4B, and 5 manual acceptance stay open.
+- **Status (2026-12-19):** **Deployed as `33c87fa` after plan approval, including historical reporting-currency conversion.** Evidence: `17-PHASE6_EVIDENCE.md`. Audit and approved plan remain in `16-PHASE6_AUDIT.md`. Finance-auditor post-implementation review: PASS WITH NOTES. Security-auditor: PASS WITH NOTES. QA: CONDITIONAL GO. No migration was required. Production smoke confirmed grouped USD/CDF totals, historical conversion, owner scope, print/CSV, tenant dashboard denial, and maintenance gates. Scenario 5 is not fully acceptance-verified because marking the synthetic CDF partial receipt paid returned HTTP 500 and left invoice `INV-2026-000002` unapplied. Phase 4, 4B, and 5 manual acceptance stay open.
 
 ---
 
