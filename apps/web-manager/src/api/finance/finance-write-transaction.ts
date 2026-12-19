@@ -26,8 +26,8 @@ import {
  * Fail-hard: any ledger error rolls back the ops write.
  */
 
-/** Period key for issued-invoice ownership (charge_period or due_date YYYY-MM). */
-function paymentChargePeriod(payment: Payment): string {
+/** Period key for issued-invoice ownership and collection (charge_period or due_date YYYY-MM). */
+export function paymentChargePeriod(payment: Pick<Payment, "chargePeriod" | "dueDate">): string {
   return payment.chargePeriod ?? payment.dueDate.slice(0, 7);
 }
 

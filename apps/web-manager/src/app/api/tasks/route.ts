@@ -34,23 +34,35 @@ export async function GET(): Promise<Response> {
     return jsonResponse(403, deferred);
   }
 
-  await syncSystemTasks(session);
+  try {
+    await syncSystemTasks(session);
 
-  const [tasks, scopedPortfolio] = await Promise.all([
-    createTaskRepo().listTasks({ organizationId: session.organizationId }),
-    getScopedPortfolioData(session)
-  ]);
+    const [tasks, scopedPortfolio] = await Promise.all([
+      createTaskRepo().listTasks({ organizationId: session.organizationId }),
+      getScopedPortfolioData(session)
+    ]);
 
-  const visibleTasks = tasks.filter(
-    (task) => task.systemCode !== "maintenance_follow_up" && task.relatedEntityType !== "maintenance_request"
-  );
+    const visibleTasks = tasks.filter(
+      (task) => task.systemCode !== "maintenance_follow_up" && task.relatedEntityType !== "maintenance_request"
+    );
 
-  return jsonResponse(200, {
-    success: true,
-    data: {
-      tasks: filterTasksByScope(visibleTasks, scopedPortfolio)
-    }
-  });
+    return jsonResponse(200, {
+      success: true,
+      data: {
+        tasks: filterTasksByScope(visibleTasks, scopedPortfolio)
+      }
+    });
+  } catch (error) {
+    console.error("TASK_LIST_FAILED", {
+      organizationId: session.organizationId,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    return jsonResponse(500, {
+      success: false,
+      code: "INTERNAL_ERROR",
+      error: "Task list failed"
+    });
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {

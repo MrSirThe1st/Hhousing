@@ -85,9 +85,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  async function hasPlatformAdmin(userId: string): Promise<boolean> {
+  async function hasPlatformAdmin(
+    userId: string,
+    client: typeof supabase = supabase
+  ): Promise<boolean> {
     try {
-      const { data } = await supabase
+      const { data } = await client
         .from("platform_admins")
         .select("user_id")
         .eq("user_id", userId)
@@ -113,9 +116,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  async function hasMaintenanceBypass(userId: string): Promise<boolean> {
+  async function hasMaintenanceBypass(
+    userId: string,
+    client: typeof supabase = supabase
+  ): Promise<boolean> {
     try {
-      const { data } = await supabase
+      const { data } = await client
         .from("maintenance_bypass_users")
         .select("user_id")
         .eq("user_id", userId)
@@ -131,9 +137,21 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   // Auth /admin /webhooks /internal remain reachable so admins are never locked out.
   const pathKind = classifyMaintenancePath(pathname);
   if (pathKind !== "allow") {
-    const isPlatformAdmin = user !== null ? await hasPlatformAdmin(user.id) : false;
+    // Mobile clients authenticate with a Bearer token. Cookie sessions stay the
+    // source of identity for pages. A validated Bearer user may pass the
+    // maintenance gate only; route handlers still enforce tenant authorization.
+    const bearerIdentity = user === null && pathname.startsWith("/api/mobile")
+      ? await readValidatedBearerIdentity(request)
+      : null;
+    const maintenanceUser = user ?? bearerIdentity?.user ?? null;
+    const identityClient = bearerIdentity?.client ?? supabase;
+    const isPlatformAdmin = maintenanceUser !== null
+      ? await hasPlatformAdmin(maintenanceUser.id, identityClient)
+      : false;
     const isMaintenanceBypassUser =
-      user !== null && !isPlatformAdmin ? await hasMaintenanceBypass(user.id) : false;
+      maintenanceUser !== null && !isPlatformAdmin
+        ? await hasMaintenanceBypass(maintenanceUser.id, identityClient)
+        : false;
     if (!shouldBypassMaintenanceGate({ isPlatformAdmin, isMaintenanceBypassUser })) {
       const hostname = readHostnameFromRequest(request);
       const maintenance = await resolveRequestMaintenanceState(supabase, hostname);
@@ -347,6 +365,43 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
 
   return response;
+}
+
+async function readValidatedBearerIdentity(request: NextRequest): Promise<{
+  user: { id: string };
+  client: ReturnType<typeof createServerClient>;
+} | null> {
+  const authorization = request.headers.get("authorization");
+  const match = authorization?.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) {
+    return null;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !publishableKey) {
+    return null;
+  }
+
+  const client = createServerClient(supabaseUrl, publishableKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    cookies: {
+      getAll() {
+        return [];
+      },
+      setAll() {
+        // Bearer identity is request-scoped and must not write session cookies.
+      }
+    }
+  });
+
+  const { data, error } = await client.auth.getUser(token);
+  if (error || data.user === null) {
+    return null;
+  }
+
+  return { user: { id: data.user.id }, client };
 }
 
 // Utility: log debug info to server console (only in production)

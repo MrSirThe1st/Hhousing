@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { decideDocumentExport } from "./load-portability-export";
 import { ExportLimitError, buildPortabilityZip } from "./portability-package";
 import {
   canonicalMaintenancePhotoKey,
@@ -98,6 +99,40 @@ describe("portability package", () => {
       referencedByOtherOrganization: false
     });
     expect(decision.action).toBe("reject");
+  });
+
+  it("withholds a synthetic document URL that is not a storage object", () => {
+    expect(decideDocumentExport("https://seed.demo/documents/bail.pdf", "seed_org_01")).toEqual({
+      action: "withhold",
+      reason: "document_path_missing"
+    });
+  });
+
+  it("includes a supported organization document path", () => {
+    expect(decideDocumentExport("seed_org_01/leases/bail.pdf", "seed_org_01")).toEqual({
+      action: "include",
+      objectPath: "seed_org_01/leases/bail.pdf"
+    });
+    expect(
+      decideDocumentExport(
+        "https://example.supabase.co/storage/v1/object/sign/documents/seed_org_01/leases/bail.pdf?token=abc",
+        "seed_org_01"
+      )
+    ).toEqual({
+      action: "include",
+      objectPath: "seed_org_01/leases/bail.pdf"
+    });
+  });
+
+  it("rejects a document path outside the organization", () => {
+    expect(decideDocumentExport("seed_org_02/leases/bail.pdf", "seed_org_01")).toEqual({
+      action: "reject",
+      reason: "document_path_outside_org"
+    });
+    expect(decideDocumentExport("seed_org_01/../seed_org_02/bail.pdf", "seed_org_01")).toEqual({
+      action: "reject",
+      reason: "document_path_outside_org"
+    });
   });
 
   it("refuses an export that would exceed the byte cap", () => {

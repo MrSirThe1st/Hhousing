@@ -11,6 +11,7 @@ import { getNow } from "../../lib/time";
 import { logOperatorAuditEvent } from "../audit-log";
 import { tryNotifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
 import type { notifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
+import { paymentChargePeriod } from "../finance/finance-write-transaction";
 import { postLedgerAfterPaymentMarkedPaid } from "../finance/post-payment-ledger";
 
 export async function finalizePaidPayment(params: {
@@ -35,17 +36,20 @@ export async function finalizePaidPayment(params: {
   }
 
   // NHO-31: allocate to issued invoice only; unmatched keeps payment paid without forging totals.
-  const syncResult = await params.invoiceRepository.allocatePaymentToInvoice({
-    organizationId: paidPayment.organizationId,
-    paymentId: paidPayment.id,
-    leaseId: paidPayment.leaseId,
-    tenantId: paidPayment.tenantId,
-    amount: paidPayment.amount,
-    currencyCode: paidPayment.currencyCode,
-    dueDate: paidPayment.dueDate,
-    paidDate: paidPayment.paidDate ?? params.paidDate,
-    period: paidPayment.chargePeriod
-  });
+  // Deposits stay liability-only and must not settle rent invoices.
+  const syncResult = paidPayment.paymentKind === "deposit"
+    ? { unmatched: true as const, invoice: null }
+    : await params.invoiceRepository.allocatePaymentToInvoice({
+      organizationId: paidPayment.organizationId,
+      paymentId: paidPayment.id,
+      leaseId: paidPayment.leaseId,
+      tenantId: paidPayment.tenantId,
+      amount: paidPayment.amount,
+      currencyCode: paidPayment.currencyCode,
+      dueDate: paidPayment.dueDate,
+      paidDate: paidPayment.paidDate ?? params.paidDate,
+      period: paymentChargePeriod(paidPayment)
+    });
 
   if (params.notifyPaidInvoice && !syncResult.unmatched && syncResult.invoice) {
     await tryNotifyPaidInvoice({

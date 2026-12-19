@@ -21,7 +21,7 @@ const globalForPg = globalThis as unknown as {
 };
 
 /** Bump when DEFAULT_POOL_OPTIONS change so HMR does not keep a stale pool. */
-const POOL_OPTIONS_VERSION = 4;
+const POOL_OPTIONS_VERSION = 5;
 
 const STATEMENT_TIMEOUT_MS = 15_000;
 
@@ -47,10 +47,17 @@ function withStatementTimeout(connectionString: string): string {
   try {
     const url = new URL(connectionString);
     const existing = url.searchParams.get("options") ?? "";
-    if (existing.includes("statement_timeout")) {
+    const additions: string[] = [];
+    if (!existing.includes("statement_timeout")) {
+      additions.push(`-c statement_timeout=${STATEMENT_TIMEOUT_MS}`);
+    }
+    if (!existing.includes("default_transaction_read_only")) {
+      additions.push("-c default_transaction_read_only=off");
+    }
+    if (additions.length === 0) {
       return connectionString;
     }
-    const timeoutOption = `-c statement_timeout=${STATEMENT_TIMEOUT_MS}`;
+    const timeoutOption = additions.join(" ");
     url.searchParams.set("options", existing ? `${existing} ${timeoutOption}` : timeoutOption);
     return url.toString();
   } catch {

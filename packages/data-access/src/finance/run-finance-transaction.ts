@@ -20,6 +20,9 @@ export async function runFinanceTransaction<T>(
   const client = await pool.connect();
   try {
     await client.query("begin");
+    // Transaction-pooler backends can inherit a leaked read-only default.
+    // Finance writes must not fail closed on that inherited session state.
+    await client.query("set transaction read write");
     const result = await callback(client);
     await client.query("commit");
     return result;

@@ -33,7 +33,8 @@ import {
 import {
   cancelPaymentWithLedger,
   createPaymentWithLedger,
-  markPaymentPaidWithLedger
+  markPaymentPaidWithLedger,
+  paymentChargePeriod
 } from "../finance/finance-write-transaction";
 
 export interface CreatePaymentRequest {
@@ -248,6 +249,10 @@ export async function markPaymentPaid(
           deps.createLedgerPublicId ?? (() => `fle_${parsed.data.paymentId}_paid`),
         createdByUserId: sessionResult.data.userId,
         afterPaidBeforeLedger: async (client, paidPayment) => {
+          // Deposits are liabilities. They must not settle a rent invoice.
+          if (paidPayment.paymentKind === "deposit") {
+            return { settlementOverride: null };
+          }
           // NHO-31/33: allocate inside same TX; FX settlement overrides tenant_payment currency.
           const allocated = await allocatePaymentToInvoiceOnClient(client, {
             organizationId: paidPayment.organizationId,
@@ -258,7 +263,7 @@ export async function markPaymentPaid(
             currencyCode: paidPayment.currencyCode,
             dueDate: paidPayment.dueDate,
             paidDate: paidPayment.paidDate ?? parsed.data.paidDate,
-            period: paidPayment.chargePeriod,
+            period: paymentChargePeriod(paidPayment),
             exchangeRateId,
             rateSelectedByUserId: exchangeRateId
               ? sessionResult.data.userId
@@ -278,7 +283,7 @@ export async function markPaymentPaid(
       });
     } else {
       payment = await deps.repository.markPaymentPaid(parsed.data);
-      if (payment && payment.status === "paid" && deps.invoiceRepository) {
+      if (payment && payment.status === "paid" && payment.paymentKind !== "deposit" && deps.invoiceRepository) {
         syncResult = await deps.invoiceRepository.allocatePaymentToInvoice({
           organizationId: payment.organizationId,
           paymentId: payment.id,
@@ -288,7 +293,7 @@ export async function markPaymentPaid(
           currencyCode: payment.currencyCode,
           dueDate: payment.dueDate,
           paidDate: payment.paidDate ?? parsed.data.paidDate,
-          period: payment.chargePeriod,
+          period: paymentChargePeriod(payment),
           exchangeRateId,
           rateSelectedByUserId: exchangeRateId
             ? sessionResult.data.userId
@@ -338,12 +343,21 @@ export async function markPaymentPaid(
       };
     }
     if (deps.ledger && deps.transactional) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("MARK_PAYMENT_PAID_TRANSACTION_FAILED", {
+        paymentId: request.paymentId,
+        organizationId: sessionResult.data.organizationId,
+        error: message
+      });
+      const readOnly = message.includes("read-only transaction");
       return {
         status: 500,
         body: {
           success: false,
           code: "INTERNAL_ERROR",
-          error: "Ledger posting failed after payment mark paid"
+          error: readOnly
+            ? "Payment could not be updated"
+            : "Ledger posting failed after payment mark paid"
         }
       };
     }

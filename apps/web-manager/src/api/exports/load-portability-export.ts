@@ -3,6 +3,35 @@ import { assertExportCount, MaintenancePhotoPathError, PORTABILITY_LIMITS } from
 import { DOCUMENTS_BUCKET, MAINTENANCE_PHOTOS_BUCKET, extractStorageObjectPath, assertObjectPathInOrganization } from "../../lib/storage/documents-storage";
 import { canonicalMaintenancePhotoKey, decideMaintenancePhotoExport } from "../../lib/storage/maintenance-photo-scope";
 
+export type DocumentExportDecision =
+  | { action: "include"; objectPath: string }
+  | { action: "withhold"; reason: "document_path_missing" }
+  | { action: "reject"; reason: "document_path_outside_org" };
+
+/**
+ * Missing or non-storage references stay in the manifest as withheld attachments.
+ * Unsafe and cross-organization object paths still stop the export.
+ */
+export function decideDocumentExport(fileUrl: string, organizationId: string): DocumentExportDecision {
+  const extractedPath = extractStorageObjectPath(fileUrl);
+  if (!extractedPath) {
+    return { action: "withhold", reason: "document_path_missing" };
+  }
+  let objectPath = extractedPath;
+  try {
+    objectPath = decodeURIComponent(extractedPath);
+  } catch {
+    return { action: "reject", reason: "document_path_outside_org" };
+  }
+  const documentOwned = objectPath.split("/")[0] === organizationId
+    && assertObjectPathInOrganization(objectPath, organizationId)
+    && !objectPath.includes("..");
+  if (!documentOwned) {
+    return { action: "reject", reason: "document_path_outside_org" };
+  }
+  return { action: "include", objectPath };
+}
+
 interface FileRef {
   id: string;
   bucket: string;
@@ -121,27 +150,20 @@ export async function loadPortabilityExport(client: PoolClient, organizationId: 
 
   const files: FileRef[] = [];
   const withheldPhotos: Array<{ requestId: string; index: number; reason: string }> = [];
+  const withheldDocuments: Array<{ id: string; reason: string }> = [];
   for (const document of documents.rows) {
-    const extractedPath = extractStorageObjectPath(String(document.file_url ?? ""));
-    if (!extractedPath) {
-      throw new Error(`DOCUMENT_PATH_MISSING:${document.id}`);
-    }
-    let objectPath = extractedPath;
-    try {
-      objectPath = decodeURIComponent(extractedPath);
-    } catch {
+    const decision = decideDocumentExport(String(document.file_url ?? ""), organizationId);
+    if (decision.action === "reject") {
       throw new Error(`DOCUMENT_PATH_OUTSIDE_ORG:${document.id}`);
     }
-    const documentOwned = objectPath.split("/")[0] === organizationId
-      && assertObjectPathInOrganization(objectPath, organizationId)
-      && !objectPath.includes("..");
-    if (!documentOwned) {
-      throw new Error(`DOCUMENT_PATH_OUTSIDE_ORG:${document.id}`);
+    if (decision.action === "withhold") {
+      withheldDocuments.push({ id: String(document.id), reason: decision.reason });
+      continue;
     }
     files.push({
       id: String(document.id),
       bucket: DOCUMENTS_BUCKET,
-      objectPath,
+      objectPath: decision.objectPath,
       zipPath: `files/documents/${document.id}-${String(document.file_name ?? "file").replace(/[^\w.\-]+/g, "_")}`
     });
   }
@@ -204,7 +226,8 @@ export async function loadPortabilityExport(client: PoolClient, organizationId: 
         photoCount: Array.isArray(row.photo_urls) ? row.photo_urls.length : 0
       })),
       files: files.map((file) => ({ id: file.id, path: file.zipPath })),
-      withheldPhotos
+      withheldPhotos,
+      withheldDocuments
     },
     files
   };

@@ -398,12 +398,13 @@ export async function commitMigration(input: {
     if (!leaseId || !tenantId) {
       throw new ImportRejected([{ sheet: "opening_balances", row: row.row, field: "lease_external_key", message: "lease was not created" }]);
     }
-    const internalId = row.kind === "receivable" ? input.createId("inv") : input.createId("pay");
-    await input.writer.reserveKey(input.organizationId, "opening_balance", row.externalKey, internalId);
     if (row.kind === "receivable") {
-      await input.writer.issueReceivable(row, leaseId, tenantId);
+      const invoiceId = await input.writer.issueReceivable(row, leaseId, tenantId);
+      await input.writer.reserveKey(input.organizationId, "opening_balance", row.externalKey, invoiceId);
       receivables += 1;
     } else {
+      const internalId = input.createId("pay");
+      await input.writer.reserveKey(input.organizationId, "opening_balance", row.externalKey, internalId);
       await input.writer.postDepositLiability(row, leaseId, tenantId, internalId);
       deposits += 1;
     }

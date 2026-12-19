@@ -32,8 +32,8 @@ function writer(overrides: Partial<ImportWriter> = {}): ImportWriter & { calls: 
   return {
     calls,
     findCommittedBatch: async () => null,
-    reserveKey: async (_org, kind) => {
-      calls.push(`key:${kind}`);
+    reserveKey: async (_org, kind, _externalKey, internalId) => {
+      calls.push(`key:${kind}:${internalId}`);
     },
     createProperty: async () => {
       calls.push("property");
@@ -50,7 +50,7 @@ function writer(overrides: Partial<ImportWriter> = {}): ImportWriter & { calls: 
     },
     issueReceivable: async (row) => {
       calls.push(`receivable:${row.currencyCode}:${row.amount}`);
-      return "inv_1";
+      return "inv_issued_1";
     },
     postDepositLiability: async (row) => {
       calls.push(`deposit:${row.currencyCode}:${row.amount}`);
@@ -98,6 +98,8 @@ describe("csv migration", () => {
     expect(report.deposits).toBe(1);
     expect(report.replayed).toBe(false);
     expect(fake.calls).toContain("receivable:USD:250");
+    expect(fake.calls).toContain("key:opening_balance:inv_issued_1");
+    expect(fake.calls).not.toContain("key:opening_balance:inv_1");
     expect(fake.calls).toContain("deposit:CDF:400");
     expect(fake.calls.at(-1)).toBe("save");
   });

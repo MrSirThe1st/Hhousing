@@ -1,6 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool, type PoolClient } from "pg";
-import { allocatePaymentToInvoiceOnClient } from "@hhousing/data-access";
+import {
+  allocatePaymentToInvoiceOnClient,
+  createPostgresFinanceLedgerRepository,
+  createPostgresPaymentRepository
+} from "@hhousing/data-access";
+import { paymentChargePeriod } from "../finance/finance-write-transaction";
 import { loadPortabilityExport } from "../exports/load-portability-export";
 import { commitMigration, ImportRejected } from "./csv-migration";
 import { createBoundImportWriter } from "./csv-migration-writer";
@@ -111,10 +116,16 @@ describeIsolated("phase 5 isolated database", () => {
       expect(report.deposits).toBe(1);
 
       const invoice = await client.query(
-        `select currency_code, total_amount::float, amount_paid::float, status, period
+        `select id, currency_code, total_amount::float, amount_paid::float, status, period
          from invoices where organization_id = $1`,
         [organizationId]
       );
+      const receivableKey = await client.query(
+        `select internal_id from data_import_keys
+         where organization_id = $1 and entity_kind = 'opening_balance' and external_key = 'ob-usd'`,
+        [organizationId]
+      );
+      expect(receivableKey.rows[0]?.internal_id).toBe(invoice.rows[0]?.id);
       expect(invoice.rows).toEqual([
         expect.objectContaining({ currency_code: "USD", total_amount: 250, amount_paid: 0, status: "issued", period: "2026-01" })
       ]);
@@ -151,10 +162,17 @@ describeIsolated("phase 5 isolated database", () => {
       const lease = await client.query("select id, tenant_id from leases where organization_id = $1", [organizationId]);
       await client.query(
         `insert into payments (
-           id, organization_id, lease_id, tenant_id, amount, currency_code, due_date, status, payment_kind, paid_date
-         ) values ($1, $2, $3, $4, 250, 'USD', '2026-01-05', 'paid', 'rent', '2026-01-05')`,
+           id, organization_id, lease_id, tenant_id, amount, currency_code, due_date, status, payment_kind, charge_period
+         ) values ($1, $2, $3, $4, 250, 'USD', '2026-01-05', 'pending', 'rent', null)`,
         [paymentId, organizationId, lease.rows[0].id, lease.rows[0].tenant_id]
       );
+      const payments = createPostgresPaymentRepository(client);
+      const paid = await payments.markPaymentPaid({
+        paymentId,
+        organizationId,
+        paidDate: "2026-01-05"
+      });
+      expect(paid?.chargePeriod).toBeNull();
       const allocated = await allocatePaymentToInvoiceOnClient(client, {
         organizationId,
         paymentId,
@@ -164,12 +182,81 @@ describeIsolated("phase 5 isolated database", () => {
         currencyCode: "USD",
         dueDate: "2026-01-05",
         paidDate: "2026-01-05",
-        period: "2026-01",
-        invoiceId: invoice.rows[0] ? (await client.query("select id from invoices where organization_id = $1", [organizationId])).rows[0].id : null
+        period: paymentChargePeriod(paid!)
       });
       expect(allocated.unmatched).toBe(false);
-      const collected = await client.query("select amount_paid::float as amount_paid from invoices where organization_id = $1", [organizationId]);
+      const ledgerRepo = createPostgresFinanceLedgerRepository(client);
+      await ledgerRepo.postEntry({
+        publicId: `fle_${paymentId}_paid`,
+        organizationId,
+        leaseId: lease.rows[0].id,
+        tenantId: lease.rows[0].tenant_id,
+        paymentId,
+        sourceType: "payment",
+        sourceId: `${paymentId}:payment`,
+        entryType: "payment",
+        categoryCode: "tenant_payment",
+        accountCode: "tenant_receivable",
+        direction: "credit",
+        amount: 250,
+        currencyCode: "USD",
+        effectiveDate: "2026-01-05"
+      });
+      const collected = await client.query("select amount_paid::float as amount_paid, status from invoices where organization_id = $1", [organizationId]);
       expect(collected.rows[0].amount_paid).toBe(250);
+      expect(collected.rows[0].status).toBe("paid");
+      const paymentCredits = await client.query(
+        `select count(*)::int as count from finance_ledger_entries
+         where organization_id = $1 and source_id = $2 and category_code = 'tenant_payment' and status = 'posted'`,
+        [organizationId, `${paymentId}:payment`]
+      );
+      expect(paymentCredits.rows[0].count).toBe(1);
+      const duplicate = await allocatePaymentToInvoiceOnClient(client, {
+        organizationId,
+        paymentId,
+        leaseId: lease.rows[0].id,
+        tenantId: lease.rows[0].tenant_id,
+        amount: 250,
+        currencyCode: "USD",
+        dueDate: "2026-01-05",
+        paidDate: "2026-01-05",
+        period: paymentChargePeriod(paid!)
+      });
+      expect(duplicate.appliedAmount).toBe(0);
+      await ledgerRepo.postEntry({
+        publicId: `fle_${paymentId}_paid_again`,
+        organizationId,
+        leaseId: lease.rows[0].id,
+        tenantId: lease.rows[0].tenant_id,
+        paymentId,
+        sourceType: "payment",
+        sourceId: `${paymentId}:payment`,
+        entryType: "payment",
+        categoryCode: "tenant_payment",
+        accountCode: "tenant_receivable",
+        direction: "credit",
+        amount: 250,
+        currencyCode: "USD",
+        effectiveDate: "2026-01-05"
+      });
+      const collectedAgain = await client.query("select amount_paid::float as amount_paid from invoices where organization_id = $1", [organizationId]);
+      expect(collectedAgain.rows[0].amount_paid).toBe(250);
+      const paymentCreditsAgain = await client.query(
+        `select count(*)::int as count from finance_ledger_entries
+         where organization_id = $1 and source_id = $2 and category_code = 'tenant_payment' and status = 'posted'`,
+        [organizationId, `${paymentId}:payment`]
+      );
+      expect(paymentCreditsAgain.rows[0].count).toBe(1);
+
+      const depositId = `pay_dep_${crypto.randomUUID().replace(/-/g, "")}`;
+      await client.query(
+        `insert into payments (
+           id, organization_id, lease_id, tenant_id, amount, currency_code, due_date, status, payment_kind, paid_date
+         ) values ($1, $2, $3, $4, 100, 'USD', '2026-01-05', 'paid', 'deposit', '2026-01-05')`,
+        [depositId, organizationId, lease.rows[0].id, lease.rows[0].tenant_id]
+      );
+      const afterDeposit = await client.query("select amount_paid::float as amount_paid from invoices where organization_id = $1", [organizationId]);
+      expect(afterDeposit.rows[0].amount_paid).toBe(250);
     } finally {
       client.release();
     }
@@ -228,6 +315,12 @@ describeIsolated("phase 5 isolated database", () => {
         [`doc_${organizationId}`, organizationId, `${organizationId}/leases/bail.pdf`, lease.rows[0].id]
       );
       await client.query(
+        `insert into documents (
+           id, organization_id, file_name, file_url, file_size, mime_type, document_type, attachment_type, attachment_id, uploaded_by
+         ) values ($1, $2, 'seed.pdf', 'https://seed.demo/documents/seed.pdf', 80, 'application/pdf', 'lease_agreement', 'lease', $3, 'user-phase5')`,
+        [`doc_missing_${organizationId}`, organizationId, lease.rows[0].id]
+      );
+      await client.query(
         `insert into maintenance_requests (id, organization_id, unit_id, title, description, photo_urls)
          values ($1, $2, $3, 'Fuite', 'Robinet', $4)`,
         [
@@ -248,20 +341,30 @@ describeIsolated("phase 5 isolated database", () => {
         properties: Array<{ id: string }>;
         invoices: Array<{ currency_code: string }>;
         payments: Array<{ currency_code: string }>;
-        ledgerEntries: Array<{ currency_code: string }>;
+        ledgerEntries: Array<{ currency_code: string; category_code: string }>;
         withheldPhotos: Array<{ reason: string }>;
+        withheldDocuments: Array<{ id: string; reason: string }>;
       };
       expect(manifest.properties.map((row) => row.id)).toEqual([property.rows[0].id]);
       expect(manifest.properties.map((row) => row.id)).not.toContain(outsideProperty);
       expect(manifest.invoices.map((row) => row.currency_code)).toContain("USD");
       expect(manifest.payments.map((row) => row.currency_code)).toContain("CDF");
-      expect(manifest.ledgerEntries.map((row) => row.currency_code).sort()).toEqual(["CDF", "USD"]);
+      expect(manifest.ledgerEntries.map((row) => row.currency_code).sort()).toEqual(["CDF", "USD", "USD"]);
+      expect(manifest.ledgerEntries.map((row) => row.category_code).sort()).toEqual([
+        "deposit_received",
+        "rent_charge",
+        "tenant_payment"
+      ]);
       expect(loaded.files.some((file) => file.objectPath === `${organizationId}/maintenance/user-shared/photo.jpg`)).toBe(true);
       expect(loaded.files.some((file) => file.objectPath.startsWith("user-shared/"))).toBe(false);
       expect(manifest.withheldPhotos).toEqual([
         expect.objectContaining({ reason: "storage_path_not_organization_scoped" })
       ]);
       expect(loaded.files.some((file) => file.objectPath === `${organizationId}/leases/bail.pdf`)).toBe(true);
+      expect(manifest.withheldDocuments).toEqual([
+        { id: `doc_missing_${organizationId}`, reason: "document_path_missing" }
+      ]);
+      expect(loaded.files.some((file) => file.id === `doc_missing_${organizationId}`)).toBe(false);
       expect(tenant.rows.length).toBe(1);
     } finally {
       client.release();
