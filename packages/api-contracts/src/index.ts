@@ -63,6 +63,7 @@ export type {
   CreatePropertyInput,
   CreatePropertyOutput,
   CreatePropertyUnitTemplateInput,
+  CreatePropertyUnitGroupInput,
   CreateUnitInput,
   CreateUnitOutput,
   ListPropertiesFilter,

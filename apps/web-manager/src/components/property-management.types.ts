@@ -1,5 +1,6 @@
 import type { Owner } from "@hhousing/domain";
 import type { PropertyWithUnitsView } from "@hhousing/api-contracts";
+import type { MixedUseUnitGroupFormState } from "../lib/mixed-use-unit-groups";
 
 export interface PropertyManagementPanelProps {
   organizationId: string;
@@ -28,7 +29,11 @@ export interface PropertyFormState {
   unitCount: string;
   amenities: string[];
   features: string[];
+  residentialGroups: MixedUseUnitGroupFormState[];
+  commercialGroups: MixedUseUnitGroupFormState[];
 }
+
+export type { MixedUseUnitGroupFormState };
 
 export interface UnitFormState {
   propertyId: string;

@@ -3,10 +3,22 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-21
+- Type: Frontend (mixed-use property creation wizard)
+- Description: Mixed-use buildings on `/dashboard/properties/add` now configure residential and commercial groups separately in step 4. Each group has its own unit count, rent, currency, deposit, surface, and floor. Residential groups keep bedrooms, bathrooms, and equipment; commercial groups omit those fields. Creation writes independent `residential` and `retail` units using the existing Phase 5 use-class model. Floor is stored in the unit number because units have no floor column. Simple-property and residential multi-unit creation still use the shared template. Property creation still does not create invoices or ledger rows. Phase 7 was not started.
+- Impact: `apps/web-manager/src/components/property-create-form.tsx`, `apps/web-manager/src/components/mixed-use-unit-groups-form.tsx`, `apps/web-manager/src/lib/mixed-use-unit-groups.ts`, `apps/web-manager/src/api/properties/create-property.ts`, `packages/api-contracts/src/properties/organization-property-unit.types.ts`, `packages/api-contracts/src/properties/organization-property-unit.validation.ts`. No migration.
+- Tests: `pnpm -C apps/web-manager exec vitest run src/api/properties/create-property.test.ts src/lib/mixed-use-unit-groups.test.ts` (9 passed). `pnpm -C apps/web-manager typecheck` passed. Browser walkthrough on local `/dashboard/properties/add` covered mixed-use groups, confirmation totals by currency, simple-property, and residential multi-unit steps. No property was created against hosted data.
+
+## 2026-12-21
+- Type: Ops (Phase 6B UAT account alignment)
+- Description: Updated the hosted UAT accounts in place without wiping the five-property portfolio. Haraka Property now has team functions and an ADMIN assignment for `admin@seed.demo`. Reused `pm2@seed.demo` as the Gestion maintenance manager. Existing principals, ordinary administrators, owners, tenants, and personal administrator credentials were preserved. Global maintenance stayed on. Phase 7 was not started.
+- Impact: hosted memberships, team functions, maintenance bypass, `apps/web-manager/scripts/uat-reset/`, `docs/testing/ROLE_TEST_ACCOUNTS.md`, `docs/testing/role-test-accounts.json`.
+- Tests: seed-demo password checks; targeted production destination probes for principals, team members, owners, tenants, ordinary admins, and the Haraka multi-workspace principal. Gmail reseller and isolation aliases were not re-logged because their personal passwords were left unchanged.
+
+## 2026-12-21
 - Type: Deploy (Phase 6B operator, principal, official organizations, workspaces)
 - Description: Applied hosted migrations `0089`–`0093` on `limhbsmlftgiaqxpoxkf` after an unambiguous principal inventory and a logical pre-migration dump. Designated `admin@seed.demo` as Haraka principal and `marcilungambuyu+orbit-reseller@gmail.com` as Nhood reseller principal. The existing five-property UAT portfolio already reconciled after `0090`, so the replacement seed refused to duplicate. Finance navigation now requires `view_payments`, and SaaS “Payer maintenant” is hidden without `billingWritable`. Global maintenance stayed on. Phase 7 was not started.
 - Impact: hosted schema through `0093`; official operating organizations; operator-only memberships; `docs/architecture/PHASE6B_MIGRATION_DEPLOYMENT_RUNBOOK.md`; production web-manager after this commit.
-- Tests: targeted dashboard-access and finance-page tests; data-access 61; web-manager typecheck and build; post-migrate principal, official-org, ledger, and protection probes. Production smoke results are recorded after deploy.
+- Tests: targeted dashboard-access and finance-page tests; data-access 61; web-manager typecheck and build; post-migrate principal, official-org, ledger, and protection probes. Production deploy `ae07e71` completed. Targeted smoke passed for maintenance, seed-demo login destinations, workspace switch, finance nav, leasing invoice deny, landlord2 isolation, tenant mobile login, billing exclusions, forged cookies, verification deny, and principal deletion 409. Gmail alias destinations, Orbit reseller principal picker, owner2/Palmier owners, remaining tenants, and hide of “Payer maintenant” on an issued overdue SaaS invoice remain for manual acceptance. Maintenance stayed on.
 
 ## 2026-12-21
 - Type: Architecture (Phase 6B remaining implementation gaps; not deployed)

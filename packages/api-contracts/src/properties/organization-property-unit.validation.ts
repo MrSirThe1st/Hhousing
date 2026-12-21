@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { ApiResult } from "../api-result.types";
-import type { CreateOrganizationInput, CreatePropertyInput, CreateUnitInput, UpdateOrganizationInput } from "./organization-property-unit.types";
+import type {
+  CreateOrganizationInput,
+  CreatePropertyInput,
+  CreateUnitInput,
+  UpdateOrganizationInput
+} from "./organization-property-unit.types";
 
 const nonEmptyText = z.string().trim().min(1);
 const positiveNumber = z.number().finite().positive();
@@ -67,6 +72,20 @@ const createPropertyUnitTemplateSchema = z.object({
   useClass: z.enum(["residential", "retail"]).optional().default("residential")
 });
 
+const createPropertyUnitGroupSchema = z.object({
+  useClass: z.enum(["residential", "retail"]),
+  unitCount: z.number().int().min(1).max(200),
+  monthlyRentAmount: positiveNumber,
+  depositAmount: nonNegativeNumber,
+  currencyCode: nonEmptyText,
+  sizeSqm: z.number().finite().positive(),
+  floorLabel: z.string().trim().min(1).max(40),
+  bedroomCount: optionalWholeNumber,
+  bathroomCount: optionalDecimalNumber,
+  amenities: textList.optional(),
+  features: textList.optional()
+});
+
 const createPropertySchema = z.object({
   organizationId: nonEmptyText,
   name: nonEmptyText,
@@ -78,9 +97,21 @@ const createPropertySchema = z.object({
   useClass: z.enum(["residential", "mixed_use"]).optional().default("residential"),
   yearBuilt: z.number().int().min(1800).max(2200).nullable().optional(),
   photoUrls: z.array(nonEmptyText).max(20).optional(),
-  unitTemplate: createPropertyUnitTemplateSchema.optional()
+  unitTemplate: createPropertyUnitTemplateSchema.optional(),
+  unitTemplates: z.array(createPropertyUnitGroupSchema).min(1).max(40).optional()
 }).superRefine((value, context) => {
+  const unitGroups = value.unitTemplates ?? [];
+  const hasUnitGroups = unitGroups.length > 0;
+
   if (value.propertyType === "single_unit") {
+    if (hasUnitGroups) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "unitTemplates are only allowed for mixed-use multi-unit properties",
+        path: ["unitTemplates"]
+      });
+    }
+
     if (!value.unitTemplate) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -97,25 +128,54 @@ const createPropertySchema = z.object({
         path: ["unitTemplate", "unitCount"]
       });
     }
+    return;
   }
 
-  if (value.propertyType === "multi_unit") {
-    if (!value.unitTemplate) {
+  if (hasUnitGroups) {
+    if (value.useClass !== "mixed_use") {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "unitTemplate is required",
-        path: ["unitTemplate"]
+        message: "unitTemplates require a mixed_use property",
+        path: ["useClass"]
       });
-      return;
     }
 
-    if ((value.unitTemplate.unitCount ?? 0) < 1) {
+    const totalUnits = unitGroups.reduce((sum, group) => sum + group.unitCount, 0);
+    if (totalUnits < 1 || totalUnits > 200) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "unitCount is required for multi_unit properties",
-        path: ["unitTemplate", "unitCount"]
+        message: "unitTemplates must create between 1 and 200 units",
+        path: ["unitTemplates"]
       });
     }
+
+    const hasResidential = unitGroups.some((group) => group.useClass === "residential");
+    const hasRetail = unitGroups.some((group) => group.useClass === "retail");
+    if (!hasResidential || !hasRetail) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "mixed-use properties require residential and retail unit groups",
+        path: ["unitTemplates"]
+      });
+    }
+    return;
+  }
+
+  if (!value.unitTemplate) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "unitTemplate is required",
+      path: ["unitTemplate"]
+    });
+    return;
+  }
+
+  if ((value.unitTemplate.unitCount ?? 0) < 1) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "unitCount is required for multi_unit properties",
+      path: ["unitTemplate", "unitCount"]
+    });
   }
 });
 

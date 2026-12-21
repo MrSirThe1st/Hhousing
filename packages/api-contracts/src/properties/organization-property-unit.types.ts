@@ -42,6 +42,7 @@ export interface CreatePropertyInput {
   yearBuilt?: number | null;
   photoUrls?: string[];
   unitTemplate?: CreatePropertyUnitTemplateInput;
+  unitTemplates?: CreatePropertyUnitGroupInput[];
 }
 
 export interface CreatePropertyOutput {
@@ -60,6 +61,20 @@ export interface CreatePropertyUnitTemplateInput {
   features?: string[];
   unitCount?: number;
   useClass?: UnitUseClass;
+}
+
+export interface CreatePropertyUnitGroupInput {
+  useClass: UnitUseClass;
+  unitCount: number;
+  monthlyRentAmount: number;
+  depositAmount: number;
+  currencyCode: string;
+  sizeSqm: number;
+  floorLabel: string;
+  bedroomCount?: number | null;
+  bathroomCount?: number | null;
+  amenities?: string[];
+  features?: string[];
 }
 
 export interface CreateUnitInput {

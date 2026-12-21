@@ -8,9 +8,18 @@ import type { Owner } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
 import { AMENITY_OPTIONS, FEATURE_OPTIONS, PROPERTY_USE_CLASS_OPTIONS, propertyUseClassLabel } from "./property-form-options";
 import type { PropertyFormState } from "./property-management.types";
+import MixedUseUnitGroupsForm from "./mixed-use-unit-groups-form";
 import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import CitySelect from "./city-select";
+import {
+  countMixedUseUnits,
+  defaultMixedUseGroups,
+  expandMixedUseUnitGroups,
+  sumPotentialRentByCurrency,
+  toCreatePropertyUnitGroups,
+  validateMixedUseGroups
+} from "../lib/mixed-use-unit-groups";
 import posthog from "posthog-js";
 
 type WizardStep = "type" | "where" | "owner" | "rent" | "confirm";
@@ -40,7 +49,8 @@ const INITIAL_PROPERTY_FORM: PropertyFormState = {
   sizeSqm: "",
   unitCount: "1",
   amenities: [],
-  features: []
+  features: [],
+  ...defaultMixedUseGroups()
 };
 
 interface PropertyCreateFormProps {
@@ -212,6 +222,13 @@ export default function PropertyCreateForm({
   const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
 
   const isMultiUnit = propertyForm.propertyType === "multi_unit";
+  const isMixedUseBuilding = isMultiUnit && propertyForm.useClass === "mixed_use";
+  const mixedUsePreviewUnits = isMixedUseBuilding
+    ? expandMixedUseUnitGroups(
+        toCreatePropertyUnitGroups(propertyForm.residentialGroups, propertyForm.commercialGroups)
+      )
+    : [];
+  const mixedUseIncomeTotals = sumPotentialRentByCurrency(mixedUsePreviewUnits);
   const stepIndex = wizardSteps.findIndex((item) => item.id === step);
   const selectedOwner = initialOwners.find((owner) => owner.id === propertyForm.clientId) ?? null;
 
@@ -266,6 +283,10 @@ export default function PropertyCreateForm({
     }
 
     if (currentStep === "rent") {
+      if (isMixedUseBuilding) {
+        return validateMixedUseGroups(propertyForm.residentialGroups, propertyForm.commercialGroups);
+      }
+
       const monthlyRentAmount = Number(propertyForm.monthlyRentAmount);
       if (!Number.isFinite(monthlyRentAmount) || monthlyRentAmount <= 0) {
         return "Le loyer mensuel doit être un nombre positif.";
@@ -372,7 +393,11 @@ export default function PropertyCreateForm({
     const bedroomCount = parseOptionalNumber(propertyForm.bedroomCount);
     const bathroomCount = parseOptionalNumber(propertyForm.bathroomCount);
     const sizeSqm = parseOptionalNumber(propertyForm.sizeSqm);
-    const unitCount = isMultiUnit ? Number(propertyForm.unitCount) : 1;
+    const unitCount = isMixedUseBuilding
+      ? countMixedUseUnits(propertyForm.residentialGroups, propertyForm.commercialGroups)
+      : isMultiUnit
+        ? Number(propertyForm.unitCount)
+        : 1;
 
     let photoUrls: string[] = [];
 
@@ -395,17 +420,26 @@ export default function PropertyCreateForm({
       useClass: propertyForm.useClass,
       yearBuilt,
       photoUrls,
-      unitTemplate: {
-        monthlyRentAmount,
-        depositAmount,
-        currencyCode: propertyForm.currencyCode.trim().toUpperCase(),
-        bedroomCount,
-        bathroomCount,
-        sizeSqm,
-        amenities: propertyForm.amenities,
-        features: propertyForm.features,
-        unitCount
-      }
+      ...(isMixedUseBuilding
+        ? {
+            unitTemplates: toCreatePropertyUnitGroups(
+              propertyForm.residentialGroups,
+              propertyForm.commercialGroups
+            )
+          }
+        : {
+            unitTemplate: {
+              monthlyRentAmount,
+              depositAmount,
+              currencyCode: propertyForm.currencyCode.trim().toUpperCase(),
+              bedroomCount,
+              bathroomCount,
+              sizeSqm,
+              amenities: propertyForm.amenities,
+              features: propertyForm.features,
+              unitCount
+            }
+          })
     };
 
     const result = await postWithAuth<CreatePropertyOutput>("/api/properties", payload);
@@ -430,6 +464,7 @@ export default function PropertyCreateForm({
 
     setPropertyForm({
       ...INITIAL_PROPERTY_FORM,
+      ...defaultMixedUseGroups(),
       clientId: initialOwners[0]?.id ?? ""
     });
     setPhotos([]);
@@ -443,15 +478,28 @@ export default function PropertyCreateForm({
 
   const typeLabel = isMultiUnit ? "Immeuble multi-unités" : "Bien simple";
   const currencyLabel = propertyForm.currencyCode === "USD" ? "USD (Dollar)" : "CDF (Franc congolais)";
+  const mixedUseAmenityCount = propertyForm.residentialGroups.reduce(
+    (sum, group) => sum + group.amenities.length,
+    0
+  );
+  const mixedUseFeatureCount = propertyForm.residentialGroups.reduce(
+    (sum, group) => sum + group.features.length,
+    0
+  );
   const extrasSummary = [
     propertyForm.amenities.length > 0 ? `${propertyForm.amenities.length} équipement${propertyForm.amenities.length > 1 ? "s" : ""}` : null,
     propertyForm.features.length > 0 ? `${propertyForm.features.length} atout${propertyForm.features.length > 1 ? "s" : ""}` : null,
     photos.length > 0 ? `${photos.length} photo${photos.length > 1 ? "s" : ""}` : null
   ].filter(Boolean).join(" · ") || "Aucun (peut attendre)";
+  const mixedUseExtrasSummary = [
+    mixedUseAmenityCount > 0 ? `${mixedUseAmenityCount} équipement${mixedUseAmenityCount > 1 ? "s" : ""}` : null,
+    mixedUseFeatureCount > 0 ? `${mixedUseFeatureCount} atout${mixedUseFeatureCount > 1 ? "s" : ""}` : null,
+    photos.length > 0 ? `${photos.length} photo${photos.length > 1 ? "s" : ""}` : null
+  ].filter(Boolean).join(" · ") || "Aucun (peut attendre)";
 
   return (
     <div className="p-4 sm:p-8">
-      <div className="mb-6 max-w-2xl">
+      <div className={`mb-6 ${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"}`}>
         <Link
           href={fromOnboarding ? "/onboarding" : "/dashboard/properties"}
           className="mb-4 inline-block text-sm text-[#0063fe] hover:underline"
@@ -478,7 +526,7 @@ export default function PropertyCreateForm({
         ) : null}
       </div>
 
-      <div className="mb-6 max-w-2xl">
+      <div className={`mb-6 ${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"}`}>
         <div className="flex items-center gap-1 sm:gap-2">
           {wizardSteps.map((wizardStep, index) => {
             const isCurrent = wizardStep.id === step;
@@ -513,7 +561,7 @@ export default function PropertyCreateForm({
         </p>
       </div>
 
-      <div className="max-w-2xl space-y-5">
+      <div className={`${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"} space-y-5`}>
         {step === "type" ? (
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
             <div>
@@ -523,7 +571,14 @@ export default function PropertyCreateForm({
             <div className="grid gap-3">
               <button
                 type="button"
-                onClick={() => setPropertyForm((previous) => ({ ...previous, propertyType: "single_unit", unitCount: "1" }))}
+                onClick={() =>
+                  setPropertyForm((previous) => ({
+                    ...previous,
+                    propertyType: "single_unit",
+                    unitCount: "1",
+                    useClass: "residential"
+                  }))
+                }
                 className={`rounded-xl border px-4 py-4 text-left transition ${
                   propertyForm.propertyType === "single_unit"
                     ? "border-[#0063fe] bg-[#0063fe]/5 ring-2 ring-[#0063fe]/20"
@@ -552,7 +607,9 @@ export default function PropertyCreateForm({
               >
                 <p className="font-semibold text-[#010a19]">Immeuble multi-unités</p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Plusieurs appartements ou studios dans le même immeuble, avec un modèle de loyer commun.
+                  {propertyForm.useClass === "mixed_use"
+                    ? "Logements et commerces dans le même immeuble, avec des configurations distinctes."
+                    : "Plusieurs appartements ou studios dans le même immeuble, avec un modèle de loyer commun."}
                 </p>
               </button>
             </div>
@@ -561,10 +618,20 @@ export default function PropertyCreateForm({
               <select
                 value={propertyForm.useClass}
                 onChange={(event) =>
-                  setPropertyForm((previous) => ({
-                    ...previous,
-                    useClass: event.target.value === "mixed_use" ? "mixed_use" : "residential"
-                  }))
+                  setPropertyForm((previous) => {
+                    const useClass = event.target.value === "mixed_use" ? "mixed_use" : "residential";
+                    return {
+                      ...previous,
+                      useClass,
+                      propertyType: useClass === "mixed_use" ? "multi_unit" : previous.propertyType,
+                      unitCount:
+                        useClass === "mixed_use" && previous.unitCount === "1" ? "2" : previous.unitCount,
+                      ...(useClass === "mixed_use" &&
+                      (previous.residentialGroups.length === 0 || previous.commercialGroups.length === 0)
+                        ? defaultMixedUseGroups()
+                        : {})
+                    };
+                  })
                 }
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
               >
@@ -672,13 +739,31 @@ export default function PropertyCreateForm({
         {step === "rent" ? (
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#010a19]">Combien louez-vous ?</h2>
+              <h2 className="text-lg font-semibold text-[#010a19]">
+                {isMixedUseBuilding ? "Configurez les logements et commerces" : "Combien louez-vous ?"}
+              </h2>
               <p className="mt-1 text-sm text-slate-600">
-                {isMultiUnit
-                  ? "Ces infos s'appliquent à toutes les unités créées."
-                  : "Ces infos s'appliquent à l'unité principale."}
+                {isMixedUseBuilding
+                  ? "Séparez les logements et les commerces. Chaque groupe a son propre nombre d'unités, loyer, devise, caution, surface et étage."
+                  : isMultiUnit
+                    ? "Ces infos s'appliquent à toutes les unités créées."
+                    : "Ces infos s'appliquent à l'unité principale."}
               </p>
             </div>
+
+            {isMixedUseBuilding ? (
+              <MixedUseUnitGroupsForm
+                residentialGroups={propertyForm.residentialGroups}
+                commercialGroups={propertyForm.commercialGroups}
+                onChangeResidential={(residentialGroups) =>
+                  setPropertyForm((previous) => ({ ...previous, residentialGroups }))
+                }
+                onChangeCommercial={(commercialGroups) =>
+                  setPropertyForm((previous) => ({ ...previous, commercialGroups }))
+                }
+              />
+            ) : (
+              <>
 
             <div className="rounded-lg border border-dashed border-gray-300 px-4 py-3">
               <p className="text-sm font-medium text-[#010a19]">En quelle devise percevez-vous le loyer ?</p>
@@ -833,6 +918,8 @@ export default function PropertyCreateForm({
                 </div>
               ) : null}
             </div>
+              </>
+            )}
           </section>
         ) : null}
 
@@ -868,33 +955,105 @@ export default function PropertyCreateForm({
                   <dd className="text-right font-medium text-[#010a19]">{selectedOwner?.name ?? "—"}</dd>
                 </div>
               ) : null}
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Loyer</dt>
-                <dd className="text-right font-medium text-[#010a19]">
-                  {formatMoney(propertyForm.monthlyRentAmount, propertyForm.currencyCode)} / mois
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Caution</dt>
-                <dd className="text-right font-medium text-[#010a19]">
-                  {formatMoney(propertyForm.depositAmount, propertyForm.currencyCode)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Devise</dt>
-                <dd className="text-right font-medium text-[#010a19]">{currencyLabel}</dd>
-              </div>
-              {isMultiUnit ? (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Logements</dt>
-                  <dd className="text-right font-medium text-[#010a19]">{propertyForm.unitCount}</dd>
-                </div>
-              ) : null}
+              {isMixedUseBuilding ? (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Logements</dt>
+                    <dd className="text-right font-medium text-[#010a19]">
+                      {mixedUsePreviewUnits.filter((unit) => unit.useClass === "residential").length}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Commerces</dt>
+                    <dd className="text-right font-medium text-[#010a19]">
+                      {mixedUsePreviewUnits.filter((unit) => unit.useClass === "retail").length}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Loyer</dt>
+                    <dd className="text-right font-medium text-[#010a19]">
+                      {formatMoney(propertyForm.monthlyRentAmount, propertyForm.currencyCode)} / mois
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Caution</dt>
+                    <dd className="text-right font-medium text-[#010a19]">
+                      {formatMoney(propertyForm.depositAmount, propertyForm.currencyCode)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Devise</dt>
+                    <dd className="text-right font-medium text-[#010a19]">{currencyLabel}</dd>
+                  </div>
+                  {isMultiUnit ? (
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-slate-500">Logements</dt>
+                      <dd className="text-right font-medium text-[#010a19]">{propertyForm.unitCount}</dd>
+                    </div>
+                  ) : null}
+                </>
+              )}
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Extras</dt>
-                <dd className="text-right font-medium text-[#010a19]">{extrasSummary}</dd>
+                <dd className="text-right font-medium text-[#010a19]">
+                  {isMixedUseBuilding ? mixedUseExtrasSummary : extrasSummary}
+                </dd>
               </div>
             </dl>
+
+            {isMixedUseBuilding ? (
+              <div className="space-y-4">
+                {(
+                  [
+                    {
+                      title: "Logements",
+                      units: mixedUsePreviewUnits.filter((unit) => unit.useClass === "residential")
+                    },
+                    {
+                      title: "Commerces",
+                      units: mixedUsePreviewUnits.filter((unit) => unit.useClass === "retail")
+                    }
+                  ] as const
+                ).map((section) => (
+                  <div key={section.title} className="rounded-lg border border-gray-100 bg-slate-50 px-4 py-3">
+                    <h3 className="text-sm font-semibold text-[#010a19]">{section.title}</h3>
+                    <ul className="mt-3 space-y-2 text-sm">
+                      {section.units.map((unit) => (
+                        <li key={unit.unitNumber} className="flex flex-col gap-0.5 sm:flex-row sm:justify-between">
+                          <span className="font-medium text-[#010a19]">{unit.unitNumber}</span>
+                          <span className="text-slate-600">
+                            {formatMoney(String(unit.monthlyRentAmount), unit.currencyCode)} / mois
+                            {" · "}
+                            {unit.sizeSqm.toLocaleString("fr-FR")} m²
+                            {" · "}
+                            caution {formatMoney(String(unit.depositAmount), unit.currencyCode)}
+                            {unit.useClass === "residential" && unit.bedroomCount !== null
+                              ? ` · ${unit.bedroomCount} ch.`
+                              : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <div className="rounded-lg border border-gray-100 bg-slate-50 px-4 py-3 text-sm">
+                  <h3 className="font-semibold text-[#010a19]">Revenu locatif potentiel</h3>
+                  <ul className="mt-2 space-y-1">
+                    {mixedUseIncomeTotals.map((total) => (
+                      <li key={total.currencyCode} className="flex justify-between gap-4">
+                        <span className="text-slate-500">{total.currencyCode}</span>
+                        <span className="font-medium text-[#010a19]">
+                          {total.amount.toLocaleString("fr-FR")} {total.currencyCode} / mois
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : null}
 
             <div className="space-y-3 rounded-lg border border-dashed border-gray-300 px-4 py-3">
               <p className="text-sm font-medium text-[#010a19]">Photos (optionnel — peut attendre)</p>

@@ -164,6 +164,141 @@ describe("createProperty", () => {
     );
   });
 
+  it("creates mixed-use residential and retail units from independent groups", async () => {
+    const repository = createRepositoryMock();
+    let counter = 0;
+
+    const response = await createProperty(
+      {
+        session: operatorSession,
+        body: {
+          organizationId: "org-1",
+          name: "Immeuble Mixte",
+          address: "Avenue Test",
+          city: "Kinshasa",
+          countryCode: "CD",
+          ownerId: "own-1",
+          propertyType: "multi_unit",
+          useClass: "mixed_use",
+          unitTemplates: [
+            {
+              useClass: "residential",
+              unitCount: 2,
+              monthlyRentAmount: 450,
+              depositAmount: 450,
+              currencyCode: "USD",
+              sizeSqm: 68,
+              floorLabel: "Etage 1",
+              bedroomCount: 2,
+              bathroomCount: 1,
+              amenities: ["Parking"],
+              features: ["Balcon"]
+            },
+            {
+              useClass: "retail",
+              unitCount: 1,
+              monthlyRentAmount: 1500,
+              depositAmount: 0,
+              currencyCode: "CDF",
+              sizeSqm: 120,
+              floorLabel: "RDC",
+              bedroomCount: 3,
+              amenities: ["Parking"]
+            }
+          ]
+        }
+      },
+      {
+        repository,
+        teamFunctionsRepository: createTeamFunctionsRepositoryMock([Permission.MANAGE_PROPERTIES]),
+        createId: (prefix: string) => `${prefix}-${++counter}`
+      }
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.body.success).toBe(true);
+    if (!response.body.success) {
+      return;
+    }
+
+    expect(response.body.data.units).toHaveLength(3);
+    expect(response.body.data.units.map((unit) => unit.unitNumber)).toEqual([
+      "Etage 1 - Logement 01",
+      "Etage 1 - Logement 02",
+      "RDC - Commerce 01"
+    ]);
+    expect(repository.createPropertyWithUnits).toHaveBeenCalledWith(
+      expect.objectContaining({
+        property: expect.objectContaining({
+          propertyType: "multi_unit",
+          useClass: "mixed_use"
+        }),
+        units: [
+          expect.objectContaining({
+            useClass: "residential",
+            monthlyRentAmount: 450,
+            currencyCode: "USD",
+            bedroomCount: 2,
+            amenities: ["Parking"]
+          }),
+          expect.objectContaining({
+            useClass: "residential",
+            monthlyRentAmount: 450
+          }),
+          expect.objectContaining({
+            useClass: "retail",
+            monthlyRentAmount: 1500,
+            currencyCode: "CDF",
+            bedroomCount: null,
+            bathroomCount: null,
+            amenities: [],
+            features: []
+          })
+        ]
+      })
+    );
+  });
+
+  it("rejects mixed-use groups that omit commercial units", async () => {
+    const repository = createRepositoryMock();
+
+    const response = await createProperty(
+      {
+        session: operatorSession,
+        body: {
+          organizationId: "org-1",
+          name: "Immeuble Mixte",
+          address: "Avenue Test",
+          city: "Kinshasa",
+          countryCode: "CD",
+          ownerId: "own-1",
+          propertyType: "multi_unit",
+          useClass: "mixed_use",
+          unitTemplates: [
+            {
+              useClass: "residential",
+              unitCount: 2,
+              monthlyRentAmount: 450,
+              depositAmount: 450,
+              currencyCode: "USD",
+              sizeSqm: 68,
+              floorLabel: "Etage 1"
+            }
+          ]
+        }
+      },
+      {
+        repository,
+        teamFunctionsRepository: createTeamFunctionsRepositoryMock([Permission.MANAGE_PROPERTIES]),
+        createId: (prefix: string) => `${prefix}-1`
+      }
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(repository.createPropertyWithUnits).not.toHaveBeenCalled();
+  });
+
   it("rejects unknown owners", async () => {
     const repository = createRepositoryMock();
     vi.mocked(repository.getOwnerById).mockResolvedValue(null);

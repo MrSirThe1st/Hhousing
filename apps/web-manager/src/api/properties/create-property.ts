@@ -7,6 +7,7 @@ import { Permission, parseCreatePropertyInput } from "@hhousing/api-contracts";
 import type { OrganizationPropertyUnitRepository } from "@hhousing/data-access";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
+import { expandMixedUseUnitGroups } from "../../lib/mixed-use-unit-groups";
 import { logOperatorAuditEvent } from "../audit-log";
 
 export interface CreatePropertyRequest {
@@ -90,9 +91,57 @@ export async function createProperty(
   }
 
   const propertyId = deps.createId("prp");
-  const unitCount = parsed.data.propertyType === "multi_unit"
-    ? parsed.data.unitTemplate?.unitCount ?? 1
-    : 1;
+  const unitGroups = parsed.data.unitTemplates ?? [];
+  const units = unitGroups.length > 0
+    ? expandMixedUseUnitGroups(unitGroups).map((unit) => ({
+        id: deps.createId("unt"),
+        organizationId: parsed.data.organizationId,
+        propertyId,
+        unitNumber: unit.unitNumber,
+        monthlyRentAmount: unit.monthlyRentAmount,
+        depositAmount: unit.depositAmount,
+        currencyCode: unit.currencyCode,
+        bedroomCount: unit.bedroomCount,
+        bathroomCount: unit.bathroomCount,
+        sizeSqm: unit.sizeSqm,
+        amenities: unit.amenities,
+        features: unit.features,
+        useClass: unit.useClass
+      }))
+    : Array.from(
+        {
+          length: parsed.data.propertyType === "multi_unit"
+            ? parsed.data.unitTemplate?.unitCount ?? 1
+            : 1
+        },
+        (_, index) => ({
+          id: deps.createId("unt"),
+          organizationId: parsed.data.organizationId,
+          propertyId,
+          unitNumber: buildUnitNumber(parsed.data.name, index, parsed.data.propertyType),
+          monthlyRentAmount: parsed.data.unitTemplate!.monthlyRentAmount,
+          depositAmount: parsed.data.unitTemplate!.depositAmount,
+          currencyCode: parsed.data.unitTemplate!.currencyCode,
+          bedroomCount: parsed.data.unitTemplate!.bedroomCount ?? null,
+          bathroomCount: parsed.data.unitTemplate!.bathroomCount ?? null,
+          sizeSqm: parsed.data.unitTemplate!.sizeSqm ?? null,
+          amenities: parsed.data.unitTemplate!.amenities ?? [],
+          features: parsed.data.unitTemplate!.features ?? [],
+          useClass: parsed.data.unitTemplate!.useClass
+        })
+      );
+
+  const unitNumbers = units.map((unit) => unit.unitNumber);
+  if (new Set(unitNumbers).size !== unitNumbers.length) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: "VALIDATION_ERROR",
+        error: "Generated unit numbers must be unique"
+      }
+    };
+  }
 
   const createResult = await deps.repository.createPropertyWithUnits({
     property: {
@@ -110,21 +159,7 @@ export async function createProperty(
       ownerName: owner.name,
       ownerType: owner.ownerType
     },
-    units: Array.from({ length: unitCount }, (_, index) => ({
-      id: deps.createId("unt"),
-      organizationId: parsed.data.organizationId,
-      propertyId,
-      unitNumber: buildUnitNumber(parsed.data.name, index, parsed.data.propertyType),
-      monthlyRentAmount: parsed.data.unitTemplate!.monthlyRentAmount,
-      depositAmount: parsed.data.unitTemplate!.depositAmount,
-      currencyCode: parsed.data.unitTemplate!.currencyCode,
-      bedroomCount: parsed.data.unitTemplate!.bedroomCount ?? null,
-      bathroomCount: parsed.data.unitTemplate!.bathroomCount ?? null,
-      sizeSqm: parsed.data.unitTemplate!.sizeSqm ?? null,
-      amenities: parsed.data.unitTemplate!.amenities ?? [],
-      features: parsed.data.unitTemplate!.features ?? [],
-      useClass: parsed.data.unitTemplate!.useClass
-    }))
+    units
   });
 
   await logOperatorAuditEvent({
