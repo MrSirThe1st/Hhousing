@@ -90,6 +90,7 @@ async function seedOperationalShellInTransaction(client, supabase) {
   const memberships = [
     ["uat_mem_gestion_landlord", ORGS.gestion.id, users["landlord1@seed.demo"], "operator", true],
     ["uat_mem_gestion_pm", ORGS.gestion.id, users["pm1@seed.demo"], "operator", false],
+    ["uat_mem_gestion_maintenance", ORGS.gestion.id, users["pm2@seed.demo"], "operator", false],
     ["uat_mem_gestion_accountant", ORGS.gestion.id, users["uat.accountant@seed.demo"], "operator", false],
     ["uat_mem_gestion_leasing", ORGS.gestion.id, users["uat.leasing@seed.demo"], "operator", false],
     ["uat_mem_gestion_isolation", ORGS.gestion.id, users["marcilungambuyu+haraka-isolation@gmail.com"], "operator", false],
@@ -130,6 +131,7 @@ async function seedOperationalShellInTransaction(client, supabase) {
   const assignments = [
     [ORGS.gestion.id, "uat_mem_gestion_landlord", "ADMIN"],
     [ORGS.gestion.id, "uat_mem_gestion_pm", "ADMIN"],
+    [ORGS.gestion.id, "uat_mem_gestion_maintenance", "MAINTENANCE_MANAGER"],
     [ORGS.gestion.id, "uat_mem_gestion_accountant", "ACCOUNTANT"],
     [ORGS.gestion.id, "uat_mem_gestion_leasing", "LEASING_AGENT"],
     [ORGS.gestion.id, "uat_mem_gestion_isolation", "ADMIN"],
@@ -298,6 +300,15 @@ async function seedOperationalShellInTransaction(client, supabase) {
      )`,
     [PLATFORM_OPERATING_ORG_ID]
   );
+  const harakaPrincipalMembership = await client.query(
+    `select id from organization_memberships
+     where organization_id = $1 and user_id = $2
+     limit 1`,
+    [PLATFORM_OPERATING_ORG_ID, platformPrincipalId]
+  );
+  if (!harakaPrincipalMembership.rows[0]) {
+    throw new Error("Haraka operating principal membership missing");
+  }
   await client.query(
     `insert into member_functions (id, organization_id, member_id, function_id, assigned_by)
      select $1, $2, $3, team_functions.id, $4
@@ -308,7 +319,7 @@ async function seedOperationalShellInTransaction(client, supabase) {
     [
       "uat_mf_haraka_operating_principal_admin",
       PLATFORM_OPERATING_ORG_ID,
-      "uat_mem_haraka_operating_principal",
+      harakaPrincipalMembership.rows[0].id,
       platformPrincipalId
     ]
   );
