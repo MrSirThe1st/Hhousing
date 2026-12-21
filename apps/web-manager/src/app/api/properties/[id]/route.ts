@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { highestAssignedFloor } from "../../../../lib/mixed-use-unit-groups";
 import { Permission, type ApiResult } from "@hhousing/api-contracts";
 import { logOperatorAuditEvent } from "../../../../api/audit-log";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
@@ -8,6 +10,7 @@ import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/r
 import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
 
 type PatchPropertyBody = {
+  upperFloorCount?: number;
   name: string;
   address: string;
   city: string;
@@ -26,6 +29,10 @@ function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody>
   }
 
   const payload = input as Record<string, unknown>;
+  const floor = z.number().int().min(0).max(999).optional().safeParse(payload.upperFloorCount);
+  if (!floor.success) {
+    return { success: false, code: "VALIDATION_ERROR", error: "Étage invalide." };
+  }
   const name = typeof payload.name === "string" ? payload.name.trim() : "";
   const address = typeof payload.address === "string" ? payload.address.trim() : "";
   const city = typeof payload.city === "string" ? payload.city.trim() : "";
@@ -68,6 +75,7 @@ function validatePatchPropertyBody(input: unknown): ApiResult<PatchPropertyBody>
   return {
     success: true,
     data: {
+      upperFloorCount: floor.data,
       name,
       address,
       city,
@@ -248,9 +256,19 @@ export async function PATCH(
       });
     }
 
+    if (parsed.data.upperFloorCount !== undefined && existingProperty.propertyType !== "multi_unit") {
+      return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Structure réservée aux immeubles." });
+    }
+
+    const upper = parsed.data.upperFloorCount;
+    if (upper !== undefined && upper < highestAssignedFloor(scoped.properties.find(item => item.property.id === id)?.units ?? [])) {
+      return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Une unité est encore affectée à un étage supérieur." });
+    }
+
     const property = await repositoryResult.data.updateProperty({
       id,
       organizationId: access.data.organizationId,
+      upperFloorCount: parsed.data.upperFloorCount,
       name: parsed.data.name,
       address: parsed.data.address,
       city: parsed.data.city,
@@ -287,6 +305,12 @@ export async function PATCH(
       data: property
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "FLOOR_SCHEMA_NOT_READY") {
+      return jsonResponse(503, { success: false, code: "SERVICE_UNAVAILABLE", error: "La gestion des étages nécessite la migration 0094." });
+    }
+    if (error instanceof Error && ["ASSIGNED_UNIT_FLOOR", "INVALID_UNIT_FLOOR"].includes(error.message)) {
+      return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Une unité est encore affectée à un étage supérieur." });
+    }
     if (error instanceof Error && error.message === "USE_CLASS_SCHEMA_NOT_READY") {
       return jsonResponse(503, {
         success: false,

@@ -68,6 +68,7 @@ const createPropertyUnitTemplateSchema = z.object({
   }),
   amenities: textList.optional(),
   features: textList.optional(),
+  floors: z.array(z.number().int().min(0).max(999)).min(1).max(200).optional(),
   unitCount: z.number().int().min(1).max(200).optional(),
   useClass: z.enum(["residential", "retail"]).optional().default("residential")
 });
@@ -79,7 +80,8 @@ const createPropertyUnitGroupSchema = z.object({
   depositAmount: nonNegativeNumber,
   currencyCode: nonEmptyText,
   sizeSqm: z.number().finite().positive(),
-  floorLabel: z.string().trim().min(1).max(40),
+  floorLabel: z.string().trim().min(1).max(40).optional(),
+  floorNumber: z.number().int().min(0).max(999).optional(),
   bedroomCount: optionalWholeNumber,
   bathroomCount: optionalDecimalNumber,
   amenities: textList.optional(),
@@ -95,13 +97,26 @@ const createPropertySchema = z.object({
   ownerId: nonEmptyText,
   propertyType: z.enum(["single_unit", "multi_unit"]),
   useClass: z.enum(["residential", "mixed_use"]).optional().default("residential"),
+  upperFloorCount: z.number().int().min(0).max(999).optional(),
   yearBuilt: z.number().int().min(1800).max(2200).nullable().optional(),
   photoUrls: z.array(nonEmptyText).max(20).optional(),
   unitTemplate: createPropertyUnitTemplateSchema.optional(),
-  unitTemplates: z.array(createPropertyUnitGroupSchema).min(1).max(40).optional()
+  unitTemplates: z.array(createPropertyUnitGroupSchema).min(1).max(200).optional()
 }).superRefine((value, context) => {
   const unitGroups = value.unitTemplates ?? [];
   const hasUnitGroups = unitGroups.length > 0;
+  const upper = value.upperFloorCount;
+  const floors = value.unitTemplate?.floors;
+  const invalid = upper === undefined
+    ? floors !== undefined || unitGroups.some(group => group.floorNumber !== undefined || !group.floorLabel)
+    : value.propertyType !== "multi_unit" || (hasUnitGroups
+      ? !!value.unitTemplate || unitGroups.some(group => group.floorNumber === undefined || group.floorNumber > upper)
+      : !floors || new Set(floors).size !== floors.length || floors.some(floor => floor > upper)
+        || floors.length * (value.unitTemplate?.unitCount ?? 1) > 200);
+  if (invalid) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["upperFloorCount"], message: "Répartition des étages invalide ou limite de 200 unités dépassée." });
+    return;
+  }
 
   if (value.propertyType === "single_unit") {
     if (hasUnitGroups) {

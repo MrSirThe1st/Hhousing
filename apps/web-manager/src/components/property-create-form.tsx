@@ -6,13 +6,14 @@ import Link from "next/link";
 import type { CreatePropertyOutput } from "@hhousing/api-contracts";
 import type { Owner } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
-import { AMENITY_OPTIONS, FEATURE_OPTIONS, PROPERTY_USE_CLASS_OPTIONS, propertyUseClassLabel } from "./property-form-options";
+import { AMENITY_OPTIONS, FEATURE_OPTIONS, propertyUseClassLabel } from "./property-form-options";
 import type { PropertyFormState } from "./property-management.types";
-import MixedUseUnitGroupsForm from "./mixed-use-unit-groups-form";
+import MixedUseUnitGroupsForm, { FloorPicker } from "./mixed-use-unit-groups-form";
 import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import CitySelect from "./city-select";
 import {
+  floorName,
   countMixedUseUnits,
   defaultMixedUseGroups,
   expandMixedUseUnitGroups,
@@ -20,16 +21,17 @@ import {
   toCreatePropertyUnitGroups,
   validateMixedUseGroups
 } from "../lib/mixed-use-unit-groups";
+import WizardIcon from "./property-wizard-icon";
 import posthog from "posthog-js";
 
 type WizardStep = "type" | "where" | "owner" | "rent" | "confirm";
 
 const ALL_WIZARD_STEPS: Array<{ id: WizardStep; label: string }> = [
-  { id: "type", label: "Quoi ?" },
-  { id: "where", label: "Où ?" },
+  { id: "type", label: "Type de bien" },
+  { id: "where", label: "Localisation" },
   { id: "owner", label: "Propriétaire" },
-  { id: "rent", label: "Loyer" },
-  { id: "confirm", label: "Confirmer" }
+  { id: "rent", label: "Configuration" },
+  { id: "confirm", label: "Récapitulatif" }
 ];
 
 const INITIAL_PROPERTY_FORM: PropertyFormState = {
@@ -62,127 +64,16 @@ interface PropertyCreateFormProps {
   fromOnboarding?: boolean;
 }
 
-type PropertyFieldIconName =
-  | "portfolio"
-  | "address"
-  | "city"
-  | "country"
-  | "year"
-  | "photo"
-  | "owner"
-  | "rent"
-  | "deposit"
-  | "currency"
-  | "bed"
-  | "bath"
-  | "size"
-  | "units";
+const propertyTypes = [
+  { id: "single", icon: "house", title: "Bien individuel", description: "Une maison, un appartement ou un local à louer." },
+  { id: "residential", icon: "building-2", title: "Immeuble résidentiel", description: "Plusieurs logements avec un loyer commun." },
+  { id: "mixed_use", icon: "store", title: "Immeuble mixte", description: "Des logements et des locaux commerciaux avec des loyers distincts." }
+] as const;
 
-function PropertyFieldIcon({ name }: { name: PropertyFieldIconName }): React.ReactElement {
-  switch (name) {
-    case "portfolio":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M4 20.5V9.5L12 4l8 5.5v11" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M9 20.5v-5h6v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "address":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M5 18.5V5.5h14v13" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M8 9.5h8M8 13h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "city":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M7 4.5h10v15H7z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M10 9h4M10 12.5h4M10 16h2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "country":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13.5" y="3.5" width="7" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13.5" y="11.5" width="7" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-      );
-    case "year":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M7 3.5h7l4 4v13H7z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M14 3.5v4h4" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "photo":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M8 3.5h6l4 4v9.5A3.5 3.5 0 0 1 14.5 20.5H8.5A3.5 3.5 0 0 1 5 17V7a3.5 3.5 0 0 1 3-3.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M14 3.5v4h4" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M9 13.5h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "owner":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <circle cx="9" cy="8" r="3" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M4.5 18.5c0-2.5 2-4.5 4.5-4.5s4.5 2 4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M16 10.5c1.9 0 3.5 1.6 3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M15 5.5c1.4.2 2.5 1.4 2.5 2.9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "rent":
-    case "deposit":
-    case "currency":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M4 10h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M8 14.5h3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "bed":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M5.5 19c0-3.2 2.9-5.5 6.5-5.5s6.5 2.3 6.5 5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "bath":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M14.5 6.5a3 3 0 0 1 3.9 3.9l-7.8 7.8-4.6 1 1-4.6 7.5-7.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M13 8l3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      );
-    case "size":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <path d="M4 18.5h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M6.5 15l4-4 3 2.5 4.5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M15.5 8.5H18v2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "units":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-slate-500" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13.5" y="3.5" width="7" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13.5" y="11.5" width="7" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-      );
-  }
-}
-
-function PropertyFieldLabel({ icon, label }: { icon: PropertyFieldIconName; label: string }): React.ReactElement {
+function PropertyFieldLabel({ icon, label }: { icon: React.ComponentProps<typeof WizardIcon>["name"]; label: string }): React.ReactElement {
   return (
     <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-      <PropertyFieldIcon name={icon} />
+      <WizardIcon name={icon} className="size-4 text-slate-500" />
       <span>{label}</span>
     </span>
   );
@@ -223,7 +114,16 @@ export default function PropertyCreateForm({
 
   const isMultiUnit = propertyForm.propertyType === "multi_unit";
   const isMixedUseBuilding = isMultiUnit && propertyForm.useClass === "mixed_use";
-  const mixedUsePreviewUnits = isMixedUseBuilding
+  const [upperText, setUpperText] = useState("");
+  const [floors, setFloors] = useState([0]);
+  const upper = Number(upperText);
+  const structureValid = !!upperText && Number.isInteger(upper) && upper >= 0 && upper <= 999;
+  const structureLabel = structureValid ? (upper ? `R+${upper} · ${upper + 1} niveaux` : "RDC · 1 niveau") : "À préciser";
+  const residentialCount = Number(propertyForm.unitCount) * floors.length;
+  const mixedCount = countMixedUseUnits(propertyForm.residentialGroups, propertyForm.commercialGroups);
+  const mixedUsePreviewUnits = isMixedUseBuilding && mixedCount <= 200 &&
+    [...propertyForm.residentialGroups, ...propertyForm.commercialGroups].every(group =>
+      group.floors.length && Number.isInteger(Number(group.unitCount)) && Number(group.unitCount) > 0)
     ? expandMixedUseUnitGroups(
         toCreatePropertyUnitGroups(propertyForm.residentialGroups, propertyForm.commercialGroups)
       )
@@ -256,6 +156,7 @@ export default function PropertyCreateForm({
 
   function validateStep(currentStep: WizardStep): string | null {
     if (currentStep === "where") {
+      if (isMultiUnit && !structureValid) return "Indiquez un nombre entier d’étages entre 0 et 999.";
       if (!propertyForm.name.trim()) {
         return "Indiquez le nom du bien.";
       }
@@ -283,6 +184,8 @@ export default function PropertyCreateForm({
     }
 
     if (currentStep === "rent") {
+      if (isMultiUnit && !isMixedUseBuilding && !floors.length) return "Sélectionnez au moins un niveau.";
+      if (isMultiUnit && !isMixedUseBuilding && residentialCount > 200) return "Le total des unités ne peut pas dépasser 200.";
       if (isMixedUseBuilding) {
         return validateMixedUseGroups(propertyForm.residentialGroups, propertyForm.commercialGroups);
       }
@@ -293,7 +196,7 @@ export default function PropertyCreateForm({
       }
       const depositAmount = Number(propertyForm.depositAmount);
       if (!Number.isFinite(depositAmount) || depositAmount < 0) {
-        return "La caution doit être un nombre supérieur ou égal à zéro.";
+        return "Le dépôt de garantie doit être un nombre supérieur ou égal à zéro.";
       }
       if (!propertyForm.currencyCode.trim()) {
         return "Choisissez la devise du loyer.";
@@ -419,6 +322,7 @@ export default function PropertyCreateForm({
       propertyType: propertyForm.propertyType,
       useClass: propertyForm.useClass,
       yearBuilt,
+      ...(isMultiUnit ? { upperFloorCount: upper } : {}),
       photoUrls,
       ...(isMixedUseBuilding
         ? {
@@ -437,6 +341,7 @@ export default function PropertyCreateForm({
               sizeSqm,
               amenities: propertyForm.amenities,
               features: propertyForm.features,
+              ...(isMultiUnit ? { floors } : {}),
               unitCount
             }
           })
@@ -452,7 +357,7 @@ export default function PropertyCreateForm({
 
     posthog.capture("property_created", {
       property_type: propertyForm.propertyType,
-      unit_count: unitCount,
+      unit_count: isMultiUnit && !isMixedUseBuilding ? residentialCount : unitCount,
       created_from_onboarding: fromOnboarding
     });
 
@@ -467,6 +372,8 @@ export default function PropertyCreateForm({
       ...defaultMixedUseGroups(),
       clientId: initialOwners[0]?.id ?? ""
     });
+    setUpperText("");
+    setFloors([0]);
     setPhotos([]);
     setShowAmenities(false);
     setStep("type");
@@ -476,7 +383,42 @@ export default function PropertyCreateForm({
     router.refresh();
   }
 
-  const typeLabel = isMultiUnit ? "Immeuble multi-unités" : "Bien simple";
+  const selectedType = propertyTypes[!isMultiUnit ? 0 : isMixedUseBuilding ? 2 : 1];
+  const typeLabel = selectedType.title;
+  const { residentialGroups, commercialGroups, unitCount, monthlyRentAmount, currencyCode } = propertyForm;
+  const validCount = (value: string) => Number.isInteger(Number(value)) && Number(value) > 0;
+  const groups = isMixedUseBuilding ? [...residentialGroups, ...commercialGroups] : [propertyForm];
+  const countsReady = !isMultiUnit || structureValid && (isMixedUseBuilding ? mixedUsePreviewUnits.length > 0 : floors.length > 0 && validCount(unitCount) && residentialCount <= 200);
+  const incomeReady = countsReady && groups.every(group =>
+    validCount(group.unitCount) && Number.isFinite(Number(group.monthlyRentAmount)) && Number(group.monthlyRentAmount) > 0
+  );
+  const income = isMixedUseBuilding ? mixedUseIncomeTotals : [
+    { amount: Number(monthlyRentAmount) * (isMultiUnit ? residentialCount : 1), currencyCode }
+  ];
+  const distribution = new Map<number, number>();
+  if (isMultiUnit && countsReady) {
+    if (isMixedUseBuilding) {
+      for (const unit of mixedUsePreviewUnits) {
+        if (unit.floorNumber != null) distribution.set(unit.floorNumber, (distribution.get(unit.floorNumber) ?? 0) + 1);
+      }
+    } else {
+      floors.forEach(floor => distribution.set(floor, Number(unitCount)));
+    }
+  }
+  const floorSummary = isMultiUnit && (
+    <div className="space-y-2 text-sm">
+      <p className="font-medium text-slate-900">{structureLabel}</p>
+      {countsReady && (
+        <div className="max-h-40 space-y-1 overflow-auto">
+          {[...distribution].sort(([a], [b]) => a - b).map(([floor, count]) => (
+            <p key={floor} className="flex justify-between gap-2"><span>{floorName(floor)}</span><span>{count} unité{count > 1 ? "s" : ""}</span></p>
+          ))}
+          <p className="font-semibold">Total · {isMixedUseBuilding ? mixedCount : residentialCount} unité{(isMixedUseBuilding ? mixedCount : residentialCount) > 1 ? "s" : ""}</p>
+        </div>
+      )}
+    </div>
+  );
+  const location = [propertyForm.address.trim(), propertyForm.city, propertyForm.countryCode === "CD" ? "RDC" : propertyForm.countryCode].filter(Boolean).join(", ");
   const currencyLabel = propertyForm.currencyCode === "USD" ? "USD (Dollar)" : "CDF (Franc congolais)";
   const mixedUseAmenityCount = propertyForm.residentialGroups.reduce(
     (sum, group) => sum + group.amenities.length,
@@ -498,8 +440,8 @@ export default function PropertyCreateForm({
   ].filter(Boolean).join(" · ") || "Aucun (peut attendre)";
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className={`mb-6 ${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"}`}>
+    <div className="@container mx-auto max-w-[1280px] p-4 sm:p-8">
+      <div className="mb-6">
         <Link
           href={fromOnboarding ? "/onboarding" : "/dashboard/properties"}
           className="mb-4 inline-block text-sm text-[#0063fe] hover:underline"
@@ -510,7 +452,7 @@ export default function PropertyCreateForm({
           {fromOnboarding ? "Premier bien" : "Ajouter un bien"}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Suivez les étapes. Une seule décision à la fois.
+          Renseignez les informations du bien et ses conditions de location.
         </p>
         {message ? (
           <CreateSuccessBanner
@@ -526,122 +468,54 @@ export default function PropertyCreateForm({
         ) : null}
       </div>
 
-      <div className={`mb-6 ${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"}`}>
-        <div className="flex items-center gap-1 sm:gap-2">
-          {wizardSteps.map((wizardStep, index) => {
-            const isCurrent = wizardStep.id === step;
-            const isDone = index < stepIndex;
-            return (
-              <div key={wizardStep.id} className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-                <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
-                      isCurrent
-                        ? "bg-[#0063fe] text-white"
-                        : isDone
-                          ? "bg-[#0063fe]/15 text-[#0063fe]"
-                          : "bg-slate-100 text-slate-400"
-                    }`}
-                  >
-                    {index + 1}
-                  </div>
-                  <span className={`hidden truncate text-xs sm:block ${isCurrent ? "font-semibold text-[#010a19]" : "text-slate-500"}`}>
-                    {wizardStep.label}
-                  </span>
-                </div>
-                {index < wizardSteps.length - 1 ? (
-                  <div className={`mb-4 hidden h-0.5 flex-1 sm:block ${isDone ? "bg-[#0063fe]/40" : "bg-slate-200"}`} />
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-center text-sm font-medium text-[#010a19] sm:hidden">
+      <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,2.2fr)_minmax(280px,1fr)]">
+      <div className="min-w-0 space-y-5">
+        <ol aria-label="Étapes" className="flex">
+          {wizardSteps.map(({ id, label }, index) => (
+            <li key={id} aria-current={step === id ? "step" : undefined}
+              className="relative flex flex-1 flex-col items-center gap-2">
+              {index > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${index <= stepIndex ? "bg-[#0063fe]" : "bg-slate-200"}`} />}
+              <span className={`relative z-10 grid size-8 place-items-center rounded-full text-sm font-semibold ring-4 ring-slate-50 ${step === id
+                ? "bg-[#0063fe] text-white" : index < stepIndex ? "bg-blue-100 text-[#0063fe]" : "border bg-white text-slate-500 border-slate-200"}`}>
+                {index < stepIndex ? <WizardIcon name="check" /> : index + 1}
+              </span>
+              <span className={`sr-only text-xs @min-[520px]:not-sr-only ${step === id ? "font-semibold text-[#0063fe]" : "text-slate-600"}`}>{label}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="text-center text-sm font-medium @min-[520px]:hidden">
           Étape {stepIndex + 1} sur {wizardSteps.length} · {wizardSteps[stepIndex]?.label}
         </p>
-      </div>
-
-      <div className={`${isMixedUseBuilding ? "max-w-3xl" : "max-w-2xl"} space-y-5`}>
         {step === "type" ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold text-[#010a19]">Quel type de bien ?</h2>
-              <p className="mt-1 text-sm text-slate-600">Choisissez le cas qui correspond à votre situation.</p>
-            </div>
-            <div className="grid gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setPropertyForm((previous) => ({
+          <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="pb-2 text-lg font-semibold text-[#010a19]">Quel type de bien souhaitez-vous ajouter ?</h2>
+            {propertyTypes.map(({ id, icon, title, description }) => {
+              const selected = selectedType.id === id;
+              return (
+                <button key={id} type="button" aria-pressed={selected}
+                  onClick={() => setPropertyForm(previous => ({
                     ...previous,
-                    propertyType: "single_unit",
-                    unitCount: "1",
-                    useClass: "residential"
-                  }))
-                }
-                className={`rounded-xl border px-4 py-4 text-left transition ${
-                  propertyForm.propertyType === "single_unit"
-                    ? "border-[#0063fe] bg-[#0063fe]/5 ring-2 ring-[#0063fe]/20"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-              >
-                <p className="font-semibold text-[#010a19]">Bien simple</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  Une maison, un appartement ou un local unique à louer.
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setPropertyForm((previous) => ({
-                    ...previous,
-                    propertyType: "multi_unit",
-                    unitCount: previous.unitCount === "1" ? "2" : previous.unitCount
-                  }))
-                }
-                className={`rounded-xl border px-4 py-4 text-left transition ${
-                  propertyForm.propertyType === "multi_unit"
-                    ? "border-[#0063fe] bg-[#0063fe]/5 ring-2 ring-[#0063fe]/20"
-                    : "border-gray-200 hover:border-gray-300"
-                }`}
-              >
-                <p className="font-semibold text-[#010a19]">Immeuble multi-unités</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {propertyForm.useClass === "mixed_use"
-                    ? "Logements et commerces dans le même immeuble, avec des configurations distinctes."
-                    : "Plusieurs appartements ou studios dans le même immeuble, avec un modèle de loyer commun."}
-                </p>
-              </button>
-            </div>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-gray-700">Usage du bien</span>
-              <select
-                value={propertyForm.useClass}
-                onChange={(event) =>
-                  setPropertyForm((previous) => {
-                    const useClass = event.target.value === "mixed_use" ? "mixed_use" : "residential";
-                    return {
-                      ...previous,
-                      useClass,
-                      propertyType: useClass === "mixed_use" ? "multi_unit" : previous.propertyType,
-                      unitCount:
-                        useClass === "mixed_use" && previous.unitCount === "1" ? "2" : previous.unitCount,
-                      ...(useClass === "mixed_use" &&
-                      (previous.residentialGroups.length === 0 || previous.commercialGroups.length === 0)
-                        ? defaultMixedUseGroups()
-                        : {})
-                    };
-                  })
-                }
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
-              >
-                {PROPERTY_USE_CLASS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                    propertyType: id === "single" ? "single_unit" : "multi_unit",
+                    useClass: id === "mixed_use" ? "mixed_use" : "residential",
+                    unitCount: id === "single" ? "1" : previous.unitCount === "1" ? "2" : previous.unitCount,
+                    ...(id === "mixed_use" && (!previous.residentialGroups.length || !previous.commercialGroups.length)
+                      ? defaultMixedUseGroups() : {})
+                  }))}
+                  className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition ${selected
+                    ? "border-[#0063fe] bg-[#0063fe]/5 ring-1 ring-[#0063fe]" : "border-gray-200 hover:border-blue-300 hover:bg-slate-50"}`}>
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${selected ? "bg-[#0063fe] text-white" : "bg-slate-100 text-slate-600"}`}>
+                    <WizardIcon name={icon} className="size-5" />
+                  </span>
+                  <span className="flex-1">
+                    <span className="font-semibold text-[#010a19]">{title}</span>
+                    <span className="mt-1 block text-sm text-slate-600">{description}</span>
+                  </span>
+                  <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${selected ? "border-[#0063fe] bg-[#0063fe] text-white" : "border-slate-300"}`}>
+                    {selected && <WizardIcon name="check" />}
+                  </span>
+                </button>
+              );
+            })}
           </section>
         ) : null}
 
@@ -653,7 +527,7 @@ export default function PropertyCreateForm({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block sm:col-span-2">
-                <PropertyFieldLabel icon="portfolio" label="Nom du bien" />
+                <PropertyFieldLabel icon="house" label="Nom du bien" />
                 <input
                   value={propertyForm.name}
                   onChange={(event) => setPropertyForm((prev) => ({ ...prev, name: event.target.value }))}
@@ -663,7 +537,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block sm:col-span-2">
-                <PropertyFieldLabel icon="address" label="Adresse" />
+                <PropertyFieldLabel icon="map-pin" label="Adresse" />
                 <input
                   value={propertyForm.address}
                   onChange={(event) => setPropertyForm((prev) => ({ ...prev, address: event.target.value }))}
@@ -672,24 +546,24 @@ export default function PropertyCreateForm({
                 />
               </label>
               <div className="block">
-                <PropertyFieldLabel icon="city" label="Ville" />
+                <PropertyFieldLabel icon="landmark" label="Ville" />
                 <CitySelect
                   value={propertyForm.city}
                   onChange={(value) => setPropertyForm((prev) => ({ ...prev, city: value }))}
                 />
               </div>
               <label className="block">
-                <PropertyFieldLabel icon="country" label="Pays" />
+                <PropertyFieldLabel icon="globe" label="Pays" />
                 <select
                   value={propertyForm.countryCode}
                   onChange={(event) => setPropertyForm((prev) => ({ ...prev, countryCode: event.target.value }))}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm bg-white outline-none focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
                 >
-                  <option value="CD">République Démocratique du Congo (RDC)</option>
+                  <option value="CD">RD Congo</option>
                 </select>
               </label>
               <label className="block sm:col-span-2">
-                <PropertyFieldLabel icon="year" label="Année de construction (optionnel)" />
+                <PropertyFieldLabel icon="calendar" label="Année de construction (facultative)" />
                 <input
                   type="number"
                   min="1800"
@@ -701,6 +575,33 @@ export default function PropertyCreateForm({
                 />
               </label>
             </div>
+            {isMultiUnit && (
+              <div className="space-y-3 border-t border-slate-200 pt-5">
+                <h3 className="font-semibold">Structure de l’immeuble</h3>
+                <label className="block text-sm font-medium text-gray-700">
+                  Nombre d’étages au-dessus du rez-de-chaussée
+                  <input type="number" min="0" max="999" step="1" placeholder="0 pour le RDC seul" value={upperText}
+                    className="mt-2 block w-full max-w-xs rounded-lg border border-gray-300 px-3 py-2.5"
+                    onChange={event => {
+                      const value = event.target.value;
+                      setUpperText(value);
+                      const limit = Number(value);
+                      if (!value || !Number.isInteger(limit) || limit < 0 || limit > 999) return;
+                      setFloors(previous => previous.filter(floor => floor <= limit));
+                      setPropertyForm(previous => ({
+                        ...previous,
+                        residentialGroups: previous.residentialGroups.map(group => ({
+                          ...group, floors: group.floorsEdited ? group.floors.filter(floor => floor <= limit) : [Math.min(limit, 1)]
+                        })),
+                        commercialGroups: previous.commercialGroups.map(group => ({
+                          ...group, floors: group.floors.filter(floor => floor <= limit)
+                        }))
+                      }));
+                    }} />
+                </label>
+                <p aria-live="polite" className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-[#0063fe]">{structureLabel}</p>
+              </div>
+            )}
           </section>
         ) : null}
 
@@ -713,7 +614,7 @@ export default function PropertyCreateForm({
               </p>
             </div>
             <label className="block">
-              <PropertyFieldLabel icon="owner" label="Propriétaire" />
+              <PropertyFieldLabel icon="user-round" label="Propriétaire" />
               <select
                 value={propertyForm.clientId}
                 onChange={(event) => setPropertyForm((prev) => ({ ...prev, clientId: event.target.value }))}
@@ -740,19 +641,19 @@ export default function PropertyCreateForm({
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">
-                {isMixedUseBuilding ? "Configurez les logements et commerces" : "Combien louez-vous ?"}
+                {isMixedUseBuilding ? "Configurez les logements et commerces" : "Conditions de location"}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
                 {isMixedUseBuilding
-                  ? "Séparez les logements et les commerces. Chaque groupe a son propre nombre d'unités, loyer, devise, caution, surface et étage."
+                  ? "Regroupez les unités qui partagent les mêmes caractéristiques et le même loyer."
                   : isMultiUnit
-                    ? "Ces infos s'appliquent à toutes les unités créées."
-                    : "Ces infos s'appliquent à l'unité principale."}
+                    ? "Ces conditions s’appliquent à tous les logements."
+                    : "Indiquez le loyer mensuel et les caractéristiques du bien."}
               </p>
             </div>
 
             {isMixedUseBuilding ? (
-              <MixedUseUnitGroupsForm
+              <MixedUseUnitGroupsForm upper={upper}
                 residentialGroups={propertyForm.residentialGroups}
                 commercialGroups={propertyForm.commercialGroups}
                 onChangeResidential={(residentialGroups) =>
@@ -797,7 +698,7 @@ export default function PropertyCreateForm({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block">
-                <PropertyFieldLabel icon="rent" label="Loyer mensuel" />
+                <PropertyFieldLabel icon="banknote" label="Loyer mensuel" />
                 <input
                   type="number"
                   min="0"
@@ -810,7 +711,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block">
-                <PropertyFieldLabel icon="deposit" label="Caution" />
+                <PropertyFieldLabel icon="shield-check" label="Dépôt de garantie" />
                 <input
                   type="number"
                   min="0"
@@ -822,7 +723,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block">
-                <PropertyFieldLabel icon="bed" label="Chambres (optionnel)" />
+                <PropertyFieldLabel icon="bed" label="Chambres (facultatives)" />
                 <input
                   type="number"
                   min="0"
@@ -834,7 +735,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block">
-                <PropertyFieldLabel icon="bath" label="Salles de bain (optionnel)" />
+                <PropertyFieldLabel icon="bath" label="Salles de bain (facultatives)" />
                 <input
                   type="number"
                   min="0"
@@ -846,7 +747,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block">
-                <PropertyFieldLabel icon="size" label="Surface m² (optionnel)" />
+                <PropertyFieldLabel icon="ruler" label="Surface en m² (facultative)" />
                 <input
                   type="number"
                   min="0"
@@ -859,7 +760,7 @@ export default function PropertyCreateForm({
               </label>
               {isMultiUnit ? (
                 <label className="block">
-                  <PropertyFieldLabel icon="units" label="Nombre d'unités" />
+                  <PropertyFieldLabel icon="door-open" label="Unités par niveau" />
                   <input
                     type="number"
                     min="1"
@@ -872,6 +773,7 @@ export default function PropertyCreateForm({
                 </label>
               ) : null}
             </div>
+            {isMultiUnit && <FloorPicker upper={upper} floors={floors} count={unitCount} onChange={setFloors} />}
 
             <div>
               <button
@@ -879,7 +781,7 @@ export default function PropertyCreateForm({
                 onClick={() => setShowAmenities((previous) => !previous)}
                 className="text-sm font-medium text-[#0063fe] hover:underline"
               >
-                {showAmenities ? "Masquer les équipements" : "Ajouter des équipements (optionnel)"}
+                {showAmenities ? "Masquer les équipements" : "Ajouter des équipements (facultatif)"}
               </button>
               {showAmenities ? (
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -926,8 +828,14 @@ export default function PropertyCreateForm({
         {step === "confirm" ? (
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#010a19]">Confirmer</h2>
+              <h2 className="text-lg font-semibold text-[#010a19]">Récapitulatif</h2>
               <p className="mt-1 text-sm text-slate-600">Vérifiez le résumé avant de créer le bien.</p>
+            </div>
+            <div>
+              {floorSummary}
+              {isMultiUnit && !isMixedUseBuilding && income.map(total => (
+                <p key={total.currencyCode} className="mt-2 text-sm font-semibold text-[#0063fe]">Revenu mensuel potentiel · {formatMoney(String(total.amount), total.currencyCode)}</p>
+              ))}
             </div>
 
             <dl className="space-y-3 rounded-lg border border-gray-100 bg-slate-50 px-4 py-3 text-sm">
@@ -979,7 +887,7 @@ export default function PropertyCreateForm({
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">Caution</dt>
+                    <dt className="text-slate-500">Dépôt de garantie</dt>
                     <dd className="text-right font-medium text-[#010a19]">
                       {formatMoney(propertyForm.depositAmount, propertyForm.currencyCode)}
                     </dd>
@@ -991,7 +899,7 @@ export default function PropertyCreateForm({
                   {isMultiUnit ? (
                     <div className="flex justify-between gap-4">
                       <dt className="text-slate-500">Logements</dt>
-                      <dd className="text-right font-medium text-[#010a19]">{propertyForm.unitCount}</dd>
+                      <dd className="text-right font-medium text-[#010a19]">{residentialCount}</dd>
                     </div>
                   ) : null}
                 </>
@@ -1023,13 +931,13 @@ export default function PropertyCreateForm({
                     <ul className="mt-3 space-y-2 text-sm">
                       {section.units.map((unit) => (
                         <li key={unit.unitNumber} className="flex flex-col gap-0.5 sm:flex-row sm:justify-between">
-                          <span className="font-medium text-[#010a19]">{unit.unitNumber}</span>
+                          <span className="font-medium text-[#010a19]">{unit.unitNumber} · {unit.floorLabel}</span>
                           <span className="text-slate-600">
                             {formatMoney(String(unit.monthlyRentAmount), unit.currencyCode)} / mois
                             {" · "}
                             {unit.sizeSqm.toLocaleString("fr-FR")} m²
                             {" · "}
-                            caution {formatMoney(String(unit.depositAmount), unit.currencyCode)}
+                            dépôt de garantie {formatMoney(String(unit.depositAmount), unit.currencyCode)}
                             {unit.useClass === "residential" && unit.bedroomCount !== null
                               ? ` · ${unit.bedroomCount} ch.`
                               : ""}
@@ -1058,7 +966,7 @@ export default function PropertyCreateForm({
             <div className="space-y-3 rounded-lg border border-dashed border-gray-300 px-4 py-3">
               <p className="text-sm font-medium text-[#010a19]">Photos (optionnel — peut attendre)</p>
               <label className="block">
-                <PropertyFieldLabel icon="photo" label="Photos du bien" />
+                <PropertyFieldLabel icon="image" label="Photos du bien" />
                 <input
                   type="file"
                   accept="image/*"
@@ -1085,7 +993,7 @@ export default function PropertyCreateForm({
           </div>
         ) : null}
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+        <div className="flex items-center justify-between gap-2">
           {stepIndex > 0 ? (
             <button
               type="button"
@@ -1093,7 +1001,7 @@ export default function PropertyCreateForm({
               disabled={propertyBusy}
               className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
             >
-              Retour
+              <WizardIcon name="arrow-left" className="mr-1 inline size-4" /> Retour
             </button>
           ) : (
             <span />
@@ -1114,12 +1022,42 @@ export default function PropertyCreateForm({
               disabled={propertyBusy}
               className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
             >
-              Continuer
+              Continuer <WizardIcon name="arrow-right" className="ml-1 inline size-4" />
             </button>
           )}
         </div>
       </div>
 
+      <aside className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 text-sm shadow-sm [overflow-wrap:anywhere] @min-[880px]:sticky @min-[880px]:top-20">
+        <h2 className="text-base font-semibold text-[#010a19]">Aperçu du bien</h2>
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+          <WizardIcon name={selectedType.icon} className="size-6 shrink-0 text-[#0063fe]" />
+          <div>
+            {propertyForm.name.trim() && <p className="text-lg font-semibold">{propertyForm.name}</p>}
+            <p className="font-medium text-[#0063fe]">{typeLabel}</p>
+          </div>
+        </div>
+        <dl className="space-y-4 text-slate-500 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-slate-900">
+          <div><dt>Localisation</dt><dd>{propertyForm.city || propertyForm.address.trim() ? location : "À préciser"}</dd></div>
+          <div><dt>Propriétaire</dt><dd>{selectedOwner?.name || "À préciser"}</dd></div>
+          {isMultiUnit && (
+            <div className="flex flex-wrap gap-5">
+              <div><dt>Logements</dt><dd>{isMixedUseBuilding
+                ? countsReady ? countMixedUseUnits(residentialGroups, []) : "—"
+                : countsReady ? residentialCount : "—"}</dd></div>
+              {isMixedUseBuilding && <div><dt>Locaux commerciaux</dt><dd>{countsReady ? countMixedUseUnits([], commercialGroups) : "—"}</dd></div>}
+            </div>
+          )}
+        </dl>
+        {floorSummary}
+        <div className="rounded-lg bg-[#0063fe]/5 p-4">
+          <p className="font-medium text-slate-700">Revenu locatif mensuel potentiel</p>
+          {incomeReady ? income.map(total => (
+            <p key={total.currencyCode} className="mt-1 text-xl font-semibold tabular-nums text-[#0063fe]">{formatMoney(String(total.amount), total.currencyCode)}</p>
+          )) : <p className="mt-1 text-slate-500">À calculer après saisie des loyers</p>}
+        </div>
+      </aside>
+      </div>
       {propertyBusy ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
           <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ApiResult } from "@hhousing/api-contracts";
 import { Permission } from "@hhousing/api-contracts";
 import { logOperatorAuditEvent } from "../../../../api/audit-log";
@@ -10,6 +11,7 @@ import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJs
 
 type PatchUnitBody = {
   propertyId: string;
+  floorNumber?: number | null;
   unitNumber: string;
   monthlyRentAmount: number;
   currencyCode: string;
@@ -27,6 +29,10 @@ function validatePatchUnitBody(input: unknown): ApiResult<PatchUnitBody> {
   }
 
   const payload = input as Record<string, unknown>;
+  const floor = z.number().int().min(0).max(999).nullable().optional().safeParse(payload.floorNumber);
+  if (!floor.success) {
+    return { success: false, code: "VALIDATION_ERROR", error: "Étage invalide." };
+  }
   const propertyId = typeof payload.propertyId === "string" ? payload.propertyId.trim() : "";
   const unitNumber = typeof payload.unitNumber === "string" ? payload.unitNumber.trim() : "";
   const monthlyRentAmount = typeof payload.monthlyRentAmount === "number" ? payload.monthlyRentAmount : Number.NaN;
@@ -72,6 +78,7 @@ function validatePatchUnitBody(input: unknown): ApiResult<PatchUnitBody> {
   return {
     success: true,
     data: {
+      floorNumber: floor.data,
       propertyId,
       unitNumber,
       monthlyRentAmount,
@@ -209,10 +216,18 @@ export async function PATCH(
       });
     }
 
+    if (parsed.data.floorNumber != null) {
+      const property = scopedPortfolio.properties.find(item => item.property.id === existingUnit.propertyId)?.property;
+      if (property?.upperFloorCount == null || parsed.data.floorNumber > property.upperFloorCount) {
+        return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Cet étage ne fait pas partie de l’immeuble." });
+      }
+    }
+
     const unit = await repositoryResult.data.updateUnit({
       id,
       organizationId: access.data.organizationId,
       propertyId: parsed.data.propertyId,
+      floorNumber: parsed.data.floorNumber,
       unitNumber: parsed.data.unitNumber,
       monthlyRentAmount: parsed.data.monthlyRentAmount,
       currencyCode: parsed.data.currencyCode,
@@ -245,6 +260,12 @@ export async function PATCH(
       data: unit
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "FLOOR_SCHEMA_NOT_READY") {
+      return jsonResponse(503, { success: false, code: "SERVICE_UNAVAILABLE", error: "La gestion des étages nécessite la migration 0094." });
+    }
+    if (error instanceof Error && ["ASSIGNED_UNIT_FLOOR", "INVALID_UNIT_FLOOR"].includes(error.message)) {
+      return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Cet étage ne fait pas partie de l’immeuble." });
+    }
     if (error instanceof Error && error.message === "USE_CLASS_SCHEMA_NOT_READY") {
       return jsonResponse(503, {
         success: false,

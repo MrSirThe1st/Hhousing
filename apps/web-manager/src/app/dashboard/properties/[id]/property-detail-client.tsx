@@ -1,5 +1,6 @@
 "use client";
 
+import { floorName, highestAssignedFloor } from "../../../../lib/mixed-use-unit-groups";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,7 @@ type PropertyFormData = {
   name: string;
   address: string;
   city: string;
+  upperFloorCount?: number;
   countryCode: string;
   managementContext: "owned" | "managed";
   clientId: string;
@@ -41,6 +43,7 @@ function propertyFormFrom(property: Property, useClass: PropertyUseClass): Prope
     name: property.name,
     address: property.address,
     city: property.city,
+    upperFloorCount: property.upperFloorCount ?? undefined,
     countryCode: property.countryCode,
     managementContext: property.managementContext,
     clientId: property.clientId ?? "",
@@ -138,6 +141,14 @@ export default function PropertyDetailClient({
     router.push("/dashboard/properties");
   }
 
+  const byFloor = new Map<number | null, Unit[]>();
+  for (const unit of units) {
+    const floor = unit.floorNumber ?? null;
+    const group = byFloor.get(floor) ?? [];
+    group.push(unit);
+    byFloor.set(floor, group);
+  }
+  const highestAssigned = highestAssignedFloor(units);
   const totalUnits = units.length;
   const occupiedUnits = units.filter((unit) => unit.status === "occupied").length;
   const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
@@ -166,6 +177,9 @@ export default function PropertyDetailClient({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">{property.name}</h1>
+                    {property.upperFloorCount != null && <p className="text-sm text-slate-600">
+                      {property.upperFloorCount ? `R+${property.upperFloorCount} · ${property.upperFloorCount + 1} niveaux` : "RDC · 1 niveau"}
+                    </p>}
                   </div>
                   <p className="mt-2 text-sm text-slate-600">{property.address}, {property.city}</p>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm text-slate-500">
@@ -213,6 +227,16 @@ export default function PropertyDetailClient({
           </>
         ) : (
           <form onSubmit={handleSave} className="space-y-4 px-6 py-5">
+            {property.propertyType === "multi_unit" && (
+              <label className="block text-sm font-medium text-gray-700">
+                Nombre d’étages au-dessus du rez-de-chaussée
+                <input type="number" min={highestAssigned} max="999" required={property.upperFloorCount != null}
+                  value={formData.upperFloorCount ?? ""} placeholder="Non renseigné"
+                  onChange={event => setFormData({ ...formData, upperFloorCount: event.target.value === "" ? undefined : Number(event.target.value) })}
+                  className="mt-1.5 block w-full rounded-lg border border-gray-300 px-3 py-2.5" />
+                {highestAssigned > 0 && <span className="text-xs text-slate-500">Étage le plus haut attribué · {floorName(highestAssigned)}</span>}
+              </label>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Usage du bien</label>
               <select
@@ -354,13 +378,19 @@ export default function PropertyDetailClient({
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 <tr>
-                  <th className="px-6 py-3 text-left">Logement</th>
+                  <th className="px-6 py-3 text-left">Unité</th>
                   <th className="px-6 py-3 text-left">Loyer</th>
                   <th className="px-6 py-3 text-left">Statut</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
-                {units.map((unit) => (
+              {[...byFloor].sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity)).map(([floor, group]) => (
+              <tbody key={floor ?? "unknown"} className="divide-y divide-slate-200">
+                {property.propertyType === "multi_unit" && (
+                  <tr><th scope="rowgroup" colSpan={3} className="bg-blue-50 px-6 py-2 text-left font-medium text-[#0063fe]">
+                    {floorName(floor)} · {group.length} unité{group.length > 1 ? "s" : ""}
+                  </th></tr>
+                )}
+                {group.map((unit) => (
                   <tr
                     key={unit.id}
                     className="cursor-pointer hover:bg-slate-50/80"
@@ -385,7 +415,7 @@ export default function PropertyDetailClient({
                   >
                     <td className="px-6 py-4 font-semibold text-[#10213d]">
                       <Link href={`/dashboard/units/${unit.id}`} className="transition hover:text-[#0063fe] hover:underline">
-                        Logement {unit.unitNumber}
+                        {unit.unitNumber}
                       </Link>
                     </td>
                     <td className="px-6 py-4 text-slate-600">{formatCurrencyAmount(unit.monthlyRentAmount, unit.currencyCode)}/mois</td>
@@ -403,6 +433,7 @@ export default function PropertyDetailClient({
                   </tr>
                 ))}
               </tbody>
+              ))}
             </table>
           </div>
         )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  highestAssignedFloor,
   buildMixedUseUnitNumber,
   defaultMixedUseGroups,
   expandMixedUseUnitGroups,
@@ -9,6 +10,31 @@ import {
 } from "./mixed-use-unit-groups";
 
 describe("mixed-use unit groups", () => {
+  it("protects occupied and vacant assignments without inferring unknown floors", () => {
+    const occupied = { floorNumber: 3, status: "occupied" };
+    const vacant = { floorNumber: 5, status: "vacant" };
+    const legacy = { floorNumber: null, unitNumber: "Etage 8" };
+    expect(highestAssignedFloor([legacy])).toBe(0);
+    expect(highestAssignedFloor([legacy, occupied])).toBe(3);
+    expect(highestAssignedFloor([occupied, vacant])).toBe(5);
+  });
+
+  it("uses selected levels for distinct names, counts and currency totals", () => {
+    const { residentialGroups, commercialGroups } = defaultMixedUseGroups();
+    expect(residentialGroups[0]?.floors).toEqual([1]);
+    expect(commercialGroups[0]?.floors).toEqual([0]);
+    const groups = toCreatePropertyUnitGroups(
+      [{ ...residentialGroups[0]!, floors: [0, 1], unitCount: "2", monthlyRentAmount: "300", currencyCode: "USD" }],
+      [{ ...commercialGroups[0]!, floors: [0, 2], monthlyRentAmount: "700000", currencyCode: "CDF" }]
+    );
+    const units = expandMixedUseUnitGroups(groups);
+    expect(units.map(unit => unit.floorNumber)).toEqual([0, 0, 1, 1, 0, 2]);
+    expect(new Set(units.map(unit => unit.unitNumber)).size).toBe(6);
+    expect(sumPotentialRentByCurrency(units)).toEqual([
+      { currencyCode: "CDF", amount: 1400000 }, { currencyCode: "USD", amount: 1200 }
+    ]);
+  });
+
   it("builds distinct residential and commercial unit numbers from floor labels", () => {
     expect(buildMixedUseUnitNumber("Etage 1", "residential", 1)).toBe("Etage 1 - Logement 01");
     expect(buildMixedUseUnitNumber("RDC", "retail", 2)).toBe("RDC - Commerce 02");

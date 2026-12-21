@@ -97,6 +97,7 @@ export async function createProperty(
         id: deps.createId("unt"),
         organizationId: parsed.data.organizationId,
         propertyId,
+        floorNumber: unit.floorNumber,
         unitNumber: unit.unitNumber,
         monthlyRentAmount: unit.monthlyRentAmount,
         depositAmount: unit.depositAmount,
@@ -111,13 +112,14 @@ export async function createProperty(
     : Array.from(
         {
           length: parsed.data.propertyType === "multi_unit"
-            ? parsed.data.unitTemplate?.unitCount ?? 1
+            ? (parsed.data.unitTemplate?.unitCount ?? 1) * (parsed.data.unitTemplate?.floors?.length ?? 1)
             : 1
         },
         (_, index) => ({
           id: deps.createId("unt"),
           organizationId: parsed.data.organizationId,
           propertyId,
+          floorNumber: parsed.data.unitTemplate?.floors?.[Math.floor(index / (parsed.data.unitTemplate.unitCount ?? 1))],
           unitNumber: buildUnitNumber(parsed.data.name, index, parsed.data.propertyType),
           monthlyRentAmount: parsed.data.unitTemplate!.monthlyRentAmount,
           depositAmount: parsed.data.unitTemplate!.depositAmount,
@@ -154,6 +156,7 @@ export async function createProperty(
       ownerId: owner.id,
       propertyType: parsed.data.propertyType,
       useClass: parsed.data.useClass,
+      upperFloorCount: parsed.data.upperFloorCount,
       yearBuilt: parsed.data.yearBuilt ?? null,
       photoUrls: parsed.data.photoUrls ?? [],
       ownerName: owner.name,

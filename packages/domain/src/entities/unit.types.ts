@@ -4,6 +4,7 @@ export type UnitStatus = "vacant" | "occupied" | "inactive";
 export type UnitUseClass = "residential" | "retail";
 
 export interface Unit {
+  floorNumber?: number | null;
   id: string;
   organizationId: string;
   propertyId: string;

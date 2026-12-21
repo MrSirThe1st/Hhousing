@@ -1,5 +1,6 @@
 "use client";
 
+import { floorName } from "../../../../lib/mixed-use-unit-groups";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -28,6 +29,7 @@ const ContextualDocumentUploadForm = dynamic(
 
 type UnitFormData = {
   propertyId: string;
+  floorNumber?: number | null;
   unitNumber: string;
   monthlyRentAmount: number;
   currencyCode: string;
@@ -38,6 +40,7 @@ type UnitFormData = {
 function unitFormFrom(unit: Unit, useClass: UnitUseClass): UnitFormData {
   return {
     propertyId: unit.propertyId,
+    floorNumber: unit.floorNumber ?? undefined,
     unitNumber: unit.unitNumber,
     monthlyRentAmount: unit.monthlyRentAmount,
     currencyCode: unit.currencyCode,
@@ -181,7 +184,8 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Logement {unit.unitNumber}</h1>
+                      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">{unit.unitNumber}</h1>
+                      {property?.propertyType === "multi_unit" && <p className="text-sm text-slate-600">{floorName(unit.floorNumber)}</p>}
                       <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${getUnitStatusClassName(unit.status)}`}>{getUnitStatusLabel(unit.status)}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
@@ -205,7 +209,21 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
         ) : (
           <form onSubmit={handleSave} className="space-y-4 px-6 py-5">
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Usage du logement</label><select value={formData.useClass} onChange={(event) => setFormData((previous) => ({ ...previous, useClass: event.target.value === "retail" ? "retail" : "residential" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20">{UNIT_USE_CLASS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Numéro d'unité</label><input type="text" required value={formData.unitNumber} onChange={(event) => setFormData((previous) => ({ ...previous, unitNumber: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
+            {property?.propertyType === "multi_unit" && (
+              <label className="block text-sm font-medium text-gray-700">
+                Étage
+                <select className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5"
+                  disabled={property.upperFloorCount == null} value={formData.floorNumber ?? ""}
+                  onChange={event => setFormData({ ...formData, floorNumber: event.target.value === "" ? null : Number(event.target.value) })}>
+                  <option value="">Non renseigné</option>
+                  {property.upperFloorCount != null && Array.from({ length: property.upperFloorCount + 1 }, (_, floor) => (
+                    <option key={floor} value={floor}>{floorName(floor)}</option>
+                  ))}
+                </select>
+                {property.upperFloorCount == null && <span className="text-xs text-slate-500">Renseignez d’abord la structure de l’immeuble dans la fiche du bien.</span>}
+              </label>
+            )}
+            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Nom ou numéro de l’unité</label><input type="text" required value={formData.unitNumber} onChange={(event) => setFormData((previous) => ({ ...previous, unitNumber: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Loyer mensuel</label><input type="number" required min="0" step="0.01" value={formData.monthlyRentAmount} onChange={(event) => setFormData((previous) => ({ ...previous, monthlyRentAmount: Number(event.target.value) }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Devise</label><select value={formData.currencyCode} onChange={(event) => setFormData((previous) => ({ ...previous, currencyCode: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="CDF">CDF (Franc Congolais)</option><option value="USD">USD (Dollar Américain)</option></select></div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Statut</label><select value={formData.status} onChange={(event) => setFormData((previous) => ({ ...previous, status: event.target.value as "vacant" | "occupied" | "inactive" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="vacant">Libre</option><option value="occupied">Occupée</option><option value="inactive">Inactive</option></select></div>

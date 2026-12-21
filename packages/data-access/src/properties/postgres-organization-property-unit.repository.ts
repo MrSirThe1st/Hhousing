@@ -66,6 +66,7 @@ interface PropertyRow extends QueryResultRow {
   management_context: PropertyManagementContext;
   property_type: "single_unit" | "multi_unit";
   use_class?: "residential" | "mixed_use" | null;
+  upper_floor_count?: number | null;
   year_built: number | null;
   photo_urls: string[];
   client_id: string | null;
@@ -101,6 +102,7 @@ interface UnitRow extends QueryResultRow {
   monthly_rent_amount: string | number;
   deposit_amount: string | number;
   currency_code: string;
+  floor_number?: number | null;
   bedroom_count: number | null;
   bathroom_count: string | number | null;
   size_sqm: string | number | null;
@@ -121,6 +123,8 @@ interface PropertyWithUnitRow extends QueryResultRow {
   property_management_context: PropertyManagementContext;
   property_type: "single_unit" | "multi_unit";
   property_use_class?: "residential" | "mixed_use" | null;
+  upper_floor_count: number | null;
+  floor_number: number | null;
   property_year_built: number | null;
   property_photo_urls: string[];
   property_client_id: string | null;
@@ -161,6 +165,7 @@ interface PropertyStorageSchema {
   relationIdColumn: "client_id" | "owner_id";
   relationNameColumn: "client_name" | "owner_name";
   ownersTable: "owner_clients" | "owners";
+  hasFloors: boolean;
   hasPropertyUseClass: boolean;
   hasUnitUseClass: boolean;
   ownerProfileColumns: {
@@ -186,13 +191,13 @@ async function getPropertyStorageSchema(client: DatabaseQueryable): Promise<Prop
          from information_schema.columns
          where table_schema = current_schema()
            and table_name = 'properties'
-           and column_name in ('client_id', 'client_name', 'owner_id', 'owner_name', 'use_class')
+           and column_name in ('client_id', 'client_name', 'owner_id', 'owner_name', 'use_class', 'upper_floor_count')
          union all
          select 'unit_col' as source, column_name as name
          from information_schema.columns
          where table_schema = current_schema()
            and table_name = 'units'
-           and column_name = 'use_class'
+           and column_name in ('use_class', 'floor_number')
          union all
          select 'owner_table' as source, table_name as name
          from information_schema.tables
@@ -223,6 +228,7 @@ async function getPropertyStorageSchema(client: DatabaseQueryable): Promise<Prop
         relationIdColumn: columnNames.has("owner_id") ? "owner_id" : "client_id",
         relationNameColumn: columnNames.has("owner_name") ? "owner_name" : "client_name",
         ownersTable: tableNames.has("owners") ? "owners" : "owner_clients",
+        hasFloors: columnNames.has("upper_floor_count") && result.rows.some(row => row.source === "unit_col" && row.name === "floor_number"),
         hasPropertyUseClass: columnNames.has("use_class"),
         hasUnitUseClass: result.rows.some((row) => row.source === "unit_col" && row.name === "use_class"),
         ownerProfileColumns: {
@@ -392,6 +398,7 @@ function mapProperty(row: PropertyRow): Property {
     managementContext: row.management_context,
     propertyType: row.property_type,
     useClass: row.use_class === "mixed_use" ? "mixed_use" : "residential",
+    upperFloorCount: row.upper_floor_count ?? null,
     yearBuilt: row.year_built,
     photoUrls: row.photo_urls,
     ownerId,
@@ -434,6 +441,7 @@ function mapUnit(row: UnitRow): Unit {
     monthlyRentAmount: toNumber(row.monthly_rent_amount),
     depositAmount: toNumber(row.deposit_amount),
     currencyCode: row.currency_code,
+    floorNumber: row.floor_number ?? null,
     bedroomCount: row.bedroom_count,
     bathroomCount: row.bathroom_count === null ? null : toNumber(row.bathroom_count),
     sizeSqm: row.size_sqm === null ? null : toNumber(row.size_sqm),
@@ -789,6 +797,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
       const schema = await getPropertyStorageSchema(client);
       const useClass = input.useClass ?? "residential";
       assertPropertyUseClassWritable(schema, useClass);
+      if (!schema.hasFloors && input.upperFloorCount != null) throw new Error("FLOOR_SCHEMA_NOT_READY");
       const result = await client.query<PropertyRow>(
         `insert into properties (
           id,
@@ -802,9 +811,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
           year_built,
           photo_urls,
           ${schema.relationIdColumn},
-          ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n          use_class" : ""}
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""})
-        returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+          ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n          use_class" : ""}${schema.hasFloors ? ", upper_floor_count" : ""}
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""}${schema.hasFloors ? schema.hasPropertyUseClass ? ", $14" : ", $13" : ""})
+        returning id, organization_id, ${schema.hasFloors ? "upper_floor_count," : ""} (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
         [
           input.id,
           input.organizationId,
@@ -818,7 +827,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.photoUrls,
           input.ownerType === "client" ? input.ownerId : null,
           input.ownerType === "client" ? input.ownerName : null,
-          ...(schema.hasPropertyUseClass ? [useClass] : [])
+          ...(schema.hasPropertyUseClass ? [useClass] : []),
+          ...(schema.hasFloors ? [input.upperFloorCount ?? null] : [])
         ]
       );
 
@@ -831,6 +841,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
         const schema = await getPropertyStorageSchema(queryable);
         const propertyUseClass = input.property.useClass ?? "residential";
         assertPropertyUseClassWritable(schema, propertyUseClass);
+        if (!schema.hasFloors && (input.property.upperFloorCount != null || input.units.some(unit => unit.floorNumber != null))) {
+          throw new Error("FLOOR_SCHEMA_NOT_READY");
+        }
         const propertyResult = await queryable.query<PropertyRow>(
           `insert into properties (
             id,
@@ -844,9 +857,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
             year_built,
             photo_urls,
             ${schema.relationIdColumn},
-            ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n            use_class" : ""}
-          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""})
-          returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+            ${schema.relationNameColumn}${schema.hasPropertyUseClass ? ",\n            use_class" : ""}${schema.hasFloors ? ", upper_floor_count" : ""}
+          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasPropertyUseClass ? ", $13" : ""}${schema.hasFloors ? schema.hasPropertyUseClass ? ", $14" : ", $13" : ""})
+          returning id, organization_id, ${schema.hasFloors ? "upper_floor_count," : ""} (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
           [
             input.property.id,
             input.property.organizationId,
@@ -860,7 +873,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
             input.property.photoUrls,
             input.property.ownerType === "client" ? input.property.ownerId : null,
             input.property.ownerType === "client" ? input.property.ownerName : null,
-            ...(schema.hasPropertyUseClass ? [propertyUseClass] : [])
+            ...(schema.hasPropertyUseClass ? [propertyUseClass] : []),
+            ...(schema.hasFloors ? [input.property.upperFloorCount ?? null] : [])
           ]
         );
 
@@ -883,9 +897,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
               bathroom_count,
               size_sqm,
               amenities,
-              features${schema.hasUnitUseClass ? ",\n              use_class" : ""}
-            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""})
-            returning id, organization_id, property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
+              features${schema.hasUnitUseClass ? ",\n              use_class" : ""}${schema.hasFloors ? ", floor_number" : ""}
+            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""}${schema.hasFloors ? schema.hasUnitUseClass ? ", $14" : ", $13" : ""})
+            returning id, organization_id, ${schema.hasFloors ? "floor_number," : ""} property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
             [
               unitInput.id,
               unitInput.organizationId,
@@ -899,7 +913,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
               unitInput.sizeSqm,
               unitInput.amenities,
               unitInput.features,
-              ...(schema.hasUnitUseClass ? [unitUseClass] : [])
+              ...(schema.hasUnitUseClass ? [unitUseClass] : []),
+              ...(schema.hasFloors ? [unitInput.floorNumber ?? null] : [])
             ]
           );
 
@@ -913,6 +928,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
       const schema = await getPropertyStorageSchema(client);
       const useClass = input.useClass ?? "residential";
       assertUnitUseClassWritable(schema, useClass);
+      if (!schema.hasFloors && input.floorNumber != null) throw new Error("FLOOR_SCHEMA_NOT_READY");
       const result = await client.query<UnitRow>(
         `insert into units (
           id,
@@ -926,9 +942,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
           bathroom_count,
           size_sqm,
           amenities,
-          features${schema.hasUnitUseClass ? ",\n          use_class" : ""}
-        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""})
-        returning id, organization_id, property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
+          features${schema.hasUnitUseClass ? ",\n          use_class" : ""}${schema.hasFloors ? ", floor_number" : ""}
+        ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12${schema.hasUnitUseClass ? ", $13" : ""}${schema.hasFloors ? schema.hasUnitUseClass ? ", $14" : ", $13" : ""})
+        returning id, organization_id, ${schema.hasFloors ? "floor_number," : ""} property_id, unit_number, ${unitUseClassSelect(schema)}, monthly_rent_amount, deposit_amount, currency_code, bedroom_count, bathroom_count, size_sqm, amenities, features, status, created_at`,
         [
           input.id,
           input.organizationId,
@@ -942,7 +958,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.sizeSqm,
           input.amenities,
           input.features,
-          ...(schema.hasUnitUseClass ? [useClass] : [])
+          ...(schema.hasUnitUseClass ? [useClass] : []),
+          ...(schema.hasFloors ? [input.floorNumber ?? null] : [])
         ]
       );
 
@@ -952,6 +969,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
       const schema = await getPropertyStorageSchema(client);
       const useClass = input.useClass ?? "residential";
       assertPropertyUseClassWritable(schema, useClass);
+      if (!schema.hasFloors && input.upperFloorCount != null) throw new Error("FLOOR_SCHEMA_NOT_READY");
+      const floorSet = schema.hasFloors && input.upperFloorCount != null
+        ? `, upper_floor_count = ${schema.hasPropertyUseClass ? "$11" : "$10"}` : "";
       const useClassSet = schema.hasPropertyUseClass ? ",\n             use_class = $8" : "";
       const idParam = schema.hasPropertyUseClass ? "$9" : "$8";
       const orgParam = schema.hasPropertyUseClass ? "$10" : "$9";
@@ -963,9 +983,9 @@ export function createPostgresOrganizationPropertyUnitRepository(
              country_code = $4,
              management_context = $5,
              ${schema.relationIdColumn} = $6,
-             ${schema.relationNameColumn} = $7${useClassSet}
+             ${schema.relationNameColumn} = $7${useClassSet}${floorSet}
            where id = ${idParam} and organization_id = ${orgParam}
-         returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
+         returning id, organization_id, (select name from organizations where id = organization_id) as organization_name, name, address, city, country_code, management_context, property_type, ${propertyUseClassSelect(schema)}, ${schema.hasFloors ? "upper_floor_count," : ""} year_built, photo_urls, ${relationIdAlias(schema, "properties")}, ${relationNameAlias(schema, "properties")}, status, created_at`,
         [
           input.name,
           input.address,
@@ -976,7 +996,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
           input.ownerType === "client" ? input.ownerName : null,
           ...(schema.hasPropertyUseClass ? [useClass] : []),
           input.id,
-          input.organizationId
+          input.organizationId,
+          ...(floorSet ? [input.upperFloorCount] : [])
         ]
       );
 
@@ -987,19 +1008,23 @@ export function createPostgresOrganizationPropertyUnitRepository(
         const schema = await getPropertyStorageSchema(queryable);
         const useClass = input.useClass ?? "residential";
         assertUnitUseClassWritable(schema, useClass);
+        if (!schema.hasFloors && input.floorNumber != null) throw new Error("FLOOR_SCHEMA_NOT_READY");
+        const floorSet = schema.hasFloors && input.floorNumber !== undefined
+          ? `, floor_number = ${schema.hasUnitUseClass ? "$8" : "$7"}` : "";
+        const floorValues = floorSet ? [input.floorNumber] : [];
         const result = await queryable.query<UnitRow>(
           schema.hasUnitUseClass
             ? `update units
-           set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4, use_class = $5
+           set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4, use_class = $5${floorSet}
            where id = $6 and organization_id = $7
            returning *`
             : `update units
-           set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4
+           set unit_number = $1, monthly_rent_amount = $2, currency_code = $3, status = $4${floorSet}
            where id = $5 and organization_id = $6
            returning *`,
           schema.hasUnitUseClass
-            ? [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, useClass, input.id, input.organizationId]
-            : [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, input.id, input.organizationId]
+            ? [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, useClass, input.id, input.organizationId, ...floorValues]
+            : [input.unitNumber, input.monthlyRentAmount, input.currencyCode, input.status, input.id, input.organizationId, ...floorValues]
         );
 
         if (result.rows[0] && input.status === "occupied") {
@@ -1084,7 +1109,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
            management_context,
            property_type,
            ${propertyUseClassSelect(schema)},
-           year_built,
+           ${schema.hasFloors ? "upper_floor_count," : ""} year_built,
            photo_urls,
            ${relationIdAlias(schema, "properties")},
            ${relationNameAlias(schema, "properties")},
@@ -1177,6 +1202,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
            p.management_context as property_management_context,
            p.property_type as property_type,
            ${schema.hasPropertyUseClass ? "p.use_class" : "'residential'::text"} as property_use_class,
+           ${schema.hasFloors ? "p.upper_floor_count, u.floor_number," : ""}
            p.year_built as property_year_built,
            p.photo_urls as property_photo_urls,
            ${ownerRelationIdAlias(schema)},
@@ -1216,6 +1242,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
               id: row.unit_id,
               organizationId: row.unit_organization_id ?? row.property_organization_id,
               propertyId: row.unit_property_id ?? row.property_id,
+              floorNumber: row.floor_number ?? null,
               unitNumber: row.unit_number ?? "",
               useClass: row.unit_use_class === "retail" ? "retail" : "residential",
               monthlyRentAmount: toNumber(row.unit_monthly_rent_amount ?? 0),
@@ -1244,6 +1271,7 @@ export function createPostgresOrganizationPropertyUnitRepository(
             managementContext: row.property_management_context,
             propertyType: row.property_type,
             useClass: row.property_use_class === "mixed_use" ? "mixed_use" : "residential",
+            upperFloorCount: row.upper_floor_count ?? null,
             yearBuilt: row.property_year_built,
             photoUrls: row.property_photo_urls,
             ownerId: row.property_management_context === "owned"
@@ -1264,7 +1292,8 @@ export function createPostgresOrganizationPropertyUnitRepository(
             id: row.unit_id,
             organizationId: row.unit_organization_id ?? row.property_organization_id,
             propertyId: row.unit_property_id ?? row.property_id,
-            unitNumber: row.unit_number ?? "",
+            floorNumber: row.floor_number ?? null,
+              unitNumber: row.unit_number ?? "",
             useClass: row.unit_use_class === "retail" ? "retail" : "residential",
             monthlyRentAmount: toNumber(row.unit_monthly_rent_amount ?? 0),
             depositAmount: toNumber(row.unit_deposit_amount ?? 0),

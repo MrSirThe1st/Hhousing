@@ -39,6 +39,7 @@ export interface CreatePropertyInput {
   ownerId: string;
   propertyType: PropertyType;
   useClass?: PropertyUseClass;
+  upperFloorCount?: number;
   yearBuilt?: number | null;
   photoUrls?: string[];
   unitTemplate?: CreatePropertyUnitTemplateInput;
@@ -59,6 +60,7 @@ export interface CreatePropertyUnitTemplateInput {
   sizeSqm?: number | null;
   amenities?: string[];
   features?: string[];
+  floors?: number[];
   unitCount?: number;
   useClass?: UnitUseClass;
 }
@@ -70,7 +72,8 @@ export interface CreatePropertyUnitGroupInput {
   depositAmount: number;
   currencyCode: string;
   sizeSqm: number;
-  floorLabel: string;
+  floorLabel?: string;
+  floorNumber?: number;
   bedroomCount?: number | null;
   bathroomCount?: number | null;
   amenities?: string[];

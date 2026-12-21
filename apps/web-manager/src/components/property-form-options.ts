@@ -18,12 +18,12 @@ export const FEATURE_OPTIONS = [
 
 export const PROPERTY_USE_CLASS_OPTIONS = [
   { value: "residential", label: "Résidentiel" },
-  { value: "mixed_use", label: "Mixte (commerce en rez-de-chaussée)" }
+  { value: "mixed_use", label: "Mixte (logements et commerces)" }
 ] as const;
 
 export const UNIT_USE_CLASS_OPTIONS = [
   { value: "residential", label: "Résidentiel" },
-  { value: "retail", label: "Commerce (rez-de-chaussée)" }
+  { value: "retail", label: "Commerce" }
 ] as const;
 
 export type PropertyUseClass = (typeof PROPERTY_USE_CLASS_OPTIONS)[number]["value"];

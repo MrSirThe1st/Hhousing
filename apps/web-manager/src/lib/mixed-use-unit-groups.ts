@@ -1,16 +1,27 @@
 import type { CreatePropertyUnitGroupInput } from "@hhousing/api-contracts";
 
+export function highestAssignedFloor(units: ReadonlyArray<{ floorNumber?: number | null }>): number {
+  return units.reduce((highest, unit) => Math.max(highest, unit.floorNumber ?? 0), 0);
+}
+
+export function floorName(floor: number | null | undefined): string {
+  if (floor == null) return "Étage non renseigné";
+  return floor === 0 ? "Rez-de-chaussée" : floor === 1 ? "1er étage" : `${floor}e étage`;
+}
+
 export type MixedUseUnitUseClass = "residential" | "retail";
 
 export interface MixedUseUnitGroupFormState {
   id: string;
+  groupName?: string;
   useClass: MixedUseUnitUseClass;
   unitCount: string;
   monthlyRentAmount: string;
   depositAmount: string;
   currencyCode: string;
   sizeSqm: string;
-  floorLabel: string;
+  floors: number[];
+  floorsEdited?: boolean;
   bedroomCount: string;
   bathroomCount: string;
   amenities: string[];
@@ -25,6 +36,7 @@ export interface MixedUseGeneratedUnitPreview {
   currencyCode: string;
   sizeSqm: number;
   floorLabel: string;
+  floorNumber?: number;
   bedroomCount: number | null;
   bathroomCount: number | null;
   amenities: string[];
@@ -51,7 +63,7 @@ export function createEmptyMixedUseGroup(
     depositAmount: "",
     currencyCode: "CDF",
     sizeSqm: "",
-    floorLabel: useClass === "retail" ? "RDC" : `Etage ${sequence}`,
+    floors: [useClass === "retail" ? 0 : 1],
     bedroomCount: "",
     bathroomCount: "",
     amenities: [],
@@ -98,14 +110,14 @@ function parseOptionalNumber(value: string): number | null | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function validateGroup(group: MixedUseUnitGroupFormState, categoryLabel: string, index: number): string | null {
+export function validateGroup(group: MixedUseUnitGroupFormState, categoryLabel: string, index: number): string | null {
   const groupLabel = `${categoryLabel} ${index + 1}`;
   const unitCount = Number(group.unitCount);
   if (!Number.isInteger(unitCount) || unitCount < 1) {
     return `${groupLabel} : le nombre d'unités doit être un entier positif.`;
   }
 
-  if (!group.floorLabel.trim()) {
+  if (!group.floors.length || new Set(group.floors).size !== group.floors.length) {
     return `${groupLabel} : indiquez l'étage.`;
   }
 
@@ -116,7 +128,7 @@ function validateGroup(group: MixedUseUnitGroupFormState, categoryLabel: string,
 
   const depositAmount = parseRequiredNonNegativeNumber(group.depositAmount);
   if (depositAmount === null) {
-    return `${groupLabel} : la caution doit être un nombre supérieur ou égal à zéro.`;
+    return `${groupLabel} : le dépôt de garantie doit être un nombre supérieur ou égal à zéro.`;
   }
 
   if (!group.currencyCode.trim()) {
@@ -168,7 +180,7 @@ export function validateMixedUseGroups(
   }
 
   const totalUnits = [...residentialGroups, ...commercialGroups].reduce(
-    (sum, group) => sum + Number(group.unitCount),
+    (sum, group) => sum + Number(group.unitCount) * group.floors.length,
     0
   );
   if (totalUnits > 200) {
@@ -182,7 +194,7 @@ export function toCreatePropertyUnitGroups(
   residentialGroups: MixedUseUnitGroupFormState[],
   commercialGroups: MixedUseUnitGroupFormState[]
 ): CreatePropertyUnitGroupInput[] {
-  return [...residentialGroups, ...commercialGroups].map((group) => {
+  return [...residentialGroups, ...commercialGroups].flatMap((group) => group.floors.map((floorNumber) => {
     const bedroomCount = group.useClass === "residential" ? parseOptionalNumber(group.bedroomCount) : null;
     const bathroomCount = group.useClass === "residential" ? parseOptionalNumber(group.bathroomCount) : null;
 
@@ -193,13 +205,13 @@ export function toCreatePropertyUnitGroups(
       depositAmount: Number(group.depositAmount),
       currencyCode: group.currencyCode.trim().toUpperCase(),
       sizeSqm: Number(group.sizeSqm),
-      floorLabel: group.floorLabel.trim(),
+      floorNumber,
       bedroomCount: bedroomCount === undefined ? null : bedroomCount,
       bathroomCount: bathroomCount === undefined ? null : bathroomCount,
       amenities: group.useClass === "residential" ? group.amenities : [],
       features: group.useClass === "residential" ? group.features : []
     };
-  });
+  }));
 }
 
 export function expandMixedUseUnitGroups(
@@ -209,20 +221,23 @@ export function expandMixedUseUnitGroups(
   const units: MixedUseGeneratedUnitPreview[] = [];
 
   for (const group of groups) {
-    const floorLabel = group.floorLabel.trim();
-    const counterKey = `${group.useClass}:${floorLabel.toLowerCase()}`;
+    const floorLabel = group.floorNumber == null ? group.floorLabel?.trim() ?? "" : floorName(group.floorNumber);
+    const counterKey = group.floorNumber == null ? `${group.useClass}:${floorLabel.toLowerCase()}` : group.useClass;
 
     for (let index = 0; index < group.unitCount; index += 1) {
       const sequenceOnFloor = (counters.get(counterKey) ?? 0) + 1;
       counters.set(counterKey, sequenceOnFloor);
       units.push({
-        unitNumber: buildMixedUseUnitNumber(floorLabel, group.useClass, sequenceOnFloor),
+        unitNumber: group.floorNumber == null
+          ? buildMixedUseUnitNumber(floorLabel, group.useClass, sequenceOnFloor)
+          : `${group.useClass === "retail" ? "Commerce" : "Logement"} ${String(sequenceOnFloor).padStart(2, "0")}`,
         useClass: group.useClass,
         monthlyRentAmount: group.monthlyRentAmount,
         depositAmount: group.depositAmount,
         currencyCode: group.currencyCode.trim().toUpperCase(),
         sizeSqm: group.sizeSqm,
         floorLabel,
+        floorNumber: group.floorNumber,
         bedroomCount: group.useClass === "retail" ? null : group.bedroomCount ?? null,
         bathroomCount: group.useClass === "retail" ? null : group.bathroomCount ?? null,
         amenities: group.useClass === "retail" ? [] : group.amenities ?? [],
@@ -254,7 +269,7 @@ export function countMixedUseUnits(
   commercialGroups: MixedUseUnitGroupFormState[]
 ): number {
   return [...residentialGroups, ...commercialGroups].reduce(
-    (sum, group) => sum + (Number.isInteger(Number(group.unitCount)) ? Number(group.unitCount) : 0),
+    (sum, group) => sum + (Number.isInteger(Number(group.unitCount)) ? Number(group.unitCount) * group.floors.length : 0),
     0
   );
 }

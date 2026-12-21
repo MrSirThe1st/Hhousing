@@ -4,12 +4,13 @@ export type PropertyManagementContext = "owned" | "managed";
 
 export type PropertyType = "single_unit" | "multi_unit";
 
-/** Building use. `mixed_use` is a residential building with ground-floor retail. Not a commercial lease product. */
+/** Building use. `mixed_use` is a residential building with retail units. Not a commercial lease product. */
 export type PropertyUseClass = "residential" | "mixed_use";
 
 export type PropertyOwnerType = "organization" | "client";
 
 export interface Property {
+  upperFloorCount?: number | null;
   id: string;
   organizationId: string;
   name: string;

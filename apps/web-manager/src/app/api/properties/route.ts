@@ -65,6 +65,9 @@ export async function POST(request: Request): Promise<Response> {
 
     return jsonResponse(result.status, result.body);
   } catch (error) {
+    if (error instanceof Error && error.message === "FLOOR_SCHEMA_NOT_READY") {
+      return jsonResponse(503, { success: false, code: "SERVICE_UNAVAILABLE", error: "La gestion des étages nécessite la migration 0094." });
+    }
     await captureServerException(error, readPostHogDistinctId(request, session.userId));
     return jsonResponse(500, {
       success: false,

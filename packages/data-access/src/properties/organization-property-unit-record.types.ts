@@ -35,6 +35,7 @@ export interface CreatePropertyRecordInput {
   countryCode: string;
   ownerId: string;
   propertyType: PropertyType;
+  upperFloorCount?: number | null;
   yearBuilt: number | null;
   photoUrls: string[];
   ownerName: string;
@@ -80,6 +81,7 @@ export interface CreateUnitRecordInput {
   id: string;
   organizationId: string;
   propertyId: string;
+  floorNumber?: number | null;
   unitNumber: string;
   monthlyRentAmount: number;
   depositAmount: number;
@@ -98,6 +100,7 @@ export interface CreatePropertyWithUnitsRecordInput {
 }
 
 export interface UpdatePropertyRecordInput {
+  upperFloorCount?: number;
   id: string;
   organizationId: string;
   name: string;
@@ -120,6 +123,7 @@ export interface UpdateUnitRecordInput {
   id: string;
   organizationId: string;
   propertyId: string;
+  floorNumber?: number | null;
   unitNumber: string;
   monthlyRentAmount: number;
   currencyCode: string;

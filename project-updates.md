@@ -1894,3 +1894,35 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Implemented true client-side file upload for listing media in `/listings/new`: wizard now accepts hero/gallery files, uploads them to Supabase Storage bucket (`NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET`, default `listing-media`), and submits returned URLs in create payload.
 - Impact: Media inputs no longer require manual URL entry; upload flow is now first-class and aligned with real user behavior while preserving existing media URL persistence fields.
 - Tests: Ran `pnpm -C apps/web-user typecheck` and `pnpm -C apps/web-user build` successfully after upload integration.
+
+---
+
+## 2026-12-21
+- Change type: Frontend
+- Description: Updated property creation cards, steps, French labels and responsive live summary. Included licensed Lucide SVGs.
+- Impact: Displays unit counts and monthly potential by currency. Existing creation flow preserved.
+- Tests: Web-manager typecheck and four mixed-use unit tests passed. Reviewed isolated type and mixed-use configuration screens at 390 and 1200 px. No submission.
+
+---
+
+## 2026-12-21
+- Type: DB | API | Frontend
+- Description: Added building structure, repeated floor configurations, floor distribution and monthly currency totals. Grouped units by numeric floor and enabled separate floor and name edits.
+- Impact: Migration 0094 adds nullable properties.upper_floor_count and units.floor_number with assignment guards. No inferred backfill. Apply only after approval and restart web-manager to refresh schema detection. Structured writes require the migration.
+- Tests: Web-manager typecheck, targeted create-property and mixed-use-unit-groups tests (20), mocked data-access building-floors tests (2), and diff checks passed. Reviewed mixed-use configuration in isolated desktop and mobile previews. SQL not executed.
+
+---
+
+## 2026-12-21
+- Type: Frontend
+- Description: Replaced expanded mixed-use forms with compact group cards, optional wizard-only names, duplication, removal and a responsive draft editor.
+- Impact: Step 4 reuses existing validation and floor controls. Only confirmed edits change the preview. No persistence changes.
+- Tests: Web-manager typecheck and 20 focused creation and mixed-use tests passed. Isolated Chromium checks at 390 and 1200 px verified duplication, cancellation, multi-floor saves, deletion, invalid additions and separate currency totals.
+
+---
+
+## 2026-12-21
+- Type: DB
+- Description: Applied approved migration 0094_building_floors.sql directly in a transaction against the hosted web-manager database. Migration 0085 was already present.
+- Impact: Added nullable building and unit floor columns without backfill. Restarted local web-manager for schema discovery. No deployment.
+- Tests: Verified both nullable columns and enabled triggers after commit. No live property creation attempted.

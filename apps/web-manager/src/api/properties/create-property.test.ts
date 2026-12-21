@@ -102,6 +102,53 @@ function createTeamFunctionsRepositoryMock(permissions: string[]): TeamPermissio
 }
 
 describe("createProperty", () => {
+  const building = {
+    organizationId: "org-1", ownerId: "own-1", propertyType: "multi_unit",
+    name: "Résidence", address: "Rue Test", city: "Kolwezi", countryCode: "CD", upperFloorCount: 2
+  };
+  const template = { monthlyRentAmount: 500, depositAmount: 0, currencyCode: "USD", unitCount: 2 };
+  function submit(body: unknown, repository = createRepositoryMock()) {
+    let counter = 0;
+    return createProperty({ body, session: operatorSession }, {
+      repository, teamFunctionsRepository: createTeamFunctionsRepositoryMock([Permission.MANAGE_PROPERTIES]),
+      createId: prefix => `${prefix}-${++counter}`
+    });
+  }
+
+  it("repeats the template on selected floors including ground", async () => {
+    const { body } = await submit({ ...building, unitTemplate: { ...template, floors: [0, 2] } });
+    expect(body.success && body.data.property.upperFloorCount).toBe(2);
+    expect(body.success && body.data.units.map(unit => unit.floorNumber)).toEqual([0, 0, 2, 2]);
+  });
+
+  it.each([[], [0, 0], [-1], [1.5], [3]])("rejects an invalid level selection %j", async (...floors) => {
+    const repository = createRepositoryMock();
+    const result = await submit({ ...building, unitTemplate: { ...template, floors } }, repository);
+    expect(result.status).toBe(400);
+    expect(repository.createPropertyWithUnits).not.toHaveBeenCalled();
+  });
+
+  it("caps generated units after multiplication", async () => {
+    expect((await submit({ ...building, unitTemplate: { ...template, unitCount: 101, floors: [0, 1] } })).status).toBe(400);
+  });
+
+  it("keeps a single property independent of building structure", async () => {
+    const { body } = await submit({ ...building, upperFloorCount: undefined, propertyType: "single_unit",
+      unitTemplate: { ...template, unitCount: 1 } });
+    expect(body.success && body.data.units.map(unit => unit.floorNumber)).toEqual([undefined]);
+  });
+
+  it("accepts retail upstairs and housing downstairs but rejects unknown floors", async () => {
+    const unitTemplates = [
+      { ...template, useClass: "residential", sizeSqm: 40, floorNumber: 0 },
+      { ...template, useClass: "retail", sizeSqm: 60, floorNumber: 2 }
+    ];
+    const body = { ...building, useClass: "mixed_use", unitTemplates };
+    const result = await submit(body);
+    expect(result.body.success && result.body.data.units.map(unit => unit.floorNumber)).toEqual([0, 0, 2, 2]);
+    expect((await submit({ ...body, upperFloorCount: 1 })).status).toBe(400);
+  });
+
   it("creates a multi-unit property and shared unit records in one call", async () => {
     const repository = createRepositoryMock();
     let counter = 0;
