@@ -9,7 +9,6 @@ export interface CreateOwnerInvitationOutput {
   ownerId: string;
   email: string;
   expiresAtIso: string;
-  activationLink: string;
 }
 
 export interface OwnerInvitationPreview {

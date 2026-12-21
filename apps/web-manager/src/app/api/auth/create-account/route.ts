@@ -131,7 +131,7 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
     }
-  } else if (brandResolution.code === "host_not_allowed" || brandResolution.code === "brand_inactive") {
+  } else {
     return new Response(
       JSON.stringify({
         success: false,
@@ -142,7 +142,6 @@ export async function POST(request: Request): Promise<Response> {
       { status: 403, headers: { "Content-Type": "application/json" } }
     );
   }
-  // repository_unavailable / hostname_missing → allow interim Haraka self-serve
 
   let input: unknown;
   try {
@@ -195,7 +194,7 @@ export async function POST(request: Request): Promise<Response> {
         brandId: resellerAttribution.brand.id,
         resellerId: resellerAttribution.reseller.id,
         adminUserId: userId,
-        adminRole: "property_manager",
+        adminRole: "operator",
         canOwnProperties,
         contactEmail: user.email ?? null,
         packageId: defaultPackage.id
@@ -228,7 +227,7 @@ export async function POST(request: Request): Promise<Response> {
       platformExperience: parsed.data.platformExperience,
       membershipId: randomUUID(),
       userId,
-      role: "property_manager",
+      role: "operator",
       canOwnProperties: true
     });
 

@@ -51,6 +51,8 @@ interface OrganizationRow extends QueryResultRow {
   reseller_id?: string | null;
   org_kind?: string | null;
   reporting_currency?: string | null;
+  principal_user_id?: string | null;
+  verification_status?: string | null;
 }
 
 interface PropertyRow extends QueryResultRow {
@@ -345,11 +347,13 @@ function mapOrganization(row: OrganizationRow): Organization {
     brandId: row.brand_id ?? undefined,
     resellerId: row.reseller_id ?? null,
     orgKind: (row.org_kind as OrganizationKind | null) ?? "customer",
-    reportingCurrency: row.reporting_currency?.trim() || "USD"
+    reportingCurrency: row.reporting_currency?.trim() || "USD",
+    principalUserId: row.principal_user_id ?? null,
+    verificationStatus: row.verification_status === "verified" ? "verified" : "unverified"
   };
 }
 
-const ORGANIZATION_SELECT = `id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind, reporting_currency`;
+const ORGANIZATION_SELECT = `id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, org_kind, reporting_currency, principal_user_id, verification_status`;
 
 function propertyUseClassSelect(schema: PropertyStorageSchema, qualified = "use_class"): string {
   return schema.hasPropertyUseClass ? qualified : "'residential'::text as use_class";
@@ -480,14 +484,43 @@ export function createPostgresOrganizationPropertyUnitRepository(
         throw new Error("ORGANIZATION_ALREADY_EXISTS");
       }
 
-      const result = await client.query<OrganizationRow>(
-        `insert into organizations (id, name)
-         values ($1, $2)
-         returning ${ORGANIZATION_SELECT}`,
-        [input.id, input.name]
-      );
+      const transactional = client as DatabaseQueryable & {
+        connect?: () => Promise<{ query: DatabaseQueryable["query"]; release: () => void }>;
+      };
+      const tx = typeof transactional.connect === "function"
+        ? await transactional.connect()
+        : client;
 
-      return mapOrganization(result.rows[0]);
+      try {
+        if (tx !== client) {
+          await tx.query("begin");
+        }
+        const result = await tx.query<OrganizationRow>(
+          `insert into organizations (id, name, principal_user_id)
+           values ($1, $2, $3)
+           returning ${ORGANIZATION_SELECT}`,
+          [input.id, input.name, input.principalUserId]
+        );
+        await tx.query(
+          `insert into organization_memberships (
+             id, organization_id, user_id, role, status, can_own_properties
+           ) values ($1, $2, $3, 'operator', 'active', true)`,
+          [input.membershipId, input.id, input.principalUserId]
+        );
+        if (tx !== client) {
+          await tx.query("commit");
+        }
+        return mapOrganization(result.rows[0]);
+      } catch (error) {
+        if (tx !== client) {
+          await tx.query("rollback");
+        }
+        throw error;
+      } finally {
+        if (tx !== client && "release" in tx && typeof tx.release === "function") {
+          tx.release();
+        }
+      }
     },
     async getOrganizationById(organizationId: string): Promise<Organization | null> {
       const result = await client.query<OrganizationRow>(
@@ -570,6 +603,44 @@ export function createPostgresOrganizationPropertyUnitRepository(
         [input.id, input.platformExperience]
       );
 
+      return result.rows[0] ? mapOrganization(result.rows[0]) : null;
+    },
+    async transferOrganizationPrincipal(
+      organizationId: string,
+      nextPrincipalUserId: string
+    ): Promise<Organization | null> {
+      const membership = await client.query<{ id: string }>(
+        `select id
+         from organization_memberships
+         where organization_id = $1
+           and user_id = $2
+           and role = 'operator'
+           and status = 'active'
+         limit 1`,
+        [organizationId, nextPrincipalUserId]
+      );
+      if (!membership.rows[0]) {
+        throw new Error("ORGANIZATION_PRINCIPAL_MEMBERSHIP_INVALID");
+      }
+
+      const organization = await client.query<{ org_kind: string | null }>(
+        `select org_kind from organizations where id = $1 limit 1`,
+        [organizationId]
+      );
+      if (
+        organization.rows[0]?.org_kind === "platform_operating"
+        || organization.rows[0]?.org_kind === "reseller_operating"
+      ) {
+        throw new Error("OFFICIAL_ORGANIZATION_PRINCIPAL_TRANSFER_DENIED");
+      }
+
+      const result = await client.query<OrganizationRow>(
+        `update organizations
+         set principal_user_id = $2
+         where id = $1
+         returning ${ORGANIZATION_SELECT}`,
+        [organizationId, nextPrincipalUserId]
+      );
       return result.rows[0] ? mapOrganization(result.rows[0]) : null;
     },
     async createOwner(input: CreateOwnerRecordInput): Promise<Owner> {

@@ -143,7 +143,7 @@ describe("DashboardLayout", () => {
   it("renders dashboard shell for operators", async () => {
     getServerAuthSessionMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -161,7 +161,7 @@ describe("DashboardLayout", () => {
   it("renders dashboard shell for individual operators", async () => {
     getServerAuthSessionMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []

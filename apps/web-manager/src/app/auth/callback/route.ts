@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 import { DESKTOP_AUTH_COOKIE_NAME } from "../../../lib/desktop-auth/constants";
 import { resolveAuthenticatedAppPath } from "../../../lib/desktop-auth/destination";
+import { readHostnameFromRequest } from "../../../lib/maintenance/read-maintenance-edge";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const requestUrl = new URL(request.url);
@@ -30,7 +31,11 @@ export async function GET(request: Request): Promise<NextResponse> {
       } = await supabase.auth.getUser();
 
       if (user) {
-        const destination = await resolveAuthenticatedAppPath(supabase, user.id);
+        const destination = await resolveAuthenticatedAppPath(
+          supabase,
+          user.id,
+          readHostnameFromRequest(request)
+        );
         return NextResponse.redirect(`${origin}${destination}`);
       }
     }

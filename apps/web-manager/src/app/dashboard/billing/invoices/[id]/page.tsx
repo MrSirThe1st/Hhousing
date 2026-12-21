@@ -20,7 +20,7 @@ export default async function DashboardBillingInvoiceDetailPage({
   params: Promise<{ id: string }>;
 }): Promise<React.ReactElement> {
   const { id } = await params;
-  const { session } = await requireDashboardSectionAccess("billing");
+  const { session, access } = await requireDashboardSectionAccess("billing");
   const repo = createPlatformBillingRepositoryFromEnv(process.env);
   const paymentConfig = readSaasBillingPaymentConfig(process.env);
   const invoice = await repo.getInvoiceById(id);
@@ -110,7 +110,7 @@ export default async function DashboardBillingInvoiceDetailPage({
           >
             Télécharger PDF
           </a>
-          {invoice.status === "issued" ? (
+          {access.billingWritable && invoice.status === "issued" ? (
             <Link
               href="/dashboard/billing/payments"
               className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
@@ -120,7 +120,7 @@ export default async function DashboardBillingInvoiceDetailPage({
           ) : null}
         </div>
 
-        {invoice.status === "issued" ? (
+        {access.billingWritable && invoice.status === "issued" ? (
           <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
             <p className="mb-3 text-sm font-medium text-[#010a19] dark:text-white">
               Après paiement Mobile Money

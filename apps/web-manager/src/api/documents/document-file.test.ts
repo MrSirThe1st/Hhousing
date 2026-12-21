@@ -36,9 +36,9 @@ describe("resolveOperatorDocumentFile", () => {
       success: true,
       data: {
         userId: "user_1",
-        role: "landlord",
+        role: "operator",
         organizationId: "org_1",
-        memberships: [{ id: "mem_1", organizationId: "org_1", role: "landlord" }]
+        memberships: [{ id: "mem_1", organizationId: "org_1", role: "operator" }]
       }
     });
     requirePermissionMock.mockResolvedValue({ success: true, data: {} });
@@ -85,7 +85,7 @@ describe("resolveOperatorDocumentFile", () => {
     const result = await resolveOperatorDocumentFile(
       {
         documentId: "doc_other",
-        session: { role: "landlord" } as never,
+        session: { role: "operator" } as never,
         scopedPortfolio: scopedPortfolio as never
       },
       {
@@ -106,7 +106,7 @@ describe("resolveOperatorDocumentFile", () => {
     const result = await resolveOperatorDocumentFile(
       {
         documentId: "doc_1",
-        session: { role: "landlord" } as never,
+        session: { role: "operator" } as never,
         scopedPortfolio: scopedPortfolio as never
       },
       {
@@ -142,7 +142,7 @@ describe("resolveOperatorDocumentFile", () => {
     const result = await resolveOperatorDocumentFile(
       {
         documentId: "doc_1",
-        session: { role: "landlord" } as never,
+        session: { role: "operator" } as never,
         scopedPortfolio: scopedPortfolio as never
       },
       {

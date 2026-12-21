@@ -76,9 +76,9 @@ describe("/api/tenants/[id]", () => {
   it("returns unassigned tenant detail even when not yet in scoped portfolio", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
-      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
     });
 
     getScopedPortfolioDataMock.mockResolvedValue({
@@ -134,9 +134,9 @@ describe("/api/tenants/[id]", () => {
   it("returns tenant detail for operators", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
-      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
     });
 
     getTenantByIdMock.mockResolvedValue({
@@ -162,9 +162,9 @@ describe("/api/tenants/[id]", () => {
   it("returns 404 for cross-org tenant id (NHO-42)", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_a",
-      memberships: [{ id: "membership-1", organizationId: "org_a", role: "property_manager" }]
+      memberships: [{ id: "membership-1", organizationId: "org_a", role: "operator" }]
     });
 
     getTenantByIdMock.mockResolvedValue(null);
@@ -184,9 +184,9 @@ describe("/api/tenants/[id]", () => {
   it("rejects invalid patch payload", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
-      memberships: [{ id: "membership-1", organizationId: "org-1", role: "property_manager" }]
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
     });
 
     const response = await PATCH(

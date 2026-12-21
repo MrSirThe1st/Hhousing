@@ -7,7 +7,6 @@ import {
 import {
   buildLeaseMoveOutView,
   createLeaseMoveOut,
-  lazyApplyDueMoveOutsForLease
 } from "../../../../../api/leases/move-out";
 import { requirePermission } from "../../../../../api/organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
@@ -71,10 +70,8 @@ export async function GET(
     return jsonResponse(404, { success: false, code: "NOT_FOUND", error: "Lease not found" });
   }
 
-  await lazyApplyDueMoveOutsForLease(lease, repository, moveOutLedgerDeps(access.data.userId));
-  const refreshedLease = await repository.getLeaseById(id, access.data.organizationId);
   const data: GetLeaseMoveOutOutput = await buildLeaseMoveOutView(
-    refreshedLease ?? lease,
+    lease,
     repository,
     paymentRepository,
     createFinanceLedgerRepo()

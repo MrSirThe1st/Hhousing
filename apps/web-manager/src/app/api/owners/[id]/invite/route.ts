@@ -7,6 +7,7 @@ import { createOwnerInvitationEmailSenderFromEnv } from "../../../../../lib/emai
 import {
   createId,
   createRepositoryFromEnv,
+  createTeamFunctionsRepo,
   jsonResponse,
   parseJsonBody
 } from "../../../shared";
@@ -63,7 +64,8 @@ export async function POST(
       inviteLinkBaseUrl:
         process.env.OWNER_PORTAL_INVITE_URL_BASE?.trim() ||
         "http://localhost:3001/owner-invite",
-      sendInvitationEmail: createOwnerInvitationEmailSenderFromEnv()
+      sendInvitationEmail: createOwnerInvitationEmailSenderFromEnv(),
+      teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );
 

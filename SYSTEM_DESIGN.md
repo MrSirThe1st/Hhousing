@@ -71,7 +71,7 @@ Four kinds of people use it, on purpose-built surfaces:
 | Person | Surface | What they are allowed to do |
 |---|---|---|
 | **Tenant** | Expo mobile app (`apps/mobile-tenant`) | See their own lease, pay rent (when enabled), view building services. Never the operator web app. |
-| **Landlord / property manager** | Next.js web app (`apps/web-manager`) | Operate properties, units, tenants, leases, invoices, maintenance, documents, team. |
+| **Operator** | Next.js web app (`apps/web-manager`) | Operate properties, units, tenants, leases, invoices, maintenance, documents, team according to principal status and assigned functions. |
 | **Property owner (investor)** | `/owner-portal` inside the same web app | Read-only performance: occupancy, income, statements. Cannot operate. |
 | **Platform admin** | `/admin` inside the same web app | Cross-organization SaaS ops: users, orgs, suspend, billing. Not a separate deploy. |
 
@@ -308,14 +308,14 @@ These are different systems. Confusing them is the most common junior design err
 
 ### Choice: roles live in the database, not in JWT `user_metadata`
 
-Supabase lets you stuff a role into `user_metadata`. That metadata is **user-editable** in some flows and can appear in `auth.jwt()`. Using it for authorization would let a tenant claim `landlord`.
+Supabase lets you stuff a role into `user_metadata`. That metadata is **user-editable** in some flows and can appear in `auth.jwt()`. Using it for authorization would let a tenant claim `operator`.
 
 This app’s rule (also a Supabase security best practice):
 
 - Identity: `auth.users.id`
 - Org role: `organization_memberships`
 - Platform admin: `platform_admins`
-- Team permissions: application-level functions (`LEASING_AGENT`, `ACCOUNTANT`, …) **on top of** the DB role `property_manager`, not new DB roles for every job title
+- Team permissions: application-level functions (`LEASING_AGENT`, `ACCOUNTANT`, …) **on top of** the DB role `operator`, not new DB roles for every job title
 
 Session resolution is centralized in `apps/web-manager/src/auth/resolve-session.ts`:
 

@@ -58,7 +58,7 @@ describe("POST /api/properties", () => {
 
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: false },
       memberships: []

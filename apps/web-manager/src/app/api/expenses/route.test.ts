@@ -53,7 +53,7 @@ describe("/api/expenses", () => {
     vi.clearAllMocks();
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

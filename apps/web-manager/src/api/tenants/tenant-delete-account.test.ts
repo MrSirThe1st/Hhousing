@@ -39,11 +39,11 @@ describe("tenant-delete-account", () => {
     const active = makeTenant();
     const pending = makeTenant({
       accountStatus: "pending_deletion",
-      deletionRequestedAtIso: "2026-08-03T00:00:00.000Z"
+      deletionRequestedAtIso: new Date().toISOString()
     });
 
     const tenantRepository = {
-      getTenantByAuthUserId: vi.fn().mockResolvedValue(active),
+      getTenantByAuthUserIdAndOrganization: vi.fn().mockResolvedValue(active),
       requestTenantAccountDeletion: vi.fn().mockResolvedValue(pending)
     } as unknown as TenantLeaseRepository;
 
@@ -85,7 +85,7 @@ describe("tenant-delete-account", () => {
     const active = makeTenant();
 
     const tenantRepository = {
-      getTenantByAuthUserId: vi.fn().mockResolvedValue(pending),
+      getTenantByAuthUserIdAndOrganization: vi.fn().mockResolvedValue(pending),
       cancelTenantAccountDeletion: vi.fn().mockResolvedValue(active)
     } as unknown as TenantLeaseRepository;
 
@@ -125,7 +125,8 @@ describe("tenant-delete-account", () => {
     } as unknown as TenantLeaseRepository;
 
     const authRepository = {
-      deleteMembershipsByUserId: vi.fn().mockResolvedValue(1)
+      deleteTenantMembership: vi.fn().mockResolvedValue(1),
+      listMembershipsByUserId: vi.fn().mockResolvedValue([])
     } as unknown as AuthRepository;
 
     const deleteSupabaseUser = vi.fn().mockResolvedValue(undefined);
@@ -137,12 +138,14 @@ describe("tenant-delete-account", () => {
       hashSalt: "test-salt",
       now: new Date("2026-08-03T00:00:00.000Z"),
       deleteSupabaseUser,
-      notify
+      notify,
+      canDeleteAuthUser: vi.fn().mockResolvedValue(true)
     });
 
     expect(result.finalized).toBe(1);
     expect(deleteSupabaseUser).toHaveBeenCalledWith("auth-1");
-    expect(authRepository.deleteMembershipsByUserId).toHaveBeenCalledWith("auth-1");
+    expect(authRepository.deleteTenantMembership).toHaveBeenCalledWith("auth-1", "org-1");
+    expect(authRepository.listMembershipsByUserId).toHaveBeenCalledWith("auth-1");
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: "completed",
@@ -150,6 +153,115 @@ describe("tenant-delete-account", () => {
       })
     );
     expect(hashIdentityValue("amina@example.com", "test-salt")).toHaveLength(64);
+  });
+
+  it("keeps the Auth user when an operator membership remains after tenant deletion", async () => {
+    const due = makeTenant({
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: "2026-07-01T00:00:00.000Z"
+    });
+
+    const tenantRepository = {
+      listTenantsNeedingDeletionReminder: vi.fn().mockResolvedValue([]),
+      listTenantsPendingFinalization: vi.fn().mockResolvedValue([due]),
+      finalizeTenantAccountDeletion: vi.fn().mockResolvedValue({
+        authUserId: "auth-1",
+        phoneNormalized: "243900000001"
+      }),
+      markTenantDeletionReminderSent: vi.fn()
+    } as unknown as TenantLeaseRepository;
+
+    const authRepository = {
+      deleteTenantMembership: vi.fn().mockResolvedValue(1),
+      listMembershipsByUserId: vi.fn().mockResolvedValue([
+        { id: "mem-op", organizationId: "org-2", role: "operator", status: "active" }
+      ])
+    } as unknown as AuthRepository;
+
+    const deleteSupabaseUser = vi.fn().mockResolvedValue(undefined);
+
+    const result = await finalizeTenantAccountDeletions({
+      tenantRepository,
+      authRepository,
+      hashSalt: "test-salt",
+      now: new Date("2026-08-03T00:00:00.000Z"),
+      deleteSupabaseUser
+    });
+
+    expect(result.finalized).toBe(1);
+    expect(authRepository.deleteTenantMembership).toHaveBeenCalledWith("auth-1", "org-1");
+    expect(deleteSupabaseUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Auth user when a platform or reseller administrator assignment remains", async () => {
+    const due = makeTenant({
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: "2026-07-01T00:00:00.000Z"
+    });
+
+    const tenantRepository = {
+      listTenantsNeedingDeletionReminder: vi.fn().mockResolvedValue([]),
+      listTenantsPendingFinalization: vi.fn().mockResolvedValue([due]),
+      finalizeTenantAccountDeletion: vi.fn().mockResolvedValue({
+        authUserId: "auth-1",
+        phoneNormalized: "243900000001"
+      }),
+      markTenantDeletionReminderSent: vi.fn()
+    } as unknown as TenantLeaseRepository;
+
+    const authRepository = {
+      deleteTenantMembership: vi.fn().mockResolvedValue(1),
+      listMembershipsByUserId: vi.fn().mockResolvedValue([])
+    } as unknown as AuthRepository;
+
+    const deleteSupabaseUser = vi.fn().mockResolvedValue(undefined);
+
+    const result = await finalizeTenantAccountDeletions({
+      tenantRepository,
+      authRepository,
+      hashSalt: "test-salt",
+      now: new Date("2026-08-03T00:00:00.000Z"),
+      deleteSupabaseUser,
+      canDeleteAuthUser: vi.fn().mockResolvedValue(false)
+    });
+
+    expect(result.finalized).toBe(1);
+    expect(deleteSupabaseUser).not.toHaveBeenCalled();
+  });
+
+  it("does not delete Auth when the protection callback is omitted", async () => {
+    const due = makeTenant({
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: "2026-07-01T00:00:00.000Z"
+    });
+
+    const tenantRepository = {
+      listTenantsNeedingDeletionReminder: vi.fn().mockResolvedValue([]),
+      listTenantsPendingFinalization: vi.fn().mockResolvedValue([due]),
+      finalizeTenantAccountDeletion: vi.fn().mockResolvedValue({
+        authUserId: "auth-1",
+        phoneNormalized: "243900000001"
+      }),
+      markTenantDeletionReminderSent: vi.fn()
+    } as unknown as TenantLeaseRepository;
+
+    const authRepository = {
+      deleteTenantMembership: vi.fn().mockResolvedValue(1),
+      listMembershipsByUserId: vi.fn().mockResolvedValue([])
+    } as unknown as AuthRepository;
+
+    const deleteSupabaseUser = vi.fn().mockResolvedValue(undefined);
+
+    const result = await finalizeTenantAccountDeletions({
+      tenantRepository,
+      authRepository,
+      hashSalt: "test-salt",
+      now: new Date("2026-08-03T00:00:00.000Z"),
+      deleteSupabaseUser
+    });
+
+    expect(result.finalized).toBe(1);
+    expect(deleteSupabaseUser).not.toHaveBeenCalled();
   });
 
   it("computes scheduled deletion date from grace days", () => {

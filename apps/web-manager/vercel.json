@@ -15,6 +15,10 @@
     {
       "path": "/api/internal/tenants/finalize-account-deletions",
       "schedule": "20 3 * * *"
+    },
+    {
+      "path": "/api/internal/move-outs/apply-due",
+      "schedule": "25 3 * * *"
     }
   ]
 }

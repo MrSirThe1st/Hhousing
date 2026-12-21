@@ -34,6 +34,9 @@ interface OrganizationRow extends QueryResultRow {
   platform_experience: "entreprise" | "individual";
   brand_id?: string | null;
   reseller_id?: string | null;
+  principal_user_id?: string | null;
+  org_kind?: string | null;
+  verification_status?: string | null;
 }
 
 interface OrganizationMembershipRow extends QueryResultRow {
@@ -98,7 +101,10 @@ function mapOrganization(row: OrganizationRow): Organization {
     state: row.state,
     zipCode: row.zip_code,
     brandId: row.brand_id ?? undefined,
-    resellerId: row.reseller_id ?? null
+    resellerId: row.reseller_id ?? null,
+    principalUserId: row.principal_user_id ?? null,
+    orgKind: (row.org_kind as Organization["orgKind"]) ?? "customer",
+    verificationStatus: row.verification_status === "verified" ? "verified" : "unverified"
   };
 }
 
@@ -343,6 +349,27 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
       return result.rowCount ?? 0;
     },
 
+    async deleteTenantMembershipsByUserId(userId: string): Promise<number> {
+      const result = await pool.query(
+        `delete from organization_memberships
+         where user_id = $1
+           and role = 'tenant'`,
+        [userId]
+      );
+      return result.rowCount ?? 0;
+    },
+
+    async deleteTenantMembership(userId: string, organizationId: string): Promise<number> {
+      const result = await pool.query(
+        `delete from organization_memberships
+         where user_id = $1
+           and organization_id = $2
+           and role = 'tenant'`,
+        [userId, organizationId]
+      );
+      return result.rowCount ?? 0;
+    },
+
     async listTeamMemberInvitationsByOrganization(organizationId: string): Promise<TeamMemberInvitation[]> {
       const result = await pool.query<TeamMemberInvitationRow>(
         `select
@@ -473,10 +500,10 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
         }
 
         const organizationResult = await client.query<OrganizationRow>(
-          `insert into organizations (id, name, platform_experience)
-           values ($1, $2, $3)
-           returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id`,
-          [input.organizationId, input.organizationName, input.platformExperience]
+          `insert into organizations (id, name, platform_experience, principal_user_id)
+           values ($1, $2, $3, $4)
+           returning id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url, address, email_signature, status, created_at, registration_number, vat_number, capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id, principal_user_id`,
+          [input.organizationId, input.organizationName, input.platformExperience, input.userId]
         );
 
         const membership = await createMembership(client, input);

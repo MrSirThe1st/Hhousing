@@ -52,7 +52,7 @@ function makeProvisioningRow(overrides: Record<string, unknown> = {}) {
     package_id: SYNTHETIC_PACKAGE_ID,
     contact_email: "admin@example.invalid",
     contact_name: null,
-    admin_role: "property_manager",
+    admin_role: "operator",
     notes: null,
     status: "requested",
     organization_id: null,

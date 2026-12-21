@@ -1,10 +1,8 @@
 import { cache } from "react";
 import { Permission, type AuthSession, type MembershipAuthSession } from "@hhousing/api-contracts";
-import {
-  createAuthRepositoryFromEnv,
-  createTeamFunctionsRepositoryFromEnv
-} from "@hhousing/data-access";
+import { createTeamFunctionsRepositoryFromEnv } from "@hhousing/data-access";
 import { redirect } from "next/navigation";
+import { isAccountOwner } from "./operator-context";
 import { getServerAuthSession } from "./session";
 
 export type DashboardSection =
@@ -77,6 +75,16 @@ function getAccessFromPermissions(permissions: string[], isAccountOwner: boolean
   const manageOrganization =
     isAccountOwner || hasPermission(permissions, Permission.MANAGE_ORG) || hasPermission(permissions, Permission.MANAGE_TEAM);
 
+  const operations =
+    isAccountOwner ||
+    hasPermission(permissions, Permission.VIEW_PROPERTIES) ||
+    hasPermission(permissions, Permission.MANAGE_PROPERTIES) ||
+    hasPermission(permissions, Permission.VIEW_TENANTS) ||
+    hasPermission(permissions, Permission.MANAGE_TENANTS) ||
+    hasPermission(permissions, Permission.VIEW_LEASE) ||
+    hasPermission(permissions, Permission.CREATE_LEASE) ||
+    hasPermission(permissions, Permission.EDIT_LEASE);
+
   const operationsWritable =
     isAccountOwner ||
     hasPermission(permissions, Permission.MANAGE_PROPERTIES) ||
@@ -84,9 +92,23 @@ function getAccessFromPermissions(permissions: string[], isAccountOwner: boolean
     hasPermission(permissions, Permission.CREATE_LEASE) ||
     hasPermission(permissions, Permission.EDIT_LEASE);
 
+  const finances =
+    isAccountOwner ||
+    hasPermission(permissions, Permission.VIEW_PAYMENTS);
+
   const financesWritable =
     isAccountOwner ||
     hasPermission(permissions, Permission.RECORD_PAYMENT);
+
+  const services =
+    isAccountOwner ||
+    hasPermission(permissions, Permission.VIEW_MAINTENANCE) ||
+    hasPermission(permissions, Permission.MANAGE_MAINTENANCE) ||
+    hasPermission(permissions, Permission.UPDATE_MAINTENANCE_STATUS) ||
+    hasPermission(permissions, Permission.VIEW_DOCUMENTS) ||
+    hasPermission(permissions, Permission.UPLOAD_DOCUMENTS) ||
+    hasPermission(permissions, Permission.MESSAGE_TENANTS) ||
+    hasPermission(permissions, Permission.ASSIGN_VENDORS);
 
   const servicesWritable =
     isAccountOwner ||
@@ -105,10 +127,10 @@ function getAccessFromPermissions(permissions: string[], isAccountOwner: boolean
 
   return {
     dashboard: isOperator,
-    operations: isOperator,
-    finances: isOperator,
-    services: isOperator,
-    organization: isOperator,
+    operations,
+    finances,
+    services,
+    organization: manageOrganization,
     audit: isAccountOwner,
     billing,
     manageOrganization,
@@ -131,20 +153,15 @@ export const resolveDashboardAccess = cache(async function resolveDashboardAcces
     return getEmptyAccess();
   }
 
-  const authRepository = createAuthRepositoryFromEnv(process.env);
-  const organizationMemberships = await authRepository.listMembershipsByOrganization(session.organizationId);
-  const operatorMemberships = organizationMemberships
-    .filter((membership) => membership.role === "landlord" || membership.role === "property_manager")
-    .sort((left, right) => new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime());
-  const isAccountOwner = operatorMemberships[0]?.userId === session.userId;
+  const isPrincipal = await isAccountOwner(session);
 
-  if (session.role !== "landlord" && session.role !== "property_manager") {
+  if (session.role !== "operator") {
     return getEmptyAccess();
   }
 
   const currentMembership = session.memberships.find((item) => item.organizationId === session.organizationId);
   if (!currentMembership) {
-    return isAccountOwner ? getFullOperatorAccess(true) : getEmptyAccess();
+    return isPrincipal ? getFullOperatorAccess(true) : getEmptyAccess();
   }
 
   const teamFunctionsRepository = createTeamFunctionsRepositoryFromEnv(process.env);
@@ -156,14 +173,15 @@ export const resolveDashboardAccess = cache(async function resolveDashboardAcces
     if (maybeCode !== "42P01") {
       throw error;
     }
+    return getEmptyAccess();
   }
 
   if (functions.length === 0) {
-    return isAccountOwner ? getFullOperatorAccess(true) : getEmptyAccess();
+    return isPrincipal ? getFullOperatorAccess(true) : getEmptyAccess();
   }
 
   const mergedPermissions = functions.flatMap((teamFunction) => teamFunction.permissions);
-  return getAccessFromPermissions(mergedPermissions, isAccountOwner);
+  return getAccessFromPermissions(mergedPermissions, isPrincipal);
 });
 
 export async function requireDashboardSectionAccess(section: DashboardSection): Promise<{

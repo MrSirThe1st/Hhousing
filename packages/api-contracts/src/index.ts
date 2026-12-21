@@ -11,8 +11,8 @@ export type {
   ListOrganizationMembersOutput,
   ListTeamMemberInvitationsOutput,
   TeamInviteRole,
-  InvitePropertyManagerInput,
-  InvitePropertyManagerOutput,
+  InviteOperatorInput,
+  InviteOperatorOutput,
   TeamMemberInvitationPreview,
   ValidateTeamMemberInvitationOutput,
   AcceptTeamMemberInvitationInput,
@@ -21,7 +21,7 @@ export type {
   LookupUserByEmailOutput
 } from "./auth/memberships.types";
 export {
-  parseInvitePropertyManagerInput,
+  parseInviteOperatorInput,
   parseAcceptTeamMemberInvitationInput,
   parseLookupUserByEmailInput
 } from "./auth/memberships.validation";

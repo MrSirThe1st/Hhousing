@@ -4,9 +4,13 @@ import type {
   CreateOwnerOutput,
   ListOwnersOutput
 } from "@hhousing/api-contracts";
-import { parseCreateOwnerInput } from "@hhousing/api-contracts";
+import { Permission, parseCreateOwnerInput } from "@hhousing/api-contracts";
 import type { OrganizationPropertyUnitRepository } from "@hhousing/data-access";
 import { logOperatorAuditEvent } from "../audit-log";
+import {
+  requirePermission,
+  type TeamPermissionRepository
+} from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 
 export interface CreateOwnerRequest {
@@ -43,6 +47,7 @@ export interface ListOwnersResponse {
 export interface OwnersDeps {
   repository: OrganizationPropertyUnitRepository;
   createId: () => string;
+  teamFunctionsRepository: TeamPermissionRepository;
 }
 
 function getOwnerDisplayName(input: { fullName: string; isCompany: boolean; companyName?: string | null }): string {
@@ -81,6 +86,18 @@ export async function createOwner(
         code: "FORBIDDEN",
         error: "Organization mismatch"
       }
+    };
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    deps.teamFunctionsRepository
+  );
+  if (!permissionResult.success) {
+    return {
+      status: mapErrorCodeToHttpStatus(permissionResult.code),
+      body: permissionResult
     };
   }
 
@@ -126,7 +143,7 @@ export async function createOwner(
 
 export async function updateOwner(
   request: UpdateOwnerRequest,
-  deps: Pick<OwnersDeps, "repository">
+  deps: Pick<OwnersDeps, "repository" | "teamFunctionsRepository">
 ): Promise<UpdateOwnerResponse> {
   const access = requireOperatorSession(request.session);
   if (!access.success) {
@@ -146,6 +163,18 @@ export async function updateOwner(
     return {
       status: mapErrorCodeToHttpStatus(parsed.code),
       body: parsed
+    };
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    deps.teamFunctionsRepository
+  );
+  if (!permissionResult.success) {
+    return {
+      status: mapErrorCodeToHttpStatus(permissionResult.code),
+      body: permissionResult
     };
   }
 
@@ -212,7 +241,7 @@ export async function updateOwner(
 
 export async function listOwners(
   request: ListOwnersRequest,
-  deps: Pick<OwnersDeps, "repository">
+  deps: Pick<OwnersDeps, "repository" | "teamFunctionsRepository">
 ): Promise<ListOwnersResponse> {
   const access = requireOperatorSession(request.session);
   if (!access.success) {
@@ -231,6 +260,18 @@ export async function listOwners(
         code: "FORBIDDEN",
         error: "Organization mismatch"
       }
+    };
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.VIEW_PROPERTIES,
+    deps.teamFunctionsRepository
+  );
+  if (!permissionResult.success) {
+    return {
+      status: mapErrorCodeToHttpStatus(permissionResult.code),
+      body: permissionResult
     };
   }
 
@@ -259,13 +300,25 @@ export interface DeleteOwnerResponse {
 
 export async function deleteOwner(
   request: DeleteOwnerRequest,
-  deps: Pick<OwnersDeps, "repository">
+  deps: Pick<OwnersDeps, "repository" | "teamFunctionsRepository">
 ): Promise<DeleteOwnerResponse> {
   const access = requireOperatorSession(request.session);
   if (!access.success) {
     return {
       status: mapErrorCodeToHttpStatus(access.code),
       body: access
+    };
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    deps.teamFunctionsRepository
+  );
+  if (!permissionResult.success) {
+    return {
+      status: mapErrorCodeToHttpStatus(permissionResult.code),
+      body: permissionResult
     };
   }
 

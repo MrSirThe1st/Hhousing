@@ -20,9 +20,11 @@ function formatOwnerLocation(owner: Owner): string | null {
 }
 
 export default function ClientsSummaryTable({
-  summaries
+  summaries,
+  showFinance = true
 }: {
   summaries: ClientSummary[];
+  showFinance?: boolean;
 }): React.ReactElement {
   return (
     <ResponsiveTable<ClientSummary>
@@ -105,9 +107,11 @@ export default function ClientsSummaryTable({
               <div className="font-medium text-[#10213d]">
                 {summary.activeTenantCount} locataire(s) actif(s)
               </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {summary.overduePaymentCount} retard(s)
-              </div>
+              {showFinance ? (
+                <div className="mt-1 text-xs text-slate-500">
+                  {summary.overduePaymentCount} retard(s)
+                </div>
+              ) : null}
             </div>
           )
         },
@@ -168,9 +172,11 @@ export default function ClientsSummaryTable({
               <div>
                 <p className="font-semibold text-slate-800">Opérations</p>
                 <p className="mt-0.5">{summary.activeTenantCount} locataires actifs</p>
-                <p className="mt-0.5 text-slate-400">
-                  {summary.overduePaymentCount} retards
-                </p>
+                {showFinance ? (
+                  <p className="mt-0.5 text-slate-400">
+                    {summary.overduePaymentCount} retards
+                  </p>
+                ) : null}
               </div>
             </div>
 

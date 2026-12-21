@@ -36,12 +36,41 @@ export async function PATCH(
 
   try {
     const repo = createPlatformAdminRepositoryFromEnv(process.env);
+    const existing = await repo.getOrganizationDetail(organizationId);
+    if (existing === null) {
+      return jsonResponse(404, {
+        success: false,
+        code: "NOT_FOUND",
+        error: "Organization not found"
+      });
+    }
+    if (
+      body.status === "suspended"
+      && (existing.orgKind === "platform_operating" || existing.orgKind === "reseller_operating")
+    ) {
+      return jsonResponse(409, {
+        success: false,
+        code: "CONFLICT",
+        error: "Official operating organizations cannot be disabled by commercial controls"
+      });
+    }
+
     const data = await repo.setOrganizationStatus({
       organizationId,
       status: body.status
     });
 
     if (data === null) {
+      if (
+        body.status === "suspended"
+        && (existing.orgKind === "platform_operating" || existing.orgKind === "reseller_operating")
+      ) {
+        return jsonResponse(409, {
+          success: false,
+          code: "CONFLICT",
+          error: "Official operating organizations cannot be disabled by commercial controls"
+        });
+      }
       return jsonResponse(404, {
         success: false,
         code: "NOT_FOUND",

@@ -1,15 +1,14 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { z } from "zod";
-import { getWorkspaceCapabilitiesForUser } from "../../../../lib/auth/workspace-capabilities";
+import { listAuthorizedWorkspaces } from "../../../../lib/auth/list-authorized-workspaces";
 import {
-  readWorkspaceMode,
   writeWorkspaceMode,
-  type WorkspaceMode
+  type WorkspaceKind
 } from "../../../../lib/auth/workspace-mode";
 import { jsonResponse, parseJsonBody } from "../../shared";
 
-export async function GET(): Promise<Response> {
+async function requireUserId(): Promise<string | null> {
   const cookieStore = await cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,8 +30,12 @@ export async function GET(): Promise<Response> {
   const {
     data: { user }
   } = await supabase.auth.getUser();
+  return user?.id ?? null;
+}
 
-  if (user === null) {
+export async function GET(): Promise<Response> {
+  const userId = await requireUserId();
+  if (userId === null) {
     return jsonResponse(401, {
       success: false,
       code: "UNAUTHORIZED",
@@ -40,12 +43,19 @@ export async function GET(): Promise<Response> {
     });
   }
 
-  const capabilities = await getWorkspaceCapabilitiesForUser(user.id);
-  return jsonResponse(200, { success: true, data: capabilities });
+  const workspaces = await listAuthorizedWorkspaces(userId);
+  return jsonResponse(200, {
+    success: true,
+    data: {
+      workspaces,
+      canReseller: workspaces.some((workspace) => workspace.kind === "reseller"),
+      canOperator: workspaces.some((workspace) => workspace.kind === "operator")
+    }
+  });
 }
 
 const postSchema = z.object({
-  mode: z.enum(["reseller", "operator"])
+  mode: z.enum(["platform", "reseller", "operator", "owner"])
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -69,29 +79,8 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
-          }
-        }
-      }
-    }
-  );
-
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-
-  if (user === null) {
+  const userId = await requireUserId();
+  if (userId === null) {
     return jsonResponse(401, {
       success: false,
       code: "UNAUTHORIZED",
@@ -99,28 +88,21 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
-  const capabilities = await getWorkspaceCapabilitiesForUser(user.id);
-  const requestedMode: WorkspaceMode = parsed.data.mode;
-
-  if (requestedMode === "reseller" && !capabilities.canReseller) {
+  const workspaces = await listAuthorizedWorkspaces(userId);
+  const requestedMode: WorkspaceKind = parsed.data.mode;
+  const allowed = workspaces.find((workspace) => workspace.kind === requestedMode);
+  if (!allowed) {
     return jsonResponse(403, {
       success: false,
       code: "FORBIDDEN",
-      error: "Reseller workspace is not available"
+      error: "Workspace is not available"
     });
   }
 
-  if (requestedMode === "operator" && !capabilities.canOperator) {
-    return jsonResponse(403, {
-      success: false,
-      code: "FORBIDDEN",
-      error: "Operator workspace is not available"
-    });
-  }
-
+  const cookieStore = await cookies();
   writeWorkspaceMode(cookieStore, requestedMode);
   return jsonResponse(200, {
     success: true,
-    data: { mode: readWorkspaceMode(cookieStore) }
+    data: { mode: requestedMode, href: allowed.href }
   });
 }

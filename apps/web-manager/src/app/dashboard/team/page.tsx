@@ -2,9 +2,10 @@ import { redirect } from "next/navigation";
 import { Permission, type TeamFunction } from "@hhousing/api-contracts";
 import type { OrganizationMembership, TeamMemberInvitation } from "@hhousing/domain";
 import { listOrganizationMembers, listTeamMemberInvitations } from "../../../api";
-import { createAuthRepo, createTeamFunctionsRepo } from "../../api/shared";
+import { createAuthRepo, createRepositoryFromEnv, createTeamFunctionsRepo } from "../../api/shared";
 import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
 import TeamManagementPanel from "../../../components/team-management-panel";
+import PrincipalTransferForm from "../../../components/principal-transfer-form";
 
 type TeamDashboardMember = OrganizationMembership & {
   displayName: string;
@@ -29,14 +30,6 @@ function isHigherPriorityMembership(
   current: TeamDashboardMember,
   candidate: TeamDashboardMember
 ): boolean {
-  if (current.role === "landlord") {
-    return false;
-  }
-
-  if (candidate.role === "landlord") {
-    return true;
-  }
-
   return new Date(candidate.createdAtIso).getTime() < new Date(current.createdAtIso).getTime();
 }
 
@@ -112,7 +105,7 @@ function buildFallbackName(email: string | null, role: OrganizationMembership["r
     }
   }
 
-  return role === "landlord" ? "Compte principal" : "Membre d'equipe";
+  return role === "operator" ? "Compte principal" : "Membre d'equipe";
 }
 
 async function listMemberIdentities(userIds: string[]): Promise<Map<string, MemberIdentity>> {
@@ -155,7 +148,7 @@ async function listMemberIdentities(userIds: string[]): Promise<Map<string, Memb
         return [
           user.id,
           {
-            displayName: readUserMetadataName(user.user_metadata) ?? buildFallbackName(email, "property_manager"),
+            displayName: readUserMetadataName(user.user_metadata) ?? buildFallbackName(email, "operator"),
             email,
             avatarUrl
           }
@@ -233,21 +226,20 @@ export default async function TeamPage(): Promise<React.ReactElement> {
     avatarUrl: memberIdentities.get(membership.userId)?.avatarUrl ?? null,
     functions: memberFunctionsById.get(membership.id) ?? []
   }))); 
-  const accountOwner = members
-    .filter((membership) => membership.role === "landlord" || membership.role === "property_manager")
-    .sort(
-      (left, right) =>
-        new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime()
-    )[0] ?? null;
+  const organizationResult = createRepositoryFromEnv();
+  const organization = organizationResult.success
+    ? await organizationResult.data.getOrganizationById(session.organizationId)
+    : null;
+  const principalUserId = organization?.principalUserId ?? null;
+  const accountOwner = members.find((membership) => membership.userId === principalUserId) ?? null;
   const currentMember = members.find((membership) => membership.userId === session.userId) ?? null;
   const canManageTeam =
-    session.role === "landlord" ||
-    (session.role === "property_manager" &&
-      (accountOwner?.userId === session.userId ||
-        (currentMember !== null && memberHasPermission(currentMember.functions, Permission.MANAGE_TEAM))));
+    session.role === "operator" &&
+    (principalUserId === session.userId ||
+      (currentMember !== null && memberHasPermission(currentMember.functions, Permission.MANAGE_TEAM)));
   const canAssignAdmin =
     currentMember !== null &&
-    (accountOwner?.userId === session.userId ||
+    (principalUserId === session.userId ||
       memberHasPermission(currentMember.functions, Permission.MANAGE_ORG));
 
   return (
@@ -263,6 +255,13 @@ export default async function TeamPage(): Promise<React.ReactElement> {
         inviteAuthority={canManageTeam}
         canManageTeam={canManageTeam}
       />
+      {principalUserId === session.userId ? (
+        <PrincipalTransferForm
+          members={members
+            .filter((member) => member.userId !== session.userId && member.role === "operator")
+            .map((member) => ({ userId: member.userId, displayName: member.displayName }))}
+        />
+      ) : null}
     </div>
   );
 }

@@ -45,7 +45,7 @@ TextInputWithDefaults.defaultProps = {
  * No intermediate “gate ready” flags — those caused login/home/loader to fight.
  */
 function RootNavigator(): React.ReactElement {
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, signOut } = useAuth();
   const { languageSelected, biometricPromptShown, isReady } = usePreferences();
   const segments = useSegments();
   const router = useRouter();
@@ -91,6 +91,11 @@ function RootNavigator(): React.ReactElement {
         return;
       }
 
+      if (!result.success && result.code === "FORBIDDEN") {
+        await signOut();
+        return;
+      }
+
       const next = result.success
         ? result.data.deletion.accountStatus === "pending_deletion"
         : result.code === "ACCOUNT_PENDING_DELETION";
@@ -108,7 +113,7 @@ function RootNavigator(): React.ReactElement {
     return subscribeAccountDeletionChanged(() => {
       void checkDeletion();
     });
-  }, [sessionUserId]);
+  }, [sessionUserId, signOut]);
 
   // Imperative replace avoids stacked Redirect + Modal races.
   useEffect(() => {

@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockResolvedValue(true)
+}));
 import type { AuthSession } from "@hhousing/api-contracts";
 import type { InvoiceRepository } from "@hhousing/data-access";
 import type { TeamPermissionRepository } from "../organizations/permissions";
@@ -7,7 +11,7 @@ import { getArrearsAging } from "./arrears-aging";
 function makeSession(): AuthSession {
   return {
     userId: "user_1",
-    role: "landlord",
+    role: "operator",
     organizationId: "org_1",
     capabilities: { canOwnProperties: true },
     memberships: [
@@ -16,7 +20,7 @@ function makeSession(): AuthSession {
         userId: "user_1",
         organizationId: "org_1",
         organizationName: "Org 1",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"

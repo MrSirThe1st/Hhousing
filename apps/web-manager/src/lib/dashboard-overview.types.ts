@@ -58,4 +58,5 @@ export type DashboardOverview = DashboardInitialData & {
 
 export type LoadDashboardOverviewOptions = {
   selectedCurrency: string;
+  includeFinance?: boolean;
 };

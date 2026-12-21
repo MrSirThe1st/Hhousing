@@ -1,5 +1,5 @@
 // Domain types (inlined to avoid workspace dependency in EAS builds)
-export type UserRole = "tenant" | "landlord" | "property_manager" | "platform_admin";
+export type UserRole = "tenant" | "operator" | "platform_admin";
 
 export interface Tenant {
   id: string;

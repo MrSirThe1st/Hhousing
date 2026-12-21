@@ -8,7 +8,7 @@ import { requirePermission } from "./permissions";
 
 const operatorSession: AuthSession = {
   userId: "user-1",
-  role: "landlord",
+  role: "operator",
   organizationId: "org-reseller",
   capabilities: { canOwnProperties: true },
   memberships: [
@@ -17,7 +17,7 @@ const operatorSession: AuthSession = {
       userId: "user-1",
       organizationId: "org-reseller",
       organizationName: "Reseller Org",
-      role: "landlord",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: true },
       createdAtIso: "2026-12-14T00:00:00.000Z"
@@ -83,12 +83,12 @@ describe("requirePermission + commercial entitlements", () => {
     const result = await requirePermission(
       {
         ...operatorSession,
-        role: "property_manager",
+        role: "operator",
         capabilities: { canOwnProperties: false },
         memberships: [
           {
             ...operatorSession.memberships[0]!,
-            role: "property_manager",
+            role: "operator",
             capabilities: { canOwnProperties: false }
           }
         ]

@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockResolvedValue(true)
+}));
 import type { AuthSession } from "@hhousing/api-contracts";
 import type { Invoice } from "@hhousing/domain";
 import type { InvoiceRepository, TenantLeaseRepository } from "@hhousing/data-access";
@@ -44,7 +48,7 @@ function makeInvoice(overrides: Partial<Invoice> = {}): Invoice {
 function makeSession(): AuthSession {
   return {
     userId: "user_1",
-    role: "landlord",
+    role: "operator",
     organizationId: "org_1",
     capabilities: {
       canOwnProperties: true,
@@ -55,7 +59,7 @@ function makeSession(): AuthSession {
         userId: "user_1",
         organizationId: "org_1",
         organizationName: "Org 1",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"

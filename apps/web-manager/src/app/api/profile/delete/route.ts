@@ -1,20 +1,21 @@
-import { landlordAccountDeletionDecision } from "../../../../api/profile/landlord-deletion-guard";
+import { accountDeletionDecision, accountDeletionRefusalMessage } from "../../../../api/profile/account-deletion-guard";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
+import { requireOperatorSession } from "../../../../api/shared";
 import { createClient } from "@supabase/supabase-js";
 import { Pool } from "pg";
 import { jsonResponse } from "../../shared";
 
 export async function POST(): Promise<Response> {
-  const session = await extractAuthSessionFromCookies();
-  if (!session) {
-    return jsonResponse(401, {
+  const access = requireOperatorSession(await extractAuthSessionFromCookies());
+  if (!access.success) {
+    return jsonResponse(access.code === "UNAUTHORIZED" ? 401 : 403, {
       success: false,
-      code: "UNAUTHORIZED",
-      error: "Session invalide ou expirée."
+      code: access.code,
+      error: access.error
     });
   }
 
-  const userId = session.userId;
+  const userId = access.data.userId;
 
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -22,79 +23,83 @@ export async function POST(): Promise<Response> {
   });
 
   const client = await pool.connect();
+  let remainingMembershipCount = 0;
 
   try {
     await client.query("BEGIN");
 
-    // 1. Find all organizations where this user is the 'landlord' (owner)
-    const membershipsResult = await client.query<{ organization_id: string }>(
-      `select organization_id from organization_memberships where user_id = $1 and role = 'landlord'`,
+    const principalResult = await client.query<{ organization_id: string }>(
+      `select id as organization_id
+       from organizations
+       where principal_user_id = $1`,
+      [userId]
+    );
+    const platformAdminResult = await client.query<{ user_id: string }>(
+      `select user_id
+       from platform_admins
+       where user_id = $1::uuid
+       limit 1`,
+      [userId]
+    );
+    const resellerAdminResult = await client.query<{ user_id: string }>(
+      `select user_id
+       from reseller_admins
+       where user_id = $1::uuid
+       limit 1`,
       [userId]
     );
 
-    const organizationIdsToDelete = membershipsResult.rows.map((row) => row.organization_id);
-    if (landlordAccountDeletionDecision(organizationIdsToDelete.length) === "refuse") {
+    const protection = {
+      principalOrganizationCount: principalResult.rows.length,
+      isPlatformAdmin: platformAdminResult.rows.length > 0,
+      isResellerAdmin: resellerAdminResult.rows.length > 0
+    };
+
+    if (accountDeletionDecision(protection) === "refuse") {
       await client.query("ROLLBACK");
       return jsonResponse(409, {
         success: false,
         code: "ACCOUNT_DELETION_UNAVAILABLE",
-        error: "La suppression du compte bailleur est temporairement indisponible. Les organisations et les écritures financières sont conservées."
+        error: accountDeletionRefusalMessage(protection)
       });
     }
 
-    for (const orgId of organizationIdsToDelete) {
-      // applications, ledger entries, inspections, move-out child items
-      await client.query(`DELETE FROM move_out_charges WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM move_out_inspections WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM move_outs WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM finance_ledger_entries WHERE organization_id = $1`, [orgId]);
+    // Remove only this user's operator memberships. Tenant memberships, other
+    // members, administrator assignments, organizations and operational records stay.
+    await client.query(
+      `delete from member_functions
+       where member_id in (
+         select id from organization_memberships
+         where user_id = $1
+           and role = 'operator'
+       )`,
+      [userId]
+    );
+    await client.query(
+      `delete from organization_memberships
+       where user_id = $1
+         and role = 'operator'`,
+      [userId]
+    );
 
-      // invoices and applications
-      await client.query(`DELETE FROM invoice_payment_applications WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM invoice_email_jobs WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM invoices WHERE organization_id = $1`, [orgId]);
+    const remaining = await client.query<{ count: string }>(
+      `select count(*)::text as count
+       from organization_memberships
+       where user_id = $1`,
+      [userId]
+    );
+    remainingMembershipCount = Number(remaining.rows[0]?.count ?? "0");
 
-      // audit logs, expenses, invitations, portal settings
-      await client.query(`DELETE FROM audit_logs WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM expenses WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM tenant_invitations WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM team_member_invitations WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM owner_invitations WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM owner_portal_accesses WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM email_templates WHERE organization_id = $1`, [orgId]);
-
-      // general / core items
-      await client.query(`DELETE FROM applications WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM listings WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM tasks WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM calendar_events WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM messages WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM conversations WHERE organization_id = $1`, [orgId]);
-
-      // lease details and core documents
-      await client.query(`DELETE FROM payments WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM lease_credit_balances WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM leases WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM tenants WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM maintenance_requests WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM documents WHERE organization_id = $1`, [orgId]);
-
-      // properties, units, owners
-      await client.query(`DELETE FROM units WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM properties WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM owners WHERE organization_id = $1`, [orgId]);
-
-      // team & memberships
-      await client.query(`DELETE FROM member_functions WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM team_functions WHERE organization_id = $1`, [orgId]);
-      await client.query(`DELETE FROM organization_memberships WHERE organization_id = $1`, [orgId]);
-
-      // organization itself
-      await client.query(`DELETE FROM organizations WHERE id = $1`, [orgId]);
+    const ownerPortalResult = await client.query<{ user_id: string }>(
+      `select user_id::text as user_id
+       from owner_portal_accesses
+       where user_id = $1::uuid
+       limit 1`,
+      [userId]
+    );
+    if (ownerPortalResult.rows.length > 0) {
+      remainingMembershipCount = Math.max(remainingMembershipCount, 1);
     }
-
-    // 2. Delete all memberships this user holds in any other organizations
-    await client.query(`DELETE FROM organization_memberships WHERE user_id = $1`, [userId]);
 
     await client.query("COMMIT");
   } catch (error) {
@@ -110,7 +115,13 @@ export async function POST(): Promise<Response> {
     await pool.end();
   }
 
-  // 3. Delete from Supabase Auth using admin client
+  if (remainingMembershipCount > 0) {
+    return jsonResponse(200, {
+      success: true,
+      message: "Accès opérateur supprimé. Le compte d'authentification est conservé pour les autres accès restants."
+    });
+  }
+
   try {
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

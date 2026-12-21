@@ -20,7 +20,7 @@ describe("/api/sidebar/badge-counts", () => {
     vi.clearAllMocks();
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

@@ -8,7 +8,7 @@ import {
 export type BrandMembershipSelectionInput = {
   memberships: OrganizationMembership[];
   organizationsById: ReadonlyMap<string, Organization | null>;
-  /** When null, brand filter is skipped (0080 unavailable interim). */
+  /** Fail closed when brand cannot be resolved: pass the unresolved sentinel, never skip. */
   requestBrandId: string | null;
   selectedOrganizationId: string | null;
   subscriptionsByOrgId: ReadonlyMap<string, OrganizationSubscription | null>;
@@ -24,12 +24,10 @@ function organizationMatchesRequestBrand(
   organization: Organization | null | undefined,
   requestBrandId: string | null
 ): boolean {
-  if (requestBrandId == null) {
-    return true;
+  if (requestBrandId == null || requestBrandId === "") {
+    return false;
   }
   if (!organization) {
-    // Org missing: keep membership only when we cannot load orgs (treated upstream).
-    // If we have a brand constraint and no org row, reject.
     return false;
   }
   if (organization.brandId == null || organization.brandId === "") {
@@ -49,6 +47,9 @@ function organizationUsableForOperatorSession(
   }
   if (organization.status === "suspended") {
     return false;
+  }
+  if (organization.orgKind === "platform_operating") {
+    return true;
   }
   if (organization.resellerId != null && organization.resellerId !== "") {
     // Fail closed: reseller orgs require an explicit subscription row.
@@ -73,7 +74,10 @@ export function selectBrandScopedMembership(
   const usable: OrganizationMembership[] = [];
 
   for (const membership of input.memberships) {
-    if (membership.role === "platform_admin") {
+    if (membership.role !== "operator") {
+      continue;
+    }
+    if (membership.status !== "active") {
       continue;
     }
     const organization = input.organizationsById.get(membership.organizationId);

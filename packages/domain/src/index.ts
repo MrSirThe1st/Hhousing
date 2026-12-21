@@ -1,15 +1,18 @@
 export type {
   Organization,
   OrganizationKind,
+  OrganizationVerificationStatus,
   OrganizationStatus,
   PlatformExperience
 } from "./entities/organization.types";
+export { isOfficialOrganizationKind } from "./entities/organization.types";
 export type {
   MembershipCapabilities,
   MembershipStatus,
   OrganizationMembership,
   UserRole
 } from "./entities/organization-membership.types";
+export { isOperatorRole } from "./entities/organization-membership.types";
 export type { Owner, OwnerClient, OwnerType } from "./entities/owner.types";
 export type { Property, PropertyManagementContext, PropertyOwnerType, PropertyStatus, PropertyType, PropertyUseClass } from "./entities/property.types";
 export type { Listing, ListingStatus, ListingVisibility } from "./entities/listing.types";

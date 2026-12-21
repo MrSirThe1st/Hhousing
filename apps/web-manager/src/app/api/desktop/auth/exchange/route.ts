@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "../../../../../lib/supabase/server";
 import { resolveAuthenticatedAppPath } from "../../../../../lib/desktop-auth/destination";
+import { readHostnameFromRequest } from "../../../../../lib/maintenance/read-maintenance-edge";
 import { verifierMatchesChallenge, isValidPkceState, isValidPkceVerifier } from "../../../../../lib/desktop-auth/pkce";
 import { consumeDesktopAuthCode } from "../../../../../lib/desktop-auth/store";
 
@@ -41,7 +42,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "session_failed" }, { status: 400 });
   }
 
-  const next = await resolveAuthenticatedAppPath(supabase, data.user.id);
+  const next = await resolveAuthenticatedAppPath(
+    supabase,
+    data.user.id,
+    readHostnameFromRequest(request)
+  );
   return NextResponse.json(
     { ok: true, next },
     { headers: { "cache-control": "no-store" } }

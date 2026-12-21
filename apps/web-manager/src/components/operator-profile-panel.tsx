@@ -10,7 +10,7 @@ import type { Organization } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
 
 interface OperatorProfilePanelProps {
-  role: "landlord" | "property_manager" | "platform_admin";
+  role: "operator" | "platform_admin";
   organization: Organization | null;
 }
 
@@ -73,12 +73,9 @@ function getInitials(value: string): string {
   return parts.map((item) => item[0]?.toUpperCase() ?? "").join("");
 }
 
-function getRoleLabel(role: "landlord" | "property_manager" | "platform_admin"): string {
-  if (role === "landlord") {
-    return "Bailleur";
-  }
-  if (role === "property_manager") {
-    return "Gestionnaire";
+function getRoleLabel(role: "operator" | "platform_admin"): string {
+  if (role === "operator") {
+    return "Opérateur";
   }
   return "Administrateur plateforme";
 }
@@ -550,7 +547,7 @@ export default function OperatorProfilePanel({
             <div>
               <h3 className="text-base font-bold text-red-700">Zone de danger</h3>
               <p className="mt-1 text-xs text-slate-500">
-                Action irréversible. Supprimer définitivement votre compte utilisateur et toutes les données associées (propriétés, baux, locataires, factures, etc.).
+                Action irréversible. Supprime votre compte utilisateur et vos appartenances. Les organisations, écritures financières et dossiers opérationnels sont conservés. Un principal ou un administrateur doit d'abord transférer ou révoquer son affectation.
               </p>
             </div>
 
@@ -582,7 +579,7 @@ export default function OperatorProfilePanel({
               </div>
               <div>
                 <h4 className="text-lg font-bold text-slate-900">Suppression définitive</h4>
-                <p className="text-xs text-slate-500">Cette action est irréversible et détruira toutes vos données.</p>
+                <p className="text-xs text-slate-500">Cette action est irréversible. Les organisations et dossiers opérationnels sont conservés.</p>
               </div>
             </div>
 
@@ -594,7 +591,7 @@ export default function OperatorProfilePanel({
 
             <div className="space-y-4">
               <p className="text-sm text-slate-600 leading-relaxed font-normal">
-                Veuillez saisir <strong className="text-slate-900 font-bold select-all">SUPPRIMER</strong> ci-dessous pour confirmer que vous souhaitez supprimer votre compte et toutes les données associées.
+                Veuillez saisir <strong className="text-slate-900 font-bold select-all">SUPPRIMER</strong> ci-dessous pour confirmer que vous souhaitez supprimer votre accès opérateur. Les organisations, écritures financières et autres appartenances ne sont pas effacées.
               </p>
 
               <input

@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockResolvedValue(true)
+}));
 import type { MaintenanceRequest } from "@hhousing/domain";
 import type { MaintenanceRequestRepository } from "@hhousing/data-access";
 import {
@@ -188,7 +192,7 @@ describe("maintenance requests", () => {
       {
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
           memberships: [
@@ -197,7 +201,7 @@ describe("maintenance requests", () => {
               userId: "user-1",
               organizationId: "org-1",
               organizationName: "Org One",
-              role: "landlord",
+              role: "operator",
               status: "active",
               capabilities: { canOwnProperties: true },
               createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -228,7 +232,7 @@ describe("maintenance requests", () => {
       {
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
           memberships: [
@@ -237,7 +241,7 @@ describe("maintenance requests", () => {
               userId: "user-1",
               organizationId: "org-1",
               organizationName: "Org One",
-              role: "landlord",
+              role: "operator",
               status: "active",
               capabilities: { canOwnProperties: true },
               createdAtIso: "2026-01-01T00:00:00.000Z"

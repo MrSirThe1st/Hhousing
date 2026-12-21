@@ -54,7 +54,7 @@ describe("/api/email-templates/[id]", () => {
     vi.clearAllMocks();
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -62,7 +62,7 @@ describe("/api/email-templates/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"

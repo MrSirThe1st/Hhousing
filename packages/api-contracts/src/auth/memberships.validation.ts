@@ -1,7 +1,7 @@
 import type { ApiResult } from "../api-result.types";
 import type {
   AcceptTeamMemberInvitationInput,
-  InvitePropertyManagerInput,
+  InviteOperatorInput,
   TeamInviteRole
 } from "./memberships.types";
 
@@ -16,17 +16,17 @@ function asNonEmptyText(value: unknown): string | null {
 }
 
 function asTeamInviteRole(value: unknown): TeamInviteRole | null {
-  if (value === undefined || value === null || value === "property_manager") {
-    return "property_manager";
+  if (value === undefined || value === null || value === "operator") {
+    return "operator";
   }
 
   return null;
 }
 
-export function parseInvitePropertyManagerInput(
+export function parseInviteOperatorInput(
   input: unknown,
   sessionOrganizationId: string
-): ApiResult<InvitePropertyManagerInput> {
+): ApiResult<InviteOperatorInput> {
   if (!isObject(input)) {
     return { success: false, code: "VALIDATION_ERROR", error: "Body must be an object" };
   }
@@ -45,7 +45,7 @@ export function parseInvitePropertyManagerInput(
     return {
       success: false,
       code: "VALIDATION_ERROR",
-      error: "role must be property_manager"
+      error: "role must be operator"
     };
   }
 

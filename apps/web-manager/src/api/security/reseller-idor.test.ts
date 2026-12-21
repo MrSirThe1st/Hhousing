@@ -53,7 +53,7 @@ const platformAdmin: AuthSession = {
 
 const operatorA: AuthSession = {
   userId: "dddddddd-dddd-dddd-dddd-dddddddddddd",
-  role: "landlord",
+  role: "operator",
   organizationId: "org_p1",
   capabilities: { canOwnProperties: true },
   memberships: [
@@ -62,7 +62,7 @@ const operatorA: AuthSession = {
       userId: "dddddddd-dddd-dddd-dddd-dddddddddddd",
       organizationId: "org_p1",
       organizationName: "P1",
-      role: "landlord",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: true },
       createdAtIso: "2026-12-14T00:00:00.000Z"

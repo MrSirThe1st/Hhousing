@@ -59,7 +59,7 @@ describe("/api/properties/[id]", () => {
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager"
+        role: "operator"
       }
     });
     getScopedPortfolioDataMock.mockResolvedValue({
@@ -97,13 +97,13 @@ describe("/api/properties/[id]", () => {
   });
 
   it("returns property detail for operators", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "operator" });
 
     requireOperatorSessionMock.mockReturnValue({
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager"
+        role: "operator"
       }
     });
 
@@ -138,13 +138,13 @@ describe("/api/properties/[id]", () => {
   });
 
   it("returns 404 for cross-org property id (NHO-42)", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "operator" });
 
     requireOperatorSessionMock.mockReturnValue({
       success: true,
       data: {
         organizationId: "org_a",
-        role: "property_manager"
+        role: "operator"
       }
     });
 
@@ -171,13 +171,13 @@ describe("/api/properties/[id]", () => {
   });
 
   it("returns validation error for invalid patch payload", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "operator" });
 
     requireOperatorSessionMock.mockReturnValue({
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager"
+        role: "operator"
       }
     });
 

@@ -73,8 +73,8 @@ function asMembershipSession(session: AuthSession): MembershipAuthSession | null
  * Pass writeOnly = false to skip the permission check (e.g. read operations where permission is not required).
  * By default (writeOnly = true) the permission is strictly enforced.
  *
- * NHO-55: Empty team-functions no longer grant write to non-owner property_managers.
- * Landlords and founding account owners retain full write when functions are empty (aligned with dashboard-access).
+ * NHO-55: Empty team-functions no longer grant write to non-principal operators.
+ * The organization principal retains full write when functions are empty (aligned with dashboard-access).
  *
  * NHO-14: When the permission maps to a Core module, commercial entitlements are
  * checked as an additional deny-gate. Entitlements never grant extra RBAC.
@@ -87,7 +87,7 @@ export async function requirePermission(
   options?: RequirePermissionOptions
 ): Promise<ApiResult<AuthSession>> {
   // Only operator roles are eligible.
-  if (session.role !== "property_manager" && session.role !== "landlord") {
+  if (session.role !== "operator") {
     return {
       success: false,
       code: "FORBIDDEN",
@@ -132,18 +132,17 @@ export async function requirePermission(
   try {
     functions = await teamFunctionsRepo.listMemberFunctions(membership.id);
   } catch (error) {
-    // Pilot waive (NHO55-G3): schema is present in production; fail-open only for missing relation.
     if (!isMissingTeamFunctionsSchema(error)) {
       throw error;
     }
-    return { success: true, data: session };
+    return {
+      success: false,
+      code: "INTERNAL_ERROR",
+      error: "Team function permissions are unavailable"
+    };
   }
 
   if (functions.length === 0) {
-    if (session.role === "landlord") {
-      return { success: true, data: session };
-    }
-
     const membershipSession = asMembershipSession(session);
     if (membershipSession && (await isAccountOwner(membershipSession))) {
       return { success: true, data: session };

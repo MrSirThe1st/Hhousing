@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
-import type { Organization } from "@hhousing/domain";
+import { isOfficialOrganizationKind, type Organization } from "@hhousing/domain";
 import { createRepositoryFromEnv } from "../app/api/shared";
 import { resolveDashboardAccess, type DashboardAccess } from "./dashboard-access";
 import { getServerAuthSession } from "./session";
@@ -44,9 +44,14 @@ export const getDashboardRequestContext = cache(async function getDashboardReque
       : Promise.resolve(null as Organization | null)
   ]);
 
+  const resolvedAccess =
+    organization && isOfficialOrganizationKind(organization.orgKind)
+      ? { ...access, billing: false }
+      : access;
+
   return {
     session: membershipSession,
-    access,
+    access: resolvedAccess,
     organization
   };
 });

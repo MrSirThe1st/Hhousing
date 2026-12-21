@@ -1,6 +1,5 @@
 import { cache } from "react";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
-import { createAuthRepositoryFromEnv } from "@hhousing/data-access";
 import { createRepositoryFromEnv } from "../app/api/shared";
 import { getDashboardRequestContext } from "./dashboard-request-context";
 import type { OperatorContext } from "./operator-context.types";
@@ -13,22 +12,13 @@ export async function isAccountOwner(session: MembershipAuthSession): Promise<bo
     return false;
   }
 
-  const currentMembership = session.memberships.find(
-    (membership) => membership.organizationId === session.organizationId
-  );
-  if (!currentMembership) {
+  const repositoryResult = createRepositoryFromEnv();
+  if (!repositoryResult.success) {
     return false;
   }
 
-  const operatorMemberships = (await createAuthRepositoryFromEnv(process.env).listMembershipsByOrganization(session.organizationId))
-    .filter((membership) => membership.role === "landlord" || membership.role === "property_manager")
-    .sort(
-      (left, right) =>
-        new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime()
-    );
-
-  const accountOwnerMembership = operatorMemberships[0] ?? null;
-  return accountOwnerMembership?.id === currentMembership.id;
+  const organization = await repositoryResult.data.getOrganizationById(session.organizationId);
+  return organization?.principalUserId === session.userId;
 }
 
 export const getServerOperatorContext = cache(async function getServerOperatorContext(
@@ -65,5 +55,5 @@ export function getOperatorScopeLabel(): string {
 }
 
 export function canEditOrganizationDetails(session: MembershipAuthSession): boolean {
-  return session.role === "property_manager";
+  return session.role === "operator";
 }

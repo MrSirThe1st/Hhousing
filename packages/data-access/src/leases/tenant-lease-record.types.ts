@@ -345,6 +345,10 @@ export interface TenantLeaseRepository {
   updateLease(input: UpdateLeaseRecordInput): Promise<Lease | null>;
   deleteTenant(tenantId: string, organizationId: string): Promise<boolean>;
   getTenantByAuthUserId(authUserId: string): Promise<Tenant | null>;
+  getTenantByAuthUserIdAndOrganization(
+    authUserId: string,
+    organizationId: string
+  ): Promise<Tenant | null>;
   requestTenantAccountDeletion(
     tenantId: string,
     organizationId: string

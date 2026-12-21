@@ -48,9 +48,9 @@ describe("/api/tenants", () => {
   it("returns all organization tenants without scope filtering", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
-      memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
+      memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
     });
 
     listTenantsMock.mockResolvedValue({
@@ -83,9 +83,9 @@ describe("/api/tenants", () => {
         organizationId: "org-1",
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
-          memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
+          memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
         }
       },
       expect.any(Object)

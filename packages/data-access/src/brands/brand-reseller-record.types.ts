@@ -173,7 +173,7 @@ export interface BrandResellerRepository {
   getResellerById(resellerId: string): Promise<Reseller | null>;
   getDefaultPackageForReseller(resellerId: string): Promise<CommercialPackage | null>;
 
-  isActiveResellerAdmin(userId: string): Promise<ActiveResellerAdminRecord | null>;
+  isActiveResellerAdmin(userId: string, brandId?: string | null): Promise<ActiveResellerAdminRecord | null>;
   grantResellerAdmin(input: GrantResellerAdminInput): Promise<ActiveResellerAdminRecord>;
 
   /** Organization row including brand_id / reseller_id (null reseller = Haraka-direct). */

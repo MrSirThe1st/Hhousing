@@ -57,6 +57,8 @@ export interface AuthRepository {
     status: "active" | "invited" | "inactive"
   ): Promise<OrganizationMembership | null>;
   deleteMembershipsByUserId(userId: string): Promise<number>;
+  deleteTenantMembershipsByUserId(userId: string): Promise<number>;
+  deleteTenantMembership(userId: string, organizationId: string): Promise<number>;
   listTeamMemberInvitationsByOrganization(organizationId: string): Promise<TeamMemberInvitation[]>;
   revokeActiveTeamMemberInvitations(email: string, organizationId: string): Promise<void>;
   createTeamMemberInvitation(input: CreateTeamMemberInvitationRecordInput): Promise<TeamMemberInvitation>;

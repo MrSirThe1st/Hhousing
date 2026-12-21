@@ -10,7 +10,8 @@ import {
   resolveRequestMaintenanceState,
   shouldBypassMaintenanceGate
 } from "./lib/maintenance/read-maintenance-edge";
-import type { WorkspaceMode } from "./lib/auth/workspace-mode";
+import { listWorkspaceKindsFromSupabase } from "./lib/auth/list-workspace-kinds-edge";
+import { type WorkspaceKind } from "./lib/auth/workspace-mode";
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
@@ -22,7 +23,9 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return preflight;
   }
 
-  let response = NextResponse.next({ request });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-hh-pathname", pathname);
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
   const debugLogs: string[] = [];
 
   const supabase = createServerClient(
@@ -37,7 +40,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
           for (const { name, value } of cookiesToSet) {
             request.cookies.set(name, value);
           }
-          response = NextResponse.next({ request });
+          response = NextResponse.next({ request: { headers: requestHeaders } });
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
           }
@@ -52,37 +55,29 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   debugLogs.push(`[middleware] path=${pathname} user_id=${user?.id ?? "none"}`);
 
-  function readWorkspaceModeFromRequest(): WorkspaceMode {
-    const value = request.cookies.get("hh_workspace_mode")?.value?.trim();
-    return value === "operator" ? "operator" : "reseller";
+  const hostname = readHostnameFromRequest(request);
+
+  async function listWorkspaceKinds(userId: string): Promise<WorkspaceKind[]> {
+    return listWorkspaceKindsFromSupabase(supabase, userId, hostname);
   }
 
-  // Fast existence checks avoid expensive exact-count scans on hot auth paths.
+  function homeForKind(kind: WorkspaceKind): string {
+    if (kind === "platform") return "/admin";
+    if (kind === "reseller") return "/reseller";
+    if (kind === "operator") return "/dashboard";
+    return "/owner-portal/dashboard";
+  }
+
   async function hasMembership(userId: string): Promise<boolean> {
-    try {
-      const { data } = await supabase
-        .from("organization_memberships")
-        .select("id")
-        .eq("user_id", userId)
-        .limit(1);
-      return (data?.length ?? 0) > 0;
-    } catch {
-      return false;
-    }
+    return (await listWorkspaceKinds(userId)).includes("operator");
   }
 
   async function hasOwnerPortalAccess(userId: string): Promise<boolean> {
-    try {
-      const { data } = await supabase
-        .from("owner_portal_accesses")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .limit(1);
-      return (data?.length ?? 0) > 0;
-    } catch {
-      return false;
-    }
+    return (await listWorkspaceKinds(userId)).includes("owner");
+  }
+
+  async function hasResellerAdmin(userId: string): Promise<boolean> {
+    return (await listWorkspaceKinds(userId)).includes("reseller");
   }
 
   async function hasPlatformAdmin(
@@ -92,20 +87,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     try {
       const { data } = await client
         .from("platform_admins")
-        .select("user_id")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .limit(1);
-      return (data?.length ?? 0) > 0;
-    } catch {
-      return false;
-    }
-  }
-
-  async function hasResellerAdmin(userId: string): Promise<boolean> {
-    try {
-      const { data } = await supabase
-        .from("reseller_admins")
         .select("user_id")
         .eq("user_id", userId)
         .eq("status", "active")
@@ -153,7 +134,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
         ? await hasMaintenanceBypass(maintenanceUser.id, identityClient)
         : false;
     if (!shouldBypassMaintenanceGate({ isPlatformAdmin, isMaintenanceBypassUser })) {
-      const hostname = readHostnameFromRequest(request);
       const maintenance = await resolveRequestMaintenanceState(supabase, hostname);
       if (maintenance.active) {
         debugLogs.push(
@@ -187,14 +167,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
   // Mobile APIs: CORS + continue (maintenance already applied above).
   if (pathname.startsWith("/api/mobile")) {
-    const mobileResponse = NextResponse.next({ request });
+    const mobileResponse = NextResponse.next({ request: { headers: requestHeaders } });
     applyMobileCorsHeaders(mobileResponse.headers, request);
     return mobileResponse;
   }
 
   // Non-mobile APIs matched only for maintenance; pass through afterward.
   if (pathname.startsWith("/api/")) {
-    return NextResponse.next({ request });
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   if (
@@ -216,47 +196,25 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
         nextRaw
         && nextRaw.startsWith("/")
         && !nextRaw.startsWith("//")
-        && nextRaw.startsWith("/activate?")
-        && /(?:^|[?&])token=[^&]+/.test(nextRaw)
+        && nextRaw !== "/login"
       ) {
-        debugLogs.push(`[middleware] /login: honoring activate next=${nextRaw}`);
+        debugLogs.push(`[middleware] /login: honoring next=${nextRaw}`);
         logDebug(debugLogs);
         return NextResponse.redirect(new URL(nextRaw, request.url));
       }
 
-      const platformAdminExists = await hasPlatformAdmin(user.id);
-      debugLogs.push(`[middleware] /login: platformAdminExists=${platformAdminExists}`);
-      if (platformAdminExists) {
-        debugLogs.push(`[middleware] /login: redirecting to /admin`);
+      const kinds = await listWorkspaceKinds(user.id);
+      debugLogs.push(`[middleware] /login: workspaces=${kinds.join(",") || "none"}`);
+      if (kinds.length >= 2) {
+        debugLogs.push(`[middleware] /login: redirecting to /select-workspace`);
         logDebug(debugLogs);
-        return NextResponse.redirect(new URL("/admin", request.url));
+        return NextResponse.redirect(new URL("/select-workspace", request.url));
       }
-
-      if (await hasResellerAdmin(user.id)) {
-        if (readWorkspaceModeFromRequest() === "operator" && (await hasMembership(user.id))) {
-          debugLogs.push(`[middleware] /login: reseller admin in operator mode → /dashboard`);
-          logDebug(debugLogs);
-          return NextResponse.redirect(new URL("/dashboard", request.url));
-        }
-        debugLogs.push(`[middleware] /login: redirecting to /reseller`);
+      if (kinds.length === 1 && kinds[0]) {
+        const destination = homeForKind(kinds[0]);
+        debugLogs.push(`[middleware] /login: redirecting to ${destination}`);
         logDebug(debugLogs);
-        return NextResponse.redirect(new URL("/reseller", request.url));
-      }
-
-      const membershipExists = await hasMembership(user.id);
-      debugLogs.push(`[middleware] /login: membershipExists=${membershipExists}`);
-      if (membershipExists) {
-        debugLogs.push(`[middleware] /login: redirecting to /dashboard`);
-        logDebug(debugLogs);
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-
-      const ownerAccessExists = await hasOwnerPortalAccess(user.id);
-      debugLogs.push(`[middleware] /login: ownerAccessExists=${ownerAccessExists}`);
-      if (ownerAccessExists) {
-        debugLogs.push(`[middleware] /login: redirecting to /owner-portal/dashboard`);
-        logDebug(debugLogs);
-        return NextResponse.redirect(new URL("/owner-portal/dashboard", request.url));
+        return NextResponse.redirect(new URL(destination, request.url));
       }
 
       debugLogs.push(`[middleware] /login: redirecting to /account-type`);
@@ -278,11 +236,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
+    const kinds = await listWorkspaceKinds(user.id);
+    if (kinds.length >= 2) {
+      return NextResponse.redirect(new URL("/select-workspace", request.url));
     }
-    if (await hasMembership(user.id)) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+    if (kinds.length === 1 && kinds[0]) {
+      return NextResponse.redirect(new URL(homeForKind(kinds[0]), request.url));
     }
     return NextResponse.redirect(new URL("/account-type", request.url));
   }
@@ -292,8 +251,12 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
+    return response;
+  }
+
+  if (pathname === "/select-workspace") {
+    if (user === null) {
+      return NextResponse.redirect(new URL("/login", request.url));
     }
     return response;
   }
@@ -314,9 +277,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
-    }
     if (!(await hasResellerAdmin(user.id))) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
@@ -328,25 +288,33 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
-    }
-    if (await hasResellerAdmin(user.id) && readWorkspaceModeFromRequest() !== "operator") {
-      return NextResponse.redirect(new URL("/reseller", request.url));
+    if (!(await hasMembership(user.id))) {
+      const kinds = await listWorkspaceKinds(user.id);
+      if (kinds.length === 1 && kinds[0]) {
+        return NextResponse.redirect(new URL(homeForKind(kinds[0]), request.url));
+      }
+      if (kinds.length >= 2) {
+        return NextResponse.redirect(new URL("/select-workspace", request.url));
+      }
+      return NextResponse.redirect(new URL("/account-type", request.url));
     }
     return response;
   }
 
-  // Dashboard: operators only (platform admins go to /admin)
+  // Dashboard: operators with an active membership. Cookies are not authorization.
   if (pathname.startsWith("/dashboard")) {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
-    }
-    if (await hasResellerAdmin(user.id) && readWorkspaceModeFromRequest() !== "operator") {
-      return NextResponse.redirect(new URL("/reseller", request.url));
+    if (!(await hasMembership(user.id))) {
+      const kinds = await listWorkspaceKinds(user.id);
+      if (kinds.length === 1 && kinds[0]) {
+        return NextResponse.redirect(new URL(homeForKind(kinds[0]), request.url));
+      }
+      if (kinds.length >= 2) {
+        return NextResponse.redirect(new URL("/select-workspace", request.url));
+      }
+      return NextResponse.redirect(new URL("/account-type", request.url));
     }
     return response;
   }
@@ -366,10 +334,6 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     if (user === null) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (await hasPlatformAdmin(user.id)) {
-      return NextResponse.redirect(new URL("/admin", request.url));
-    }
-
     const ownerAccessExists = await hasOwnerPortalAccess(user.id);
     if (!ownerAccessExists) {
       return NextResponse.redirect(new URL("/account-type", request.url));
@@ -445,6 +409,7 @@ export const config = {
     "/reseller/:path*",
     "/owner-portal/:path*",
     "/desktop/auth/complete",
+    "/select-workspace",
     "/api/:path*"
   ]
 };

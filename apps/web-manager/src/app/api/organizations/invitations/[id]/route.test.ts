@@ -52,7 +52,7 @@ describe("/api/organizations/invitations/[id]", () => {
         data: {
           invitationId: "tmi-1",
           email: "manager@example.com",
-          role: "property_manager",
+          role: "operator",
           canOwnProperties: false,
           expiresAtIso: "2026-04-16T00:00:00.000Z",
           activationLink: "https://harakaproperty.com/team-invite?token=abc"
@@ -70,7 +70,7 @@ describe("/api/organizations/invitations/[id]", () => {
       data: {
         invitationId: "tmi-1",
         email: "manager@example.com",
-        role: "property_manager",
+        role: "operator",
         canOwnProperties: false,
         expiresAtIso: "2026-04-16T00:00:00.000Z",
         activationLink: "https://harakaproperty.com/team-invite?token=abc"

@@ -31,7 +31,7 @@ describe("createTenantInvitation notifications", () => {
         tenantId: "tenant-1",
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
           memberships: [{
@@ -39,7 +39,7 @@ describe("createTenantInvitation notifications", () => {
             userId: "user-1",
             organizationId: "org-1",
             organizationName: "Org 1",
-            role: "landlord",
+            role: "operator",
             status: "active",
             capabilities: { canOwnProperties: true },
             createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -116,7 +116,7 @@ describe("createTenantInvitation notifications", () => {
         tenantId: "tenant-1",
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
           memberships: [{
@@ -124,7 +124,7 @@ describe("createTenantInvitation notifications", () => {
             userId: "user-1",
             organizationId: "org-1",
             organizationName: "Org 1",
-            role: "landlord",
+            role: "operator",
             status: "active",
             capabilities: { canOwnProperties: true },
             createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -193,7 +193,7 @@ describe("createTenantInvitation notifications", () => {
         tenantId: "tenant-1",
         session: {
           userId: "user-1",
-          role: "landlord",
+          role: "operator",
           organizationId: "org-1",
           capabilities: { canOwnProperties: true },
           memberships: [{
@@ -201,7 +201,7 @@ describe("createTenantInvitation notifications", () => {
             userId: "user-1",
             organizationId: "org-1",
             organizationName: "Org 1",
-            role: "landlord",
+            role: "operator",
             status: "active",
             capabilities: { canOwnProperties: true },
             createdAtIso: "2026-01-01T00:00:00.000Z"

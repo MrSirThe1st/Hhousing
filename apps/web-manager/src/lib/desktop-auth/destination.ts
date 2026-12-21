@@ -1,51 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { listWorkspaceKindsFromSupabase } from "../auth/list-workspace-kinds-edge";
+import { workspaceHomePath } from "../auth/workspace-mode";
 
 export async function resolveAuthenticatedAppPath(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  hostname: string | null
 ): Promise<string> {
-  const { data: platformAdmins } = await supabase
-    .from("platform_admins")
-    .select("user_id")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .limit(1);
-
-  if (platformAdmins && platformAdmins.length > 0) {
-    return "/admin";
+  const kinds = await listWorkspaceKindsFromSupabase(supabase, userId, hostname);
+  if (kinds.length >= 2) {
+    return "/select-workspace";
   }
-
-  const { data: resellerAdmins } = await supabase
-    .from("reseller_admins")
-    .select("user_id")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .limit(1);
-
-  if (resellerAdmins && resellerAdmins.length > 0) {
-    return "/reseller";
+  if (kinds.length === 1 && kinds[0]) {
+    return workspaceHomePath(kinds[0]);
   }
-
-  const { data: memberships } = await supabase
-    .from("organization_memberships")
-    .select("id")
-    .eq("user_id", userId)
-    .limit(1);
-
-  if (memberships && memberships.length > 0) {
-    return "/dashboard";
-  }
-
-  const { data: ownerAccesses } = await supabase
-    .from("owner_portal_accesses")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .limit(1);
-
-  if (ownerAccesses && ownerAccesses.length > 0) {
-    return "/owner-portal/dashboard";
-  }
-
   return "/account-type";
 }

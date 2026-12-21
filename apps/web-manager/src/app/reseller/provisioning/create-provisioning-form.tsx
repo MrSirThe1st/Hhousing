@@ -13,8 +13,8 @@ export function CreateProvisioningForm({
   const [packageId, setPackageId] = useState(packages[0]?.id ?? "");
   const [contactEmail, setContactEmail] = useState("");
   const [contactName, setContactName] = useState("");
-  const [adminRole, setAdminRole] = useState<"property_manager" | "landlord">(
-    "property_manager"
+  const [adminRole, setAdminRole] = useState<"operator">(
+    "operator"
   );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -105,12 +105,11 @@ export function CreateProvisioningForm({
         <select
           value={adminRole}
           onChange={(event) =>
-            setAdminRole(event.target.value as "property_manager" | "landlord")
+            setAdminRole(event.target.value as "operator")
           }
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         >
-          <option value="property_manager">Gestionnaire</option>
-          <option value="landlord">Propriétaire exploitant</option>
+          <option value="operator">Opérateur</option>
         </select>
       </div>
       <button

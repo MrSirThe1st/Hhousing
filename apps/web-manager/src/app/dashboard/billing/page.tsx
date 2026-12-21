@@ -9,9 +9,22 @@ import {
   overdueDays
 } from "../../../lib/billing/saas-billing-ui";
 import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { createRepositoryFromEnv } from "../../api/shared";
+import { isOfficialOrganizationKind } from "@hhousing/domain";
 
 export default async function DashboardBillingPage(): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("billing");
+  const { session, access } = await requireDashboardSectionAccess("billing");
+  const orgRepo = createRepositoryFromEnv();
+  const organization = orgRepo.success
+    ? await orgRepo.data.getOrganizationById(session.organizationId)
+    : null;
+  if (isOfficialOrganizationKind(organization?.orgKind)) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-[#0d1526] dark:text-slate-300">
+        Cette organisation interne officielle dispose de Core complet sans facturation d&apos;abonnement Haraka.
+      </div>
+    );
+  }
   const repo = createPlatformBillingRepositoryFromEnv(process.env);
 
   const [estimate, invoices, overdueInvoice] = await Promise.all([
@@ -65,12 +78,14 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
           <div className="flex flex-wrap gap-2 lg:justify-end">
             {heroInvoice ? (
               <>
-                <Link
-                  href="/dashboard/billing/payments"
-                  className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
-                >
-                  Payer maintenant
-                </Link>
+                {access.billingWritable ? (
+                  <Link
+                    href="/dashboard/billing/payments"
+                    className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
+                  >
+                    Payer maintenant
+                  </Link>
+                ) : null}
                 <a
                   href={`/api/billing/invoices/${heroInvoice.id}/pdf`}
                   className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#010a19] dark:border-slate-700 dark:text-white"

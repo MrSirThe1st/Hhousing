@@ -287,6 +287,15 @@ export async function wipeSeedData(client, supabase) {
 
   await client.query("begin");
   try {
+    try {
+      await client.query(
+        `alter table organization_memberships disable trigger organization_memberships_principal_protect`
+      );
+    } catch (err) {
+      if (err?.code !== "42704" && err?.code !== "42P01") {
+        throw err;
+      }
+    }
     const orgFilter = `organization_id like '${SEED_ID_PREFIX}%'`;
     const idFilter = `id like '${SEED_ID_PREFIX}%'`;
 
@@ -349,6 +358,16 @@ export async function wipeSeedData(client, supabase) {
          and lower(u.email) like $1`,
       [`%@${SEED_EMAIL_DOMAIN}`]
     );
+
+    try {
+      await client.query(
+        `alter table organization_memberships enable trigger organization_memberships_principal_protect`
+      );
+    } catch (err) {
+      if (err?.code !== "42704" && err?.code !== "42P01") {
+        throw err;
+      }
+    }
 
     await client.query("commit");
   } catch (err) {

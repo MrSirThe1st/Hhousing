@@ -48,7 +48,7 @@ function getVariantHeader(experience: PlatformExperience): { title: string; subt
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("dashboard");
+  const { session, access } = await requireDashboardSectionAccess("dashboard");
   const params = await searchParams;
   const operatorContext = await getServerOperatorContext(session);
   const individualFeatures = getIndividualExperienceFeatures(operatorContext.experience);
@@ -67,7 +67,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const header = getVariantHeader(operatorContext.experience);
 
   const initial = activeTab === "overview"
-    ? await loadDashboardInitial(session, { selectedCurrency })
+    ? await loadDashboardInitial(session, { selectedCurrency, includeFinance: access.finances })
     : null;
 
   let workflowData: Awaited<ReturnType<typeof buildDashboardWorkflowData>> | null = null;

@@ -16,7 +16,7 @@ const platformAdminSession = {
 
 const operatorSession = {
   userId: "22222222-2222-2222-2222-222222222222",
-  role: "landlord",
+  role: "operator",
   organizationId: "org-1",
   capabilities: { canOwnProperties: true },
   memberships: []

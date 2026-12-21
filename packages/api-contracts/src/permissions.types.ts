@@ -89,7 +89,7 @@ export interface MemberWithFunctions {
   userId: string;
   name: string;
   email: string;
-  role: 'landlord' | 'property_manager' | 'tenant';
+  role: 'operator' | 'tenant';
   functions: TeamFunction[];
   status: 'active' | 'invited' | 'inactive';
   createdAt: Date;

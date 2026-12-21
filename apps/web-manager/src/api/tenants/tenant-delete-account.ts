@@ -72,8 +72,8 @@ async function resolveTenantForUser(
   userId: string,
   organizationId: string
 ): Promise<Tenant | null> {
-  const byAuth = await tenantRepository.getTenantByAuthUserId(userId);
-  if (byAuth && byAuth.organizationId === organizationId) {
+  const byAuth = await tenantRepository.getTenantByAuthUserIdAndOrganization(userId, organizationId);
+  if (byAuth) {
     return byAuth;
   }
 
@@ -278,6 +278,7 @@ export interface FinalizeTenantAccountDeletionsDeps {
   now?: Date;
   deleteSupabaseUser: DeleteSupabaseUser;
   notify?: AccountDeletionNotifier;
+  canDeleteAuthUser?: (userId: string) => Promise<boolean>;
 }
 
 export async function finalizeTenantAccountDeletions(
@@ -365,8 +366,17 @@ export async function finalizeTenantAccountDeletions(
       }
 
       if (result.authUserId) {
-        await deps.authRepository.deleteMembershipsByUserId(result.authUserId);
-        await deps.deleteSupabaseUser(result.authUserId);
+        await deps.authRepository.deleteTenantMembership(
+          result.authUserId,
+          tenant.organizationId
+        );
+        const remaining = await deps.authRepository.listMembershipsByUserId(result.authUserId);
+        const authDeletionAllowed = deps.canDeleteAuthUser
+          ? await deps.canDeleteAuthUser(result.authUserId)
+          : false;
+        if (remaining.length === 0 && authDeletionAllowed) {
+          await deps.deleteSupabaseUser(result.authUserId);
+        }
       }
 
       if (deps.notify && contactEmail) {

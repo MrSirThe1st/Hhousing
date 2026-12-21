@@ -1,6 +1,7 @@
 import { createAuthRepo, createId, createTenantLeaseRepo, jsonResponse, parseJsonBody } from "../../../../shared";
 import { createTenantLoginOtpRepositoryFromEnv } from "@hhousing/data-access";
 import { verifyTenantLoginOtp } from "../../../../../../api/tenants/tenant-otp";
+import { resolveActiveTenantSession } from "../../../../../../lib/auth/resolve-active-tenant-session";
 
 export async function POST(request: Request): Promise<Response> {
   let body: unknown;
@@ -36,7 +37,25 @@ export async function POST(request: Request): Promise<Response> {
     createMembershipId: () => createId("mem"),
     supabaseAdminUrl,
     supabaseServiceRoleKey,
-    supabaseAnonKey
+    supabaseAnonKey,
+    assertTenantAccess: async ({ userId, organizationId }) => {
+      const access = await resolveActiveTenantSession({
+        userId,
+        request,
+        preferredOrganizationId: organizationId
+      });
+      if (!access.success) {
+        return access;
+      }
+      if (access.data.organizationId !== organizationId) {
+        return {
+          success: false,
+          code: "FORBIDDEN",
+          error: "Tenant organization does not match the authenticated account"
+        };
+      }
+      return { success: true };
+    }
   });
 
   return jsonResponse(result.status, result.body);

@@ -8,11 +8,11 @@ import type {
 } from "@hhousing/api-contracts";
 
 export type OperatorAuthSession = MembershipAuthSession & {
-  role: "landlord" | "property_manager";
+  role: "operator";
 };
 
 /**
- * Require authenticated user with operator role (landlord or property_manager)
+ * Require authenticated user with the unified operator membership role.
  */
 export function requireOperatorSession(session: AuthSession | null): ApiResult<OperatorAuthSession> {
   if (session === null) {
@@ -55,7 +55,7 @@ export function requireOperatorSession(session: AuthSession | null): ApiResult<O
     };
   }
 
-  if (session.role !== "landlord" && session.role !== "property_manager") {
+  if (session.role !== "operator") {
     return {
       success: false,
       code: "FORBIDDEN",
@@ -185,9 +185,9 @@ export function requireResellerAdminSession(
 
   const requestBrandId = options?.requestBrandId;
   if (
-    requestBrandId != null
-    && requestBrandId !== ""
-    && session.brandId !== requestBrandId
+    requestBrandId == null
+    || requestBrandId === ""
+    || session.brandId !== requestBrandId
   ) {
     return {
       success: false,

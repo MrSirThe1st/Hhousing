@@ -1,9 +1,14 @@
 import {
+  Permission,
   parseCreateOwnerInvitationInput,
   type ApiResult,
   type AuthSession,
   type CreateOwnerInvitationOutput
 } from "@hhousing/api-contracts";
+import {
+  requirePermission,
+  type TeamPermissionRepository
+} from "../organizations/permissions";
 import type {
   OrganizationPropertyUnitRepository,
   OwnerPortalAccessRepository
@@ -51,6 +56,7 @@ export interface InviteOwnerDeps {
     organization?: Organization | null;
     brandId?: string | null;
   }) => Promise<void>;
+  teamFunctionsRepository: TeamPermissionRepository;
 }
 
 export async function inviteOwner(
@@ -60,6 +66,15 @@ export async function inviteOwner(
   const access = requireOperatorSession(request.session);
   if (!access.success) {
     return { status: mapErrorCodeToHttpStatus(access.code), body: access };
+  }
+
+  const permissionResult = await requirePermission(
+    access.data,
+    Permission.MANAGE_PROPERTIES,
+    deps.teamFunctionsRepository
+  );
+  if (!permissionResult.success) {
+    return { status: mapErrorCodeToHttpStatus(permissionResult.code), body: permissionResult };
   }
 
   const owner = await deps.propertyRepository.getOwnerById(request.ownerId, access.data.organizationId);
@@ -141,8 +156,7 @@ export async function inviteOwner(
         invitationId: invitation.id,
         ownerId: invitation.ownerId,
         email: invitation.email,
-        expiresAtIso: invitation.expiresAtIso,
-        activationLink
+        expiresAtIso: invitation.expiresAtIso
       }
     }
   };

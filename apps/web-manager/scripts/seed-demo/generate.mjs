@@ -175,24 +175,6 @@ export async function runSeed(client) {
     };
   });
 
-  await bulkInsert(
-    client,
-    "organizations",
-    [
-      "id",
-      "name",
-      "status",
-      "platform_experience",
-      "contact_email",
-      "contact_phone",
-      "contact_whatsapp",
-      "address",
-      "email_signature",
-      "created_at"
-    ],
-    orgs
-  );
-
   // Platform admin
   await client.query(
     `insert into platform_admins (user_id, status, created_at, created_by_user_id)
@@ -271,57 +253,96 @@ export async function runSeed(client) {
 
     for (let i = 0; i < org.profile.landlordCount; i++) {
       // skip if loginable landlord already covers one slot for org 01
-      if (i === 0 && LOGINABLE.operators.some((o) => o.orgKey === org.profile.key && o.role === "landlord")) {
+      if (i === 0 && LOGINABLE.operators.some((o) => o.orgKey === org.profile.key && o.role === "operator")) {
         continue;
       }
-      makeDbMember("landlord", true, "ADMIN");
+      makeDbMember("operator", true, "ADMIN");
     }
     for (let i = 0; i < org.profile.pmCount; i++) {
       if (
-        i < LOGINABLE.operators.filter((o) => o.orgKey === org.profile.key && o.role === "property_manager")
+        i < LOGINABLE.operators.filter((o) => o.orgKey === org.profile.key && o.role === "operator")
           .length
       ) {
         continue;
       }
-      makeDbMember("property_manager", chance(0.3), pick(["LEASING_AGENT", "ADMIN", "ACCOUNTANT"]));
+      makeDbMember("operator", chance(0.3), pick(["LEASING_AGENT", "ADMIN", "ACCOUNTANT"]));
     }
     for (let i = 0; i < org.profile.staffCount; i++) {
       makeDbMember(
-        "property_manager",
+        "operator",
         false,
         pick(["LEASING_AGENT", "ACCOUNTANT", "ADMIN"])
       );
     }
   }
 
-  await bulkInsert(client, "team_functions", [
-    "id",
-    "organization_id",
-    "function_code",
-    "display_name",
-    "description",
-    "permissions",
-    "created_at"
-  ], teamFunctions);
+  for (const org of orgs) {
+    const loginable = LOGINABLE.operators.find((operator) => operator.orgKey === org.profile.key);
+    const fallbackMembership = memberships.find(
+      (membership) => membership.organization_id === org.id && membership.status === "active"
+    );
+    org.principal_user_id = loginable
+      ? authUsers[loginable.email].id
+      : fallbackMembership?.user_id;
+    if (!org.principal_user_id) {
+      throw new Error(`Missing principal for seed organization ${org.id}`);
+    }
+  }
 
-  await bulkInsert(client, "organization_memberships", [
-    "id",
-    "organization_id",
-    "user_id",
-    "role",
-    "status",
-    "can_own_properties",
-    "created_at"
-  ], memberships);
+  await client.query("begin");
+  try {
+    await bulkInsert(
+      client,
+      "organizations",
+      [
+        "id",
+        "name",
+        "status",
+        "platform_experience",
+        "contact_email",
+        "contact_phone",
+        "contact_whatsapp",
+        "address",
+        "email_signature",
+        "created_at",
+        "principal_user_id"
+      ],
+      orgs
+    );
 
-  await bulkInsert(client, "member_functions", [
-    "id",
-    "organization_id",
-    "member_id",
-    "function_id",
-    "assigned_by",
-    "created_at"
-  ], memberFunctions);
+    await bulkInsert(client, "team_functions", [
+      "id",
+      "organization_id",
+      "function_code",
+      "display_name",
+      "description",
+      "permissions",
+      "created_at"
+    ], teamFunctions);
+
+    await bulkInsert(client, "organization_memberships", [
+      "id",
+      "organization_id",
+      "user_id",
+      "role",
+      "status",
+      "can_own_properties",
+      "created_at"
+    ], memberships);
+
+    await bulkInsert(client, "member_functions", [
+      "id",
+      "organization_id",
+      "member_id",
+      "function_id",
+      "assigned_by",
+      "created_at"
+    ], memberFunctions);
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  }
 
   console.log("Seeding owners (org + client)...");
   const owners = [];

@@ -5,6 +5,8 @@ import {
   createPlatformBillingRepositoryFromEnv
 } from "@hhousing/data-access";
 import AdminOrganizationStatusForm from "../../../../components/admin-organization-status-form";
+import AdminOrganizationVerificationForm from "../../../../components/admin-organization-verification-form";
+import OrganizationVerificationBadge from "../../../../components/organization-verification-badge";
 import { getPlatformAuditActionLabel } from "../../../../lib/admin-labels";
 
 function formatDate(iso: string): string {
@@ -27,10 +29,14 @@ export default async function AdminOrganizationDetailPage({
     notFound();
   }
 
-  const [estimate, saasInvoices] = await Promise.all([
-    billingRepo.estimateOrganizationBilling(id),
-    billingRepo.listInvoicesForOrganization(id, 6)
-  ]);
+  const officialOrganization =
+    organization.orgKind === "platform_operating" || organization.orgKind === "reseller_operating";
+  const [estimate, saasInvoices] = officialOrganization
+    ? [null, []]
+    : await Promise.all([
+        billingRepo.estimateOrganizationBilling(id),
+        billingRepo.listInvoicesForOrganization(id, 6)
+      ]);
 
   const healthCards = [
     { label: "Membres", value: organization.health.memberCount },
@@ -46,7 +52,13 @@ export default async function AdminOrganizationDetailPage({
         <Link href="/admin/organizations" className="text-sm text-slate-500 hover:underline dark:text-slate-400">
           ← Organisations
         </Link>
-        <h2 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">{organization.name}</h2>
+        <h2 className="mt-2 flex items-center gap-2 text-2xl font-semibold text-[#010a19] dark:text-white">
+          <span>{organization.name}</span>
+          <OrganizationVerificationBadge verified={organization.verificationStatus === "verified"} />
+        </h2>
+        {organization.orgKind === "platform_operating" || organization.orgKind === "reseller_operating" ? (
+          <p className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">Organisation interne</p>
+        ) : null}
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{organization.id}</p>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           Créée le {formatDate(organization.createdAtIso)}
@@ -71,11 +83,23 @@ export default async function AdminOrganizationDetailPage({
         </div>
       </section>
 
-      <AdminOrganizationStatusForm
+      {organization.orgKind === "platform_operating" || organization.orgKind === "reseller_operating" ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          Les organisations officielles internes ne peuvent pas être désactivées par les contrôles d&apos;abonnement commercial.
+        </p>
+      ) : (
+        <AdminOrganizationStatusForm
+          organizationId={organization.id}
+          currentStatus={organization.status}
+        />
+      )}
+
+      <AdminOrganizationVerificationForm
         organizationId={organization.id}
-        currentStatus={organization.status}
+        verificationStatus={organization.verificationStatus === "verified" ? "verified" : "unverified"}
       />
 
+      {officialOrganization ? null : (
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Abonnement Haraka</h3>
@@ -124,6 +148,7 @@ export default async function AdminOrganizationDetailPage({
           </ul>
         )}
       </section>
+      )}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Membres</h3>

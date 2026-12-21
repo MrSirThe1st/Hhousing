@@ -3,15 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type WorkspaceCapabilities = {
-  canReseller: boolean;
-  canOperator: boolean;
-  mode: "reseller" | "operator";
+type WorkspaceKind = "platform" | "reseller" | "operator" | "owner";
+
+type AuthorizedWorkspace = {
+  kind: WorkspaceKind;
+  href: string;
+  label: string;
 };
 
-export default function WorkspaceSwitcher(): React.ReactElement | null {
+export default function WorkspaceSwitcher({
+  currentKind
+}: {
+  currentKind: WorkspaceKind;
+}): React.ReactElement | null {
   const router = useRouter();
-  const [capabilities, setCapabilities] = useState<WorkspaceCapabilities | null>(null);
+  const [workspaces, setWorkspaces] = useState<AuthorizedWorkspace[] | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -20,27 +26,24 @@ export default function WorkspaceSwitcher(): React.ReactElement | null {
       const response = await fetch("/api/auth/workspace");
       const payload = (await response.json()) as {
         success: boolean;
-        data?: WorkspaceCapabilities;
+        data?: { workspaces?: AuthorizedWorkspace[] };
       };
-      if (cancelled || !payload.success || !payload.data) {
+      if (cancelled || !payload.success || !payload.data?.workspaces) {
         return;
       }
-      if (!payload.data.canReseller || !payload.data.canOperator) {
-        return;
-      }
-      setCapabilities(payload.data);
+      setWorkspaces(payload.data.workspaces);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (capabilities === null) {
+  if (workspaces === null || workspaces.length < 2) {
     return null;
   }
 
-  async function switchMode(mode: "reseller" | "operator"): Promise<void> {
-    if (pending || capabilities?.mode === mode) {
+  async function switchMode(workspace: AuthorizedWorkspace): Promise<void> {
+    if (pending || workspace.kind === currentKind) {
       return;
     }
     setPending(true);
@@ -48,13 +51,13 @@ export default function WorkspaceSwitcher(): React.ReactElement | null {
       const response = await fetch("/api/auth/workspace", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode })
+        body: JSON.stringify({ mode: workspace.kind })
       });
-      const payload = (await response.json()) as { success: boolean };
+      const payload = (await response.json()) as { success: boolean; data?: { href?: string } };
       if (!payload.success) {
         return;
       }
-      router.push(mode === "reseller" ? "/reseller" : "/dashboard");
+      router.push(payload.data?.href ?? workspace.href);
       router.refresh();
     } finally {
       setPending(false);
@@ -62,35 +65,25 @@ export default function WorkspaceSwitcher(): React.ReactElement | null {
   }
 
   return (
-    <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-900/60">
-      <button
-        type="button"
+    <label className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <span className="sr-only">Changer d&apos;espace</span>
+      <select
         disabled={pending}
-        onClick={() => {
-          void switchMode("reseller");
+        value={currentKind}
+        onChange={(event) => {
+          const next = workspaces.find((workspace) => workspace.kind === event.target.value);
+          if (next) {
+            void switchMode(next);
+          }
         }}
-        className={`rounded-full px-3 py-1.5 font-medium transition ${
-          capabilities.mode === "reseller"
-            ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
-            : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-        }`}
+        className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100"
       >
-        Partenaire
-      </button>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => {
-          void switchMode("operator");
-        }}
-        className={`rounded-full px-3 py-1.5 font-medium transition ${
-          capabilities.mode === "operator"
-            ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
-            : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-        }`}
-      >
-        Opérateur
-      </button>
-    </div>
+        {workspaces.map((workspace) => (
+          <option key={workspace.kind} value={workspace.kind}>
+            {workspace.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

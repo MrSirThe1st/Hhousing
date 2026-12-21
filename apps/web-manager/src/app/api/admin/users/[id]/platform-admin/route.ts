@@ -61,7 +61,22 @@ export async function PATCH(
       return jsonResponse(200, { success: true, data });
     }
 
-    const revoked = await repo.revokePlatformAdmin(targetUserId);
+    let revoked = false;
+    try {
+      revoked = await repo.revokePlatformAdmin(targetUserId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "PLATFORM_PRINCIPAL_PROTECTED" || message === "LAST_PLATFORM_ADMIN_PROTECTED") {
+        return jsonResponse(409, {
+          success: false,
+          code: "CONFLICT",
+          error: message === "PLATFORM_PRINCIPAL_PROTECTED"
+            ? "Transfer platform principal before revoking this administrator"
+            : "The last platform administrator cannot be revoked"
+        });
+      }
+      throw error;
+    }
     if (!revoked) {
       return jsonResponse(404, {
         success: false,

@@ -13,7 +13,7 @@ import { isIndividualExperience } from "../lib/platform-experience";
 type ProfileTab = "organisation" | "compte";
 
 interface ProfileSettingsViewProps {
-  role: "landlord" | "property_manager" | "platform_admin";
+  role: "operator" | "platform_admin";
   organization: Organization | null;
   canEditOrganization: boolean;
   initialTab?: ProfileTab;

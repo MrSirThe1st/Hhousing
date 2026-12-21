@@ -2,14 +2,14 @@ import {
   Permission,
   TeamFunctionCode,
   parseAcceptTeamMemberInvitationInput,
-  parseInvitePropertyManagerInput
+  parseInviteOperatorInput
 } from "@hhousing/api-contracts";
 import type {
   AcceptTeamMemberInvitationOutput,
   ApiResult,
   AuthSession,
   MembershipAuthSession,
-  InvitePropertyManagerOutput,
+  InviteOperatorOutput,
   ListOrganizationMembersOutput,
   ListTeamMemberInvitationsOutput,
   TeamMemberInvitationPreview,
@@ -212,7 +212,7 @@ function isMissingTeamFunctionsSchema(error: unknown): boolean {
 }
 
 function requireOperator(session: AuthSession): ApiResult<AuthSession> {
-  if (session.role !== "landlord" && session.role !== "property_manager") {
+  if (session.role !== "operator") {
     return {
       success: false,
       code: "FORBIDDEN",
@@ -265,7 +265,7 @@ async function requireTeamInviteAuthority(
   repository: AuthRepository,
   teamFunctionsRepository?: TeamFunctionsRepository
 ): Promise<ApiResult<MembershipAuthSession>> {
-  if (session.role !== "landlord" && session.role !== "property_manager") {
+  if (session.role !== "operator") {
     return {
       success: false,
       code: "FORBIDDEN",
@@ -286,15 +286,8 @@ async function requireTeamInviteAuthority(
     };
   }
 
-  const operatorMemberships = (await repository.listMembershipsByOrganization(session.organizationId))
-    .filter((membership) => membership.role === "landlord" || membership.role === "property_manager")
-    .sort(
-      (left, right) =>
-        new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime()
-    );
-
-  const accountOwnerMembership = operatorMemberships[0];
-  if (accountOwnerMembership?.id === currentMembership.id) {
+  const { isAccountOwner } = await import("../../lib/operator-context");
+  if (await isAccountOwner(session)) {
     return { success: true, data: session };
   }
 
@@ -310,15 +303,11 @@ async function requireTeamInviteAuthority(
     return { success: true, data: session };
   }
 
-  if (accountOwnerMembership?.id !== currentMembership.id) {
-    return {
-      success: false,
-      code: "FORBIDDEN",
-      error: "Only the account owner or an admin can manage team invitations"
-    };
-  }
-
-  return { success: true, data: session };
+  return {
+    success: false,
+    code: "FORBIDDEN",
+    error: "Only the account owner or an admin can manage team invitations"
+  };
 }
 
 async function createAndSendTeamMemberInvitation(params: {
@@ -334,10 +323,10 @@ async function createAndSendTeamMemberInvitation(params: {
   }) => Promise<void>;
   organizationId: string;
   email: string;
-  role: "property_manager";
+  role: "operator";
   canOwnProperties: boolean;
   createdByUserId: string;
-}): Promise<InvitePropertyManagerOutput> {
+}): Promise<InviteOperatorOutput> {
   const token = params.createToken ? params.createToken() : randomBytes(24).toString("hex");
   const tokenHash = hashToken(token);
   const expiresAtIso = buildExpiryIso(7);
@@ -434,7 +423,7 @@ export async function listOrganizationMembers(
 
   const memberships = await deps.repository
     .listMembershipsByOrganization(organizationId)
-    .then((items) => items.filter((membership) => membership.role !== "tenant"));
+    .then((items) => items.filter((membership) => membership.role === "operator"));
   return { status: 200, body: { success: true, data: { memberships } } };
 }
 
@@ -473,17 +462,17 @@ export async function listTeamMemberInvitations(
   return { status: 200, body: { success: true, data: { invitations } } };
 }
 
-export interface InvitePropertyManagerRequest {
+export interface InviteOperatorRequest {
   body: unknown;
   session: AuthSession | null;
 }
 
-export interface InvitePropertyManagerResponse {
+export interface InviteOperatorResponse {
   status: number;
-  body: ApiResult<InvitePropertyManagerOutput>;
+  body: ApiResult<InviteOperatorOutput>;
 }
 
-export interface InvitePropertyManagerDeps {
+export interface InviteOperatorDeps {
   repository: AuthRepository;
   teamFunctionsRepository?: TeamFunctionsRepository;
   createId: () => string;
@@ -497,10 +486,10 @@ export interface InvitePropertyManagerDeps {
   }) => Promise<void>;
 }
 
-export async function invitePropertyManager(
-  request: InvitePropertyManagerRequest,
-  deps: InvitePropertyManagerDeps
-): Promise<InvitePropertyManagerResponse> {
+export async function inviteOperator(
+  request: InviteOperatorRequest,
+  deps: InviteOperatorDeps
+): Promise<InviteOperatorResponse> {
   const sessionResult = requireOperatorSession(request.session);
   if (!sessionResult.success) {
     return { status: mapErrorCodeToHttpStatus(sessionResult.code), body: sessionResult };
@@ -515,7 +504,7 @@ export async function invitePropertyManager(
     return { status: mapErrorCodeToHttpStatus(operatorResult.code), body: operatorResult };
   }
 
-  const parsed = parseInvitePropertyManagerInput(
+  const parsed = parseInviteOperatorInput(
     request.body,
     sessionResult.data.organizationId
   );
@@ -760,10 +749,10 @@ export interface ResendTeamMemberInvitationRequest {
 
 export interface ResendTeamMemberInvitationResponse {
   status: number;
-  body: ApiResult<InvitePropertyManagerOutput>;
+  body: ApiResult<InviteOperatorOutput>;
 }
 
-export interface ResendTeamMemberInvitationDeps extends InvitePropertyManagerDeps {}
+export interface ResendTeamMemberInvitationDeps extends InviteOperatorDeps {}
 
 export async function resendTeamMemberInvitation(
   request: ResendTeamMemberInvitationRequest,
@@ -974,19 +963,22 @@ export async function updateMemberFunctions(
     };
   }
 
-  // Landlords cannot have functions
-  if (membership.role === "landlord") {
+  if (membership.role !== "operator") {
     return {
       status: 400,
-      body: { success: false, code: "VALIDATION_ERROR", error: "Landlords cannot have functions" }
+      body: { success: false, code: "VALIDATION_ERROR", error: "Functions can only be assigned to operators" }
     };
   }
 
-  // property_manager must keep at least one function
-  if (newFunctionCodes.length === 0) {
+  const { isAccountOwner } = await import("../../lib/operator-context");
+  const targetIsPrincipal = await isAccountOwner({
+    ...sessionResult.data,
+    userId: membership.userId
+  });
+  if (!targetIsPrincipal && newFunctionCodes.length === 0) {
     return {
       status: 400,
-      body: { success: false, code: "VALIDATION_ERROR", error: "Select at least one function for a property manager" }
+      body: { success: false, code: "VALIDATION_ERROR", error: "Select at least one function for a team member" }
     };
   }
 
@@ -1002,21 +994,14 @@ export async function updateMemberFunctions(
     };
   }
 
-  const operatorMemberships = (await deps.repository.listMembershipsByOrganization(sessionResult.data.organizationId))
-    .filter((item) => item.role === "landlord" || item.role === "property_manager")
-    .sort(
-      (left, right) =>
-        new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime()
-    );
-  const accountOwnerMembership = operatorMemberships[0] ?? null;
-  const isAccountOwner = accountOwnerMembership?.id === currentMembership.id;
+  const isPrincipal = await isAccountOwner(sessionResult.data);
   const hasManageOrganizationPermission = await memberHasStrictTeamPermission(
     sessionResult.data,
     deps.repository,
     deps.teamFunctionsRepository,
     Permission.MANAGE_ORG
   );
-  const canAssignAdmin = isAccountOwner || hasManageOrganizationPermission;
+  const canAssignAdmin = isPrincipal || hasManageOrganizationPermission;
 
   for (const functionCode of newFunctionCodes) {
     const escalationCheck = validateFunctionEscalation(

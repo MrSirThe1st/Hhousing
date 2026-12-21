@@ -6,7 +6,7 @@ import { createLease } from "./lease";
 
 const operatorSession: AuthSession = {
   userId: "user-1",
-  role: "property_manager",
+  role: "operator",
   organizationId: "org-1",
   capabilities: { canOwnProperties: false },
   memberships: [
@@ -15,7 +15,7 @@ const operatorSession: AuthSession = {
       userId: "user-1",
       organizationId: "org-1",
       organizationName: "Org 1",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-03-31T00:00:00.000Z"
@@ -405,7 +405,7 @@ describe("createLease", () => {
     });
   });
 
-  it("forbids create when property_manager lacks create_lease permission", async () => {
+  it("forbids create when an operator lacks create_lease permission", async () => {
     const repository = {
       createLease: vi.fn(),
       createTenant: vi.fn(),

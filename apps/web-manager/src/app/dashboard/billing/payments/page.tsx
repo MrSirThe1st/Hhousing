@@ -13,7 +13,7 @@ import {
 import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access";
 
 export default async function DashboardBillingPaymentsPage(): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("billing");
+  const { session, access } = await requireDashboardSectionAccess("billing");
   const repo = createPlatformBillingRepositoryFromEnv(process.env);
   const paymentConfig = readSaasBillingPaymentConfig(process.env);
 
@@ -113,7 +113,7 @@ export default async function DashboardBillingPaymentsPage(): Promise<React.Reac
             </p>
           )}
 
-          {heroInvoice && heroInvoice.status === "issued" ? (
+          {access.billingWritable && heroInvoice && heroInvoice.status === "issued" ? (
             <div className="mt-5">
               <ReportSaasPaymentButton
                 invoiceId={heroInvoice.id}

@@ -3,6 +3,7 @@ import { requireOperatorSession, mapErrorCodeToHttpStatus } from "../../../api/s
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { resolveDashboardAccess } from "../../../lib/dashboard-access";
 import { jsonResponse } from "../shared";
+import { isOfficialOrganizationBillingExcluded } from "../../../lib/official-org-billing";
 
 export async function GET(): Promise<Response> {
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
@@ -16,6 +17,14 @@ export async function GET(): Promise<Response> {
       success: false,
       code: "FORBIDDEN",
       error: "Missing billing access"
+    });
+  }
+
+  if (await isOfficialOrganizationBillingExcluded(access.data.organizationId)) {
+    return jsonResponse(403, {
+      success: false,
+      code: "FORBIDDEN",
+      error: "Official operating organizations are excluded from SaaS billing"
     });
   }
 

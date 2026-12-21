@@ -54,7 +54,7 @@ describe("/api/tenants/[id]/invite", () => {
   it("forwards auth session and tenant id", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

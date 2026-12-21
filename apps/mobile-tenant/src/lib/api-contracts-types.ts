@@ -52,14 +52,14 @@ export interface ListTenantConversationsOutput {
   }>;
 }
 
-export type TeamInviteRole = "landlord" | "property_manager" | "platform_admin";
+export type TeamInviteRole = "operator";
 
-export interface InvitePropertyManagerInput {
+export interface InviteOperatorInput {
   email: string;
   role: TeamInviteRole;
 }
 
-export interface InvitePropertyManagerOutput {
+export interface InviteOperatorOutput {
   success: boolean;
   invitationId: string;
 }

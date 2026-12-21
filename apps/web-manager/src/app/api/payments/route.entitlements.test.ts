@@ -57,13 +57,13 @@ describe("GET /api/payments commercial entitlement (NHO-14)", () => {
     vi.clearAllMocks();
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-reseller",
       memberships: [
         {
           id: "m-1",
           organizationId: "org-reseller",
-          role: "landlord"
+          role: "operator"
         }
       ]
     });

@@ -1,14 +1,14 @@
-# Role test accounts (Haraka + Orbit)
+# Role test accounts (Haraka + Orbit UAT)
 
 **Source of truth (machine-readable):** [role-test-accounts.json](./role-test-accounts.json)  
-**Sync script:** `node apps/web-manager/scripts/sync-role-test-accounts.mjs`  
-**Constraints:** Seed / Marc `+alias` accounts only. Never use genuine customer emails. No Orbit portfolio orgs in this pass.
+**UAT guide:** [UAT_ACCEPTANCE_RESET.md](./UAT_ACCEPTANCE_RESET.md)  
+**Constraints:** Seed / Marc `+alias` accounts only. Never use genuine customer emails.
 
 ## Password
 
 | Domain | Password |
 |---|---|
-| `*@seed.demo` | `DemoSeed123!` |
+| `*@seed.demo` | `DemoSeed123!` unless rotated |
 | Marc Gmail aliases (`+admin`, `+orbit-*`, `+haraka-isolation`) | The password already set on those accounts |
 
 ## Login URLs
@@ -17,10 +17,12 @@
 |---|---|
 | Haraka production | https://www.harakaproperty.com/login |
 | Haraka local | http://localhost:3010/login |
+| Orbit production | https://orbit-demo.harakaproperty.com/login |
 | Orbit synthetic local | http://orbit.localhost:3010/login (requires hosts file + brand_hosts) |
 | Owner portal | Same login; middleware routes active portal users to `/owner-portal` |
-| Platform admin | Same login → `/admin` |
-| Reseller admin | Orbit host login → `/reseller` |
+| Platform admin | Same login → `/admin` when that is the only workspace |
+| Multi-workspace principal | Same login → `/select-workspace` when two or more workspaces are authorized |
+| Reseller admin | Orbit host login → `/reseller` when that is the only workspace |
 
 ## Maintenance bypass
 
@@ -29,67 +31,68 @@
 - **Does not** grant platform_admin, change RBAC, or weaken brand / org / reseller isolation
 - Platform admins are intentionally **not** stored on the allowlist (they already bypass)
 
-After enabling global or brand maintenance in `/admin/maintenance`, allowlisted role accounts can still reach their normal surfaces.
+Global maintenance is on. Allowlisted role accounts can still reach their normal surfaces.
 
-## Account matrix (3 per role)
+## Account matrix
 
-### platform_admin → `/admin`
+### platform_admin
 
 | Email | Org | Expected |
 |---|---|---|
 | `marcilungambuyu+admin@gmail.com` | — | SaaS admin, maintenance toggles |
-| `admin@seed.demo` | — | SaaS admin, maintenance toggles |
-| `admin2@seed.demo` | — | SaaS admin, maintenance toggles |
+| `admin@seed.demo` | `org_haraka_operating` after designation | Designated Haraka principal; picker for platform admin and Haraka Property |
+| `admin2@seed.demo` | — | Ordinary platform admin; no automatic operational membership |
 
-### landlord → `/dashboard` (Haraka)
-
-| Email | Organization | Expected |
-|---|---|---|
-| `landlord1@seed.demo` | Seed Gestion Immobilière Kinshasa (`seed_org_01`) | Full operator CRUD; `canOwnProperties`; ADMIN function |
-| `landlord2@seed.demo` | Seed Habitat Lubumbashi SARL (`seed_org_02`) | Full operator CRUD; `canOwnProperties` |
-| `landlord3@seed.demo` | Seed Residences Kolwezi (`seed_org_03`) | Full operator CRUD; `canOwnProperties` |
-
-### property_manager → `/dashboard` (Haraka)
+### organization principal / operator → `/dashboard` (Haraka)
 
 | Email | Organization | Expected |
 |---|---|---|
-| `pm1@seed.demo` | `seed_org_01` | Full operator CRUD; ADMIN function |
-| `pm2@seed.demo` | `seed_org_02` | Full operator CRUD; ADMIN function |
-| `marcilungambuyu+haraka-isolation@gmail.com` | `seed_org_01` | Org-scoped only |
+| `landlord1@seed.demo` | Haraka Gestion Kinshasa (`uat_org_haraka_gestion`) | Organization principal; Horizon CRUD; ADMIN function |
+| `landlord2@seed.demo` | Villa Les Acacias (`uat_org_haraka_acacias`) | Independent principal managing own property |
 
-### org staff (team functions)
+### team operators → `/dashboard`
 
-Same three as landlord1 / pm1 / pm2 (ADMIN function assigned). Use for staff-permission checks.
+| Email | Organization | Expected |
+|---|---|---|
+| `pm1@seed.demo` | `uat_org_haraka_gestion` | Horizon operator; ADMIN function |
+| `uat.accountant@seed.demo` | `uat_org_haraka_gestion` | ACCOUNTANT: payments, invoices, reports |
+| `uat.leasing@seed.demo` | `uat_org_haraka_gestion` | LEASING_AGENT: leases and tenants; invoices denied without `view_payments` |
+| `marcilungambuyu+haraka-isolation@gmail.com` | `uat_org_haraka_gestion` | Haraka org scope only |
+| `uat.palmier.pm@seed.demo` | Orbit Client Palmier (`uat_org_orbit_palmier`) | Palmier only; Orbit host |
+
+The designated Nhood reseller principal uses the Orbit host picker, then can switch into the official operating workspace for Émeraude and Bellevue. Ordinary reseller admins have no automatic operating membership.
 
 ### managed-property owner → `/owner-portal`
 
-| Email | Organization | Expected |
-|---|---|---|
-| `owner1@seed.demo` | `seed_org_01` | Portal for linked owner only |
-| `owner2@seed.demo` | `seed_org_02` | Portal for linked owner only |
-| `owner3@seed.demo` | `seed_org_03` (`seed_own_0015`) | Portal for linked owner only |
+| Email | Scope |
+|---|---|
+| `owner1@seed.demo` | Résidence Horizon only |
+| `owner2@seed.demo` | Villa Les Acacias only |
+| `uat.owner.palmier@seed.demo` | Résidence Palmier only |
+| `uat.owner.nhood@seed.demo` | Émeraude and Bellevue only |
 
 ### tenant → mobile-tenant
 
-| Email | Organization | Expected |
-|---|---|---|
-| `tenant1@seed.demo` | `seed_org_01` | Own lease / payments / maintenance; **no** web-manager |
-| `tenant2@seed.demo` | `seed_org_01` | Same |
-| `tenant3@seed.demo` | `seed_org_01` | Same |
+| Email | Lease |
+|---|---|
+| `tenant1@seed.demo` | Horizon A1, December rent paid |
+| `tenant2@seed.demo` | Horizon RDC-02, December unpaid |
+| `tenant3@seed.demo` | Villa Les Acacias, December unpaid |
+| `uat.tenant.palmier@seed.demo` | Palmier P2, partial October invoice |
+
+Tenants are denied manager APIs. A tenant web `/dashboard` visit currently redirects to `/account-type`.
 
 ### reseller_admin → `/reseller` (Orbit brand host)
 
 | Email | Reseller | Expected |
 |---|---|---|
-| `marcilungambuyu+orbit-reseller@gmail.com` | Nhood Synthetic | Reseller + dual-hat operator (`org_nhood_operating_synthetic` after 0084) |
-| `marcilungambuyu+orbit-sibling@gmail.com` | Orbit Sibling Synthetic | Cross-reseller isolation; no Nhood operating membership |
-| `reseller3@seed.demo` | Nhood Synthetic | Reseller + dual-hat operator (`org_nhood_operating_synthetic` after 0084) |
-
-**Note:** After Phase 4B (`0084`), Nhood reseller admins get explicit membership on the synthetic operating org for workspace switching. Sibling reseller does not.
+| `marcilungambuyu+orbit-reseller@gmail.com` | Nhood Synthetic | Designated reseller principal; picker for reseller admin and official operating workspace |
+| `marcilungambuyu+orbit-sibling@gmail.com` | Orbit Sibling Synthetic | Cross-reseller isolation; no Nhood customer portfolio |
+| `reseller3@seed.demo` | Nhood Synthetic | Ordinary reseller admin; no automatic operational membership |
 
 ## Isolation rules while testing
 
-1. Seed orgs only — do not operate inside genuine customer orgs.
-2. Bypass ≠ privilege: a bypassed landlord still cannot open `/admin` or another org’s data.
-3. Reseller admins must use an Orbit allowlisted host (`orbit-demo.harakaproperty.com` in prod, `orbit.localhost` locally).
-4. Re-sync after adding emails: edit `role-test-accounts.json`, then run `sync-role-test-accounts.mjs`.
+1. Use only the UAT organizations above.
+2. Bypass ≠ privilege: a bypassed operator still cannot open `/admin` or another org’s data.
+3. Reseller admins must use an Orbit allowlisted host.
+4. Detached leftover seed accounts (`landlord3`, `pm2`, `owner3`, `tenant4`–`tenant8`) have no organization membership.

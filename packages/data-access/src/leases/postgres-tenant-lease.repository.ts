@@ -1823,8 +1823,24 @@ export function createPostgresTenantLeaseRepository(
         `select ${TENANT_COLUMNS}
          from tenants
          where auth_user_id = $1
+         order by created_at desc
          limit 1`,
         [authUserId]
+      );
+      return result.rows[0] ? mapTenant(result.rows[0]) : null;
+    },
+
+    async getTenantByAuthUserIdAndOrganization(
+      authUserId: string,
+      organizationId: string
+    ): Promise<Tenant | null> {
+      const result = await client.query<TenantRow>(
+        `select ${TENANT_COLUMNS}
+         from tenants
+         where auth_user_id = $1
+           and organization_id = $2
+         limit 1`,
+        [authUserId, organizationId]
       );
       return result.rows[0] ? mapTenant(result.rows[0]) : null;
     },

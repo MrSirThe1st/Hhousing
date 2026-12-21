@@ -1,4 +1,4 @@
-export type TeamMemberInvitationRole = "property_manager";
+export type TeamMemberInvitationRole = "operator";
 
 export interface TeamMemberInvitation {
   id: string;

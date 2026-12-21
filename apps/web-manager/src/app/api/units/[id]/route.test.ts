@@ -47,9 +47,9 @@ import { GET, PATCH } from "./route";
 
 const operatorSession = {
   userId: "user-1",
-  role: "landlord" as const,
+  role: "operator" as const,
   organizationId: "org-1",
-  memberships: [{ id: "membership-1", organizationId: "org-1", role: "landlord" }]
+  memberships: [{ id: "membership-1", organizationId: "org-1", role: "operator" }]
 };
 
 describe("/api/units/[id]", () => {
@@ -129,7 +129,7 @@ describe("/api/units/[id]", () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       ...operatorSession,
       organizationId: "org_a",
-      memberships: [{ id: "membership-1", organizationId: "org_a", role: "landlord" }]
+      memberships: [{ id: "membership-1", organizationId: "org_a", role: "operator" }]
     });
 
     getUnitByIdMock.mockResolvedValue(null);

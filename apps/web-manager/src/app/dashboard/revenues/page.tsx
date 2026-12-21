@@ -2,14 +2,14 @@ import CurrencyTotalStack from "../../../components/currency-total-stack";
 import FinanceFilterForm from "../../../components/finance-filter-form";
 import RevenuesLedgerTable from "../../../components/revenues-ledger-table";
 import { loadRevenuesPageData } from "../../../lib/revenues-page-data";
-import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { requireFinancePageAccess } from "../../../lib/require-finance-page-access";
 
 type RevenuesPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function RevenuesPage({ searchParams }: RevenuesPageProps): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("finances");
+  const { session } = await requireFinancePageAccess();
 
   const params = await searchParams;
   const dataset = await loadRevenuesPageData(session, params);

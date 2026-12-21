@@ -18,7 +18,7 @@ const createInvitationSchema = z.object({
   organizationName: z.string().trim().min(1).max(200),
   contactEmail: z.string().trim().email().max(320),
   contactName: z.string().trim().max(200).nullable().optional(),
-  adminRole: z.enum(["property_manager", "landlord"]).default("property_manager")
+  adminRole: z.enum(["operator"]).default("operator")
 });
 
 function hashToken(token: string): string {
@@ -150,7 +150,7 @@ export async function createInvitationHandler(
     parsed.data.packageId,
     access.body.data.resellerId
   );
-  if (!pkg || pkg.package.status !== "active") {
+  if (!pkg || pkg.package.status !== "active" || pkg.package.code === "official_core") {
     return {
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Package not found" }

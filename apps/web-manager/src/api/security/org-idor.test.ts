@@ -38,9 +38,9 @@ describe("NHO-42 org IDOR suite", () => {
       success: true,
       data: {
         userId: "user_a",
-        role: "landlord",
+        role: "operator",
         organizationId: orgA,
-        memberships: [{ id: "mem_a", organizationId: orgA, role: "landlord" }]
+        memberships: [{ id: "mem_a", organizationId: orgA, role: "operator" }]
       }
     });
     requirePermissionMock.mockResolvedValue({ success: true, data: {} });
@@ -69,7 +69,7 @@ describe("NHO-42 org IDOR suite", () => {
     const result = await resolveOperatorDocumentFile(
       {
         documentId: "doc_b",
-        session: { role: "landlord" } as never,
+        session: { role: "operator" } as never,
         scopedPortfolio: {
           currentScope: "managed",
           properties: [],

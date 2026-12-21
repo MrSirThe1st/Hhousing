@@ -1,5 +1,9 @@
 import Link from "next/link";
 import OwnerClientCreatePanel from "../../../../components/owner-client-create-panel";
+import { Permission } from "@hhousing/api-contracts";
+import { redirect } from "next/navigation";
+import { requirePermission } from "../../../../api/organizations/permissions";
+import { createTeamFunctionsRepo } from "../../../api/shared";
 import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access";
 
 /**
@@ -7,6 +11,14 @@ import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access"
  */
 export default async function AddOwnerPage(): Promise<React.ReactElement> {
   const { session } = await requireDashboardSectionAccess("operations");
+  const permissionResult = await requirePermission(
+    session,
+    Permission.MANAGE_PROPERTIES,
+    createTeamFunctionsRepo()
+  );
+  if (!permissionResult.success) {
+    redirect("/dashboard/clients");
+  }
 
   return (
     <div className="space-y-6 p-8">

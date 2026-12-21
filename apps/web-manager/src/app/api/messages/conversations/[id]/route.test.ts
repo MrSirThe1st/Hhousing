@@ -73,7 +73,7 @@ describe("GET /api/messages/conversations/[id]", () => {
   it("returns 404 when conversation does not exist", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -96,7 +96,7 @@ describe("GET /api/messages/conversations/[id]", () => {
   it("returns conversation detail", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -145,7 +145,7 @@ describe("GET /api/messages/conversations/[id]", () => {
     isV1FeatureDeferredMock.mockImplementation((feature: string) => feature === "messaging");
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

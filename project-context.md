@@ -26,9 +26,10 @@ Hhousing should adapt the model for DRC realities (French-first UX, local paymen
    - Sees lease, pays rent, submits maintenance, chats with manager, views documents
    - Role: `tenant` (cannot access web-manager)
 
-2. **Landlord / Property Manager side (web app)**
+2. **Organization operator side (web app)**
    - Operates properties, units, tenants, rent, maintenance, communication, and documents
-   - Roles: `landlord` or `property_manager` (with optional `canOwnProperties`)
+   - Membership role: `operator` (with optional `canOwnProperties`)
+   - Organization Owner is the persisted principal; Team Members use assigned functions
    - This is the primary operator interface
 
 3. **Property Owner (Investor) side**
@@ -62,13 +63,13 @@ If a feature does not strengthen one of these entities or their workflows, it is
 ## Core Workflows
 
 1. Renting flow:
-   - Tenant assigned to unit -> invoice/schedule -> payment -> lease/payment state update -> landlord dashboard update -> owner income update
+   - Tenant assigned to unit -> invoice/schedule -> payment -> lease/payment state update -> operator dashboard update -> owner income update
 
 2. Maintenance flow:
-   - Tenant creates request -> landlord/manager receives -> assigns contractor -> status updates -> tenant notified until resolved
+   - Tenant creates request -> operator receives -> assigns contractor -> status updates -> tenant notified until resolved
 
 3. Onboarding flow:
-   - Landlord creates organization -> adds property -> creates units -> invites tenants -> tenant joins and sees lease/rent
+   - Operator principal creates organization -> adds property -> creates units -> invites tenants -> tenant joins and sees lease/rent
 
 ## Product Priorities and Non-Goals
 

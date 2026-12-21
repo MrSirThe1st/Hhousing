@@ -10,6 +10,7 @@ import { isV1DeferredNavHref } from "../lib/v1-deferred-features";
 import { SIDEBAR_SET_COLLAPSED_EVENT, SIDEBAR_STORAGE_KEY } from "./sidebar-collapse";
 import { SidebarIcon, type IconName } from "./sidebar-icons";
 import SidebarToggleButton from "./sidebar-toggle-button";
+import OrganizationVerificationBadge from "./organization-verification-badge";
 
 export type SidebarAccess = {
   dashboard: boolean;
@@ -311,7 +312,10 @@ export default function Sidebar({
               >
                 {orgMark}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold leading-tight text-[#10213d] dark:text-slate-100">{organization?.name ?? "Organisation"}</p>
+                  <p className="flex items-center gap-1 truncate text-[13px] font-semibold leading-tight text-[#10213d] dark:text-slate-100">
+                    <span className="truncate">{organization?.name ?? "Organisation"}</span>
+                    <OrganizationVerificationBadge verified={organization?.verificationStatus === "verified"} />
+                  </p>
                   <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">{organizationSubtitle}</p>
                 </div>
               </Link>
@@ -319,7 +323,10 @@ export default function Sidebar({
               <div className="flex min-w-0 flex-1 items-center gap-2.5 px-1.5 py-1">
                 {orgMark}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold leading-tight text-[#10213d] dark:text-slate-100">{organization?.name ?? "Organisation"}</p>
+                  <p className="flex items-center gap-1 truncate text-[13px] font-semibold leading-tight text-[#10213d] dark:text-slate-100">
+                    <span className="truncate">{organization?.name ?? "Organisation"}</span>
+                    <OrganizationVerificationBadge verified={organization?.verificationStatus === "verified"} />
+                  </p>
                   <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">{organizationSubtitle}</p>
                 </div>
               </div>

@@ -13,9 +13,9 @@ const resellerSession: ResellerAdminAuthSession = {
 };
 
 describe("requireResellerAdminSession", () => {
-  it("accepts reseller_admin session", () => {
+  it("rejects reseller_admin session without a resolved request brand", () => {
     const result = requireResellerAdminSession(resellerSession);
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
   });
 
   it("rejects when request brand does not match", () => {

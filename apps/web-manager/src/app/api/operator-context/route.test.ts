@@ -51,7 +51,7 @@ describe("/api/operator-context", () => {
   it("returns current operator context", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -71,7 +71,7 @@ describe("/api/operator-context", () => {
   it("updates platform experience for account owner", async () => {
     const session = {
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: [{ id: "mem_1", organizationId: "org_1" }]
@@ -81,6 +81,7 @@ describe("/api/operator-context", () => {
     createRepositoryFromEnvMock.mockReturnValue({
       success: true,
       data: {
+        transferOrganizationPrincipal: vi.fn(),
         updateOrganizationPlatformExperience: vi.fn().mockResolvedValue({
           id: "org_1",
           platformExperience: "individual"
@@ -108,7 +109,7 @@ describe("/api/operator-context", () => {
   it("rejects experience update from non-owner", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []

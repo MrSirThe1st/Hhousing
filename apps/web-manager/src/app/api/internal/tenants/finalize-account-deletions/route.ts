@@ -1,4 +1,5 @@
 import { createAuthRepo, createTenantLeaseRepo, jsonResponse } from "../../../shared";
+import { canDeleteAuthAccount, loadAccountDeletionProtection } from "../../../../../api/profile/account-deletion-protection";
 import { finalizeTenantAccountDeletions } from "../../../../../api/tenants/tenant-delete-account";
 import {
   createAccountDeletionNotifierFromEnv,
@@ -51,7 +52,8 @@ export async function GET(request: Request): Promise<Response> {
       authRepository: createAuthRepo(),
       hashSalt,
       deleteSupabaseUser: createSupabaseUserDeleterFromEnv(),
-      notify
+      notify,
+      canDeleteAuthUser: async (userId) => canDeleteAuthAccount(await loadAccountDeletionProtection(userId))
     });
 
     return jsonResponse(200, {

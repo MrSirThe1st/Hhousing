@@ -2,13 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import {
-  createAuthRepositoryFromEnv,
-  createPlatformAdminRepositoryFromEnv,
-  createTenantLeaseRepositoryFromEnv
-} from "@hhousing/data-access";
 import type { ApiResult, AuthSession, MembershipAuthSession } from "@hhousing/api-contracts";
 import { resolveAuthSessionForUserId } from "./resolve-session";
+import { resolveActiveTenantSession } from "../lib/auth/resolve-active-tenant-session";
 
 type SupabaseLikeUser = {
   id: string;
@@ -133,78 +129,11 @@ export async function extractTenantSessionFromRequest(
   const userId = data.user.id;
 
   try {
-    const platformRepo = createPlatformAdminRepositoryFromEnv(process.env);
-    if (await platformRepo.isUserSuspended(userId)) {
-      return {
-        success: false,
-        code: "FORBIDDEN",
-        error: "This account has been suspended"
-      };
-    }
-
-    const authRepo = createAuthRepositoryFromEnv(process.env);
-    const memberships = await authRepo.listMembershipsByUserId(userId);
-
-    if (memberships.length === 0) {
-      return {
-        success: false,
-        code: "FORBIDDEN",
-        error: "Account activated, but this user is not linked to a tenant invitation yet"
-      };
-    }
-
-    const primary = memberships[0];
-    if (!primary) {
-      return {
-        success: false,
-        code: "FORBIDDEN",
-        error: "Account activated, but this user is not linked to a tenant invitation yet"
-      };
-    }
-
-    if (primary.role !== "tenant") {
-      return {
-        success: false,
-        code: "FORBIDDEN",
-        error: "This endpoint is only available to tenants"
-      };
-    }
-
-    const session: MembershipAuthSession & { role: "tenant" } = {
+    return await resolveActiveTenantSession({
       userId,
-      role: "tenant",
-      organizationId: primary.organizationId,
-      capabilities: primary.capabilities,
-      memberships
-    };
-
-    const tenantRepo = createTenantLeaseRepositoryFromEnv(process.env);
-    const tenant = await tenantRepo.getTenantByAuthUserId(userId);
-
-    if (tenant?.accountStatus === "deleted") {
-      return {
-        success: false,
-        code: "FORBIDDEN",
-        error: "This account has been deleted"
-      };
-    }
-
-    const isPendingDeletion =
-      tenant?.accountStatus === "pending_deletion"
-      || primary.status === "inactive";
-
-    if (isPendingDeletion && !options?.allowPendingDeletion) {
-      return {
-        success: false,
-        code: "ACCOUNT_PENDING_DELETION",
-        error: "Account deletion is pending. Cancel deletion to continue using the app."
-      };
-    }
-
-    return {
-      success: true,
-      data: session
-    };
+      request,
+      allowPendingDeletion: options?.allowPendingDeletion
+    });
   } catch (caughtError) {
     console.error("Failed to extract tenant auth session", caughtError);
     return {

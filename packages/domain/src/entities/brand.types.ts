@@ -44,7 +44,7 @@ export type ProvisioningRequestStatus =
   | "rejected"
   | "cancelled";
 
-export type ProvisioningAdminRole = "property_manager" | "landlord";
+export type ProvisioningAdminRole = "operator";
 
 export type CustomerRegistrationMode = "public" | "invitation_only" | "both";
 

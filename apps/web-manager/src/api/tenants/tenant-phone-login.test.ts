@@ -64,6 +64,46 @@ describe("loginTenantWithPhonePassword", () => {
     );
 
     expect(result.status).toBe(200);
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps tenant login available when access assertion succeeds for a dual-role identity", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "access",
+          refresh_token: "refresh",
+          expires_in: 3600
+        }),
+        { status: 200 }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const assertTenantAccess = vi.fn().mockResolvedValue({ success: true });
+
+    const result = await loginTenantWithPhonePassword(
+      { phone: "0990000000", password: "password1" },
+      {
+        tenantRepository: {
+          findTenantByNormalizedPhone: vi.fn().mockResolvedValue({
+            id: "tenant-1",
+            organizationId: "org-1",
+            authUserId: "user-1",
+            email: "tenant@example.com"
+          }),
+          findTenantByEmail: vi.fn()
+        } as never,
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "anon",
+        assertTenantAccess
+      }
+    );
+
+    expect(result.status).toBe(200);
+    expect(assertTenantAccess).toHaveBeenCalledWith({
+      userId: "user-1",
+      organizationId: "org-1"
+    });
     expect(result.body).toEqual({
       success: true,
       data: {
@@ -75,6 +115,46 @@ describe("loginTenantWithPhonePassword", () => {
       }
     });
 
+    vi.unstubAllGlobals();
+  });
+
+  it("denies login when tenant organization or brand access is refused", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "access",
+          refresh_token: "refresh",
+          expires_in: 3600
+        }),
+        { status: 200 }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await loginTenantWithPhonePassword(
+      { phone: "0990000000", password: "password1" },
+      {
+        tenantRepository: {
+          findTenantByNormalizedPhone: vi.fn().mockResolvedValue({
+            id: "tenant-1",
+            organizationId: "org-1",
+            authUserId: "user-1",
+            email: "tenant@example.com"
+          }),
+          findTenantByEmail: vi.fn()
+        } as never,
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "anon",
+        assertTenantAccess: vi.fn().mockResolvedValue({
+          success: false,
+          code: "FORBIDDEN",
+          error: "This organization is not available"
+        })
+      }
+    );
+
+    expect(result.status).toBe(403);
+    expect(result.body.success).toBe(false);
     vi.unstubAllGlobals();
   });
 });

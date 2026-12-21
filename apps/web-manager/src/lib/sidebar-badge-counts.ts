@@ -4,6 +4,7 @@ import {
   createMaintenanceRepo,
   createPaymentRepo
 } from "../app/api/shared";
+import { resolveDashboardAccess } from "./dashboard-access";
 import { getNow } from "./time";
 
 export interface SidebarBadgeCounts {
@@ -30,11 +31,14 @@ export async function getSidebarBadgeCounts(session: MembershipAuthSession): Pro
   }
 
   const todayIsoDate = getNow().toISOString().slice(0, 10);
+  const access = await resolveDashboardAccess(session);
 
   try {
     const [listings, payments, maintenance] = await Promise.all([
       createListingRepo().countOpenListingApplications(session.organizationId),
-      createPaymentRepo().countSidebarPaymentBadges(session.organizationId, todayIsoDate),
+      access.finances
+        ? createPaymentRepo().countSidebarPaymentBadges(session.organizationId, todayIsoDate)
+        : Promise.resolve(0),
       createMaintenanceRepo().countActiveMaintenanceRequests(session.organizationId)
     ]);
 

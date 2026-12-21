@@ -191,6 +191,8 @@ interface OrganizationRow extends QueryResultRow {
   reseller_id: string | null;
   org_kind?: string | null;
   reporting_currency?: string | null;
+  principal_user_id?: string | null;
+  verification_status?: string | null;
 }
 
 interface UsageRow extends QueryResultRow {
@@ -242,7 +244,7 @@ const ORGANIZATION_SELECT = `
   id, name, logo_url, contact_email, contact_phone, contact_whatsapp, website_url,
   address, email_signature, status, created_at, registration_number, vat_number,
   capital, country, city, state, zip_code, platform_experience, brand_id, reseller_id,
-  org_kind, reporting_currency
+  org_kind, reporting_currency, principal_user_id, verification_status
 `;
 
 const BRAND_HOST_SELECT = `
@@ -442,7 +444,9 @@ function mapOrganization(row: OrganizationRow): Organization {
     brandId: row.brand_id,
     resellerId: row.reseller_id,
     orgKind: (row.org_kind ?? "customer") as OrganizationKind,
-    reportingCurrency: row.reporting_currency?.trim() || "USD"
+    reportingCurrency: row.reporting_currency?.trim() || "USD",
+    principalUserId: row.principal_user_id ?? null,
+    verificationStatus: row.verification_status === "verified" ? "verified" : "unverified"
   };
 }
 
@@ -664,13 +668,17 @@ export function createPostgresBrandResellerRepository(
          where reseller_id = $1
            and status = 'active'
            and is_default = true
+           and code <> 'official_core'
          limit 1`,
         [resellerId]
       );
       return defaultResult.rows[0] ? mapPackage(defaultResult.rows[0]) : null;
     },
 
-    async isActiveResellerAdmin(userId: string): Promise<ActiveResellerAdminRecord | null> {
+    async isActiveResellerAdmin(
+      userId: string,
+      brandId?: string | null
+    ): Promise<ActiveResellerAdminRecord | null> {
       const result = await db.query<{ resellerId: string; brandId: string }>(
         `select
            ra.reseller_id as "resellerId",
@@ -680,10 +688,13 @@ export function createPostgresBrandResellerRepository(
          where ra.user_id = $1::uuid
            and ra.status = 'active'
            and r.status = 'active'
-         order by ra.created_at asc
-         limit 1`,
-        [userId]
+           and ($2::text is null or r.brand_id = $2)
+         order by ra.created_at asc`,
+        [userId, brandId ?? null]
       );
+      if (result.rows.length !== 1) {
+        return null;
+      }
       const row = result.rows[0];
       return row ? { resellerId: row.resellerId, brandId: row.brandId } : null;
     },
@@ -715,40 +726,46 @@ export function createPostgresBrandResellerRepository(
         [input.userId, input.resellerId, input.createdByUserId]
       );
 
-      // Dual-hat: attach explicit membership on the reseller operating org when present.
-      // Team management then uses existing /dashboard/team flows — no seed/DB scripts.
-      const operating = await db.query<{ id: string }>(
-        `select id
-         from organizations
-         where reseller_id = $1
-           and org_kind = 'reseller_operating'
+      // Operational membership is not granted automatically. Only the designated
+      // reseller principal is attached to the official operating organization.
+      const principal = await db.query<{ is_principal: boolean }>(
+        `select is_principal
+         from reseller_admins
+         where user_id = $1::uuid
+           and reseller_id = $2
            and status = 'active'
-         order by created_at asc
          limit 1`,
-        [input.resellerId]
+        [input.userId, input.resellerId]
       );
-      const operatingOrgId = operating.rows[0]?.id;
-      if (operatingOrgId) {
-        await db.query(
-          `insert into organization_memberships (
-             id, organization_id, user_id, role, status, can_own_properties
-           ) values (
-             $1, $2, $3::uuid, 'landlord', 'active', true
-           )
-           on conflict (organization_id, user_id) do update set
-             status = 'active',
-             role = case
-               when organization_memberships.role in ('landlord', 'property_manager')
-                 then organization_memberships.role
-               else 'landlord'
-             end,
-             can_own_properties = true`,
-          [
-            `mem_nhood_operating_${input.userId}`,
-            operatingOrgId,
-            input.userId
-          ]
+      if (principal.rows[0]?.is_principal === true) {
+        const operating = await db.query<{ id: string }>(
+          `select id
+           from organizations
+           where reseller_id = $1
+             and org_kind = 'reseller_operating'
+             and status = 'active'
+           limit 1`,
+          [input.resellerId]
         );
+        const operatingOrgId = operating.rows[0]?.id;
+        if (operatingOrgId) {
+          await db.query(
+            `insert into organization_memberships (
+               id, organization_id, user_id, role, status, can_own_properties
+             ) values (
+               $1, $2, $3::uuid, 'operator', 'active', true
+             )
+             on conflict (organization_id, user_id) do update set
+               status = 'active',
+               role = 'operator',
+               can_own_properties = true`,
+            [
+              `mem_official_${operatingOrgId}_${input.userId}`,
+              operatingOrgId,
+              input.userId
+            ]
+          );
+        }
       }
 
       return {
@@ -766,6 +783,7 @@ export function createPostgresBrandResellerRepository(
         `select ${PACKAGE_SELECT}
          from commercial_packages
          where reseller_id = $1
+           and code <> 'official_core'
          order by code asc`,
         [resellerId]
       );
@@ -816,6 +834,9 @@ export function createPostgresBrandResellerRepository(
       if (!code) {
         throw new Error("COMMERCIAL_PACKAGE_CODE_REQUIRED");
       }
+      if (code === "official_core") {
+        throw new Error("RESERVED_PACKAGE_CODE");
+      }
 
       const entitlementRows =
         input.entitlements != null && input.entitlements.length > 0
@@ -863,7 +884,7 @@ export function createPostgresBrandResellerRepository(
         input.packageId,
         input.expectedResellerId
       );
-      if (!existing) {
+      if (!existing || existing.package.code === "official_core") {
         throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
       }
 
@@ -903,6 +924,19 @@ export function createPostgresBrandResellerRepository(
       const existing = await loadSubscription(client, input.organizationId);
       if (!existing) {
         throw new Error("ORGANIZATION_SUBSCRIPTION_NOT_FOUND");
+      }
+
+      const official = await db.query<{ org_kind: string | null }>(
+        `select org_kind from organizations where id = $1 limit 1`,
+        [input.organizationId]
+      );
+      if (
+        official.rows[0]?.org_kind === "reseller_operating"
+        || official.rows[0]?.org_kind === "platform_operating"
+      ) {
+        if (input.toStatus !== "active") {
+          throw new Error("OFFICIAL_ORGANIZATION_PROTECTED");
+        }
       }
 
       if (
@@ -968,7 +1002,7 @@ export function createPostgresBrandResellerRepository(
         input.packageId,
         input.resellerId
       );
-      if (!pkg) {
+      if (!pkg || pkg.package.code === "official_core") {
         throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
       }
 
@@ -1128,7 +1162,7 @@ export function createPostgresBrandResellerRepository(
           [request.packageId]
         );
         const pkgRow = pkgResult.rows[0];
-        if (!pkgRow) {
+        if (!pkgRow || pkgRow.code === "official_core") {
           throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
         }
         if (pkgRow.reseller_id !== request.resellerId) {
@@ -1152,20 +1186,21 @@ export function createPostgresBrandResellerRepository(
         }
 
         const orgResult = await poolClient.query<OrganizationRow>(
-          `insert into organizations (id, name, brand_id, reseller_id, org_kind, contact_email)
-           values ($1, $2, $3, $4, 'customer', $5)
+          `insert into organizations (id, name, brand_id, reseller_id, org_kind, contact_email, principal_user_id)
+           values ($1, $2, $3, $4, 'customer', $5, $6)
            returning ${ORGANIZATION_SELECT}`,
           [
             input.organizationId,
             request.organizationName,
             brandId,
             request.resellerId,
-            request.contactEmail
+            request.contactEmail,
+            input.adminUserId
           ]
         );
         const organization = mapOrganization(orgResult.rows[0]);
 
-        const canOwnProperties = request.adminRole === "property_manager";
+        const canOwnProperties = request.adminRole === "operator";
         await poolClient.query(
           `insert into organization_memberships (
              id, organization_id, user_id, role, status, can_own_properties
@@ -1230,7 +1265,7 @@ export function createPostgresBrandResellerRepository(
       input: CreateResellerCustomerInvitationInput
     ): Promise<{ invitation: ResellerCustomerInvitation; rawToken: string }> {
       const pkg = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
-      if (!pkg) {
+      if (!pkg || pkg.package.code === "official_core") {
         throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
       }
 
@@ -1429,7 +1464,7 @@ export function createPostgresBrandResellerRepository(
           [invitation.packageId]
         );
         const pkgRow = pkgResult.rows[0];
-        if (!pkgRow || pkgRow.reseller_id !== invitation.resellerId) {
+        if (!pkgRow || pkgRow.reseller_id !== invitation.resellerId || pkgRow.code === "official_core") {
           throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
         }
         const mappedPkg = mapPackage(pkgRow);
@@ -1449,20 +1484,21 @@ export function createPostgresBrandResellerRepository(
 
         const orgResult = await poolClient.query<OrganizationRow>(
           `insert into organizations (
-             id, name, brand_id, reseller_id, org_kind, contact_email
-           ) values ($1, $2, $3, $4, 'customer', $5)
+             id, name, brand_id, reseller_id, org_kind, contact_email, principal_user_id
+           ) values ($1, $2, $3, $4, 'customer', $5, $6)
            returning ${ORGANIZATION_SELECT}`,
           [
             input.organizationId,
             invitation.organizationName,
             invitation.brandId,
             invitation.resellerId,
-            invitation.contactEmail
+            invitation.contactEmail,
+            input.adminUserId
           ]
         );
         const organization = mapOrganization(orgResult.rows[0]);
 
-        const canOwnProperties = invitation.adminRole === "property_manager";
+        const canOwnProperties = invitation.adminRole === "operator";
         await poolClient.query(
           `insert into organization_memberships (
              id, organization_id, user_id, role, status, can_own_properties
@@ -1563,7 +1599,7 @@ export function createPostgresBrandResellerRepository(
       }
 
       const pkg = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
-      if (!pkg) {
+      if (!pkg || pkg.package.code === "official_core") {
         throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
       }
       const subscriptionStatus = initialCommercialSubscriptionStatus({
@@ -1586,15 +1622,16 @@ export function createPostgresBrandResellerRepository(
 
         const orgResult = await poolClient.query<OrganizationRow>(
           `insert into organizations (
-             id, name, brand_id, reseller_id, org_kind, contact_email
-           ) values ($1, $2, $3, $4, 'customer', $5)
+             id, name, brand_id, reseller_id, org_kind, contact_email, principal_user_id
+           ) values ($1, $2, $3, $4, 'customer', $5, $6)
            returning ${ORGANIZATION_SELECT}`,
           [
             input.organizationId,
             input.name.trim(),
             input.brandId,
             input.resellerId,
-            input.contactEmail
+            input.contactEmail,
+            input.adminUserId
           ]
         );
         const organization = mapOrganization(orgResult.rows[0]);
@@ -1691,6 +1728,7 @@ export function createPostgresBrandResellerRepository(
          join organization_subscriptions s on s.organization_id = o.id
          join commercial_packages p on p.id = s.package_id
          where o.reseller_id = $1
+           and coalesce(o.org_kind, 'customer') = 'customer'
          order by o.name asc`,
         [resellerId]
       );

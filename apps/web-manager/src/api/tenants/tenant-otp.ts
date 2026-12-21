@@ -59,13 +59,14 @@ async function upsertSupabaseUser(params: {
     params.email
   );
 
-  const endpoint = existingUser
-    ? `${params.supabaseAdminUrl}/auth/v1/admin/users/${existingUser.id}`
-    : `${params.supabaseAdminUrl}/auth/v1/admin/users`;
-  const method = existingUser ? "PUT" : "POST";
+  if (existingUser) {
+    // Keep the existing password. Dual-role identities must not lose web credentials
+    // because a tenant OTP login rotated the Auth password.
+    return existingUser.id;
+  }
 
-  const response = await fetch(endpoint, {
-    method,
+  const response = await fetch(`${params.supabaseAdminUrl}/auth/v1/admin/users`, {
+    method: "POST",
     headers: {
       "content-type": "application/json",
       apikey: params.supabaseServiceRoleKey,
@@ -88,6 +89,72 @@ async function upsertSupabaseUser(params: {
 
   const payload = (await response.json()) as { id: string };
   return payload.id;
+}
+
+async function createExistingUserSession(params: {
+  supabaseAdminUrl: string;
+  supabaseServiceRoleKey: string;
+  supabaseAnonKey: string;
+  email: string;
+}): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
+  const linkResponse = await fetch(`${params.supabaseAdminUrl}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: params.supabaseServiceRoleKey,
+      Authorization: `Bearer ${params.supabaseServiceRoleKey}`
+    },
+    body: JSON.stringify({
+      type: "magiclink",
+      email: params.email
+    })
+  });
+
+  if (!linkResponse.ok) {
+    const text = await linkResponse.text();
+    throw new Error(`SUPABASE_MAGICLINK_FAILED:${linkResponse.status}:${text}`);
+  }
+
+  const linkPayload = (await linkResponse.json()) as {
+    hashed_token?: string;
+    properties?: { hashed_token?: string };
+  };
+  const tokenHash = linkPayload.hashed_token ?? linkPayload.properties?.hashed_token;
+  if (!tokenHash) {
+    throw new Error("SUPABASE_MAGICLINK_MISSING_TOKEN");
+  }
+
+  const verifyResponse = await fetch(`${params.supabaseAdminUrl}/auth/v1/verify`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: params.supabaseAnonKey
+    },
+    body: JSON.stringify({
+      type: "magiclink",
+      token_hash: tokenHash
+    })
+  });
+
+  if (!verifyResponse.ok) {
+    const text = await verifyResponse.text();
+    throw new Error(`SUPABASE_SESSION_FAILED:${verifyResponse.status}:${text}`);
+  }
+
+  const payload = (await verifyResponse.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (!payload.access_token || !payload.refresh_token) {
+    throw new Error("SUPABASE_SESSION_MISSING_TOKENS");
+  }
+
+  return {
+    accessToken: payload.access_token,
+    refreshToken: payload.refresh_token,
+    expiresIn: payload.expires_in ?? 3600
+  };
 }
 
 async function createPasswordSession(params: {
@@ -246,6 +313,10 @@ export interface VerifyTenantOtpDeps {
   supabaseAdminUrl: string;
   supabaseServiceRoleKey: string;
   supabaseAnonKey: string;
+  assertTenantAccess?: (input: {
+    userId: string;
+    organizationId: string;
+  }) => Promise<{ success: true } | { success: false; code: string; error: string }>;
 }
 
 export async function verifyTenantLoginOtp(
@@ -319,6 +390,11 @@ export async function verifyTenantLoginOtp(
   const sessionPassword = generateSessionPassword();
 
   try {
+    const existingUser = await findSupabaseUserByEmail(
+      deps.supabaseAdminUrl,
+      deps.supabaseServiceRoleKey,
+      email
+    );
     const userId = await upsertSupabaseUser({
       supabaseAdminUrl: deps.supabaseAdminUrl,
       supabaseServiceRoleKey: deps.supabaseServiceRoleKey,
@@ -355,20 +431,63 @@ export async function verifyTenantLoginOtp(
     }
 
     if (!tenant.authUserId) {
-      await deps.tenantRepository.linkTenantAuthUser(
+      const linked = await deps.tenantRepository.linkTenantAuthUser(
         tenant.id,
         tenant.organizationId,
         userId,
         phoneNormalized
       );
+      if (!linked) {
+        return {
+          status: 409,
+          body: {
+            success: false,
+            code: "FORBIDDEN",
+            error: "Tenant account could not be linked"
+          }
+        };
+      }
+    } else if (tenant.authUserId !== userId) {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          code: "FORBIDDEN",
+          error: "Tenant account is linked to a different user"
+        }
+      };
     }
 
-    const session = await createPasswordSession({
-      supabaseUrl: deps.supabaseAdminUrl,
-      supabaseAnonKey: deps.supabaseAnonKey,
-      email,
-      password: sessionPassword
-    });
+    if (deps.assertTenantAccess) {
+      const access = await deps.assertTenantAccess({
+        userId,
+        organizationId: tenant.organizationId
+      });
+      if (!access.success) {
+        return {
+          status: 403,
+          body: {
+            success: false,
+            code: access.code,
+            error: access.error
+          }
+        };
+      }
+    }
+
+    const session = existingUser
+      ? await createExistingUserSession({
+          supabaseAdminUrl: deps.supabaseAdminUrl,
+          supabaseServiceRoleKey: deps.supabaseServiceRoleKey,
+          supabaseAnonKey: deps.supabaseAnonKey,
+          email
+        })
+      : await createPasswordSession({
+          supabaseUrl: deps.supabaseAdminUrl,
+          supabaseAnonKey: deps.supabaseAnonKey,
+          email,
+          password: sessionPassword
+        });
 
     await deps.otpRepository.markConsumed(otp.id);
 

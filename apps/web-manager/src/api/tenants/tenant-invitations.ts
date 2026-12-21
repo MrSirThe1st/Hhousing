@@ -134,13 +134,13 @@ async function upsertSupabaseUser(params: {
     params.email
   );
 
-  const endpoint = existingUser
-    ? `${params.supabaseAdminUrl}/auth/v1/admin/users/${existingUser.id}`
-    : `${params.supabaseAdminUrl}/auth/v1/admin/users`;
-  const method = existingUser ? "PUT" : "POST";
+  if (existingUser) {
+    // Do not rotate an existing account password during tenant invitation accept.
+    return existingUser.id;
+  }
 
-  const response = await fetch(endpoint, {
-    method,
+  const response = await fetch(`${params.supabaseAdminUrl}/auth/v1/admin/users`, {
+    method: "POST",
     headers: {
       "content-type": "application/json",
       apikey: params.supabaseServiceRoleKey,
@@ -389,6 +389,7 @@ export interface AcceptTenantInvitationDeps {
   createMembershipId: () => string;
   supabaseAdminUrl: string;
   supabaseServiceRoleKey: string;
+  assertOrganizationAvailable?: (organizationId: string) => Promise<boolean>;
 }
 
 export async function acceptTenantInvitation(
@@ -408,6 +409,20 @@ export async function acceptTenantInvitation(
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Invitation not found or expired" }
     };
+  }
+
+  if (deps.assertOrganizationAvailable) {
+    const available = await deps.assertOrganizationAvailable(preview.organizationId);
+    if (!available) {
+      return {
+        status: 403,
+        body: {
+          success: false,
+          code: "FORBIDDEN",
+          error: "This organization is not available"
+        }
+      };
+    }
   }
 
   const userId = await upsertSupabaseUser({

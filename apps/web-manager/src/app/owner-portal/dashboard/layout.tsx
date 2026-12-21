@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import OwnerPortalAccountMenu from "@/components/owner-portal/account-menu";
+import WorkspaceSwitcher from "@/components/workspace-switcher";
 import OwnerPortalSidebar, { OwnerPortalMobileNav } from "@/components/owner-portal/sidebar";
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
 
@@ -26,7 +27,10 @@ export default async function OwnerPortalDashboardLayout({
                 Consultez vos biens, encaissements et indicateurs en lecture seule.
               </p>
             </div>
-            <OwnerPortalAccountMenu />
+            <div className="flex items-center gap-2">
+              <WorkspaceSwitcher currentKind="owner" />
+              <OwnerPortalAccountMenu />
+            </div>
           </div>
         </div>
 

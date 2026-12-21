@@ -48,7 +48,9 @@ export async function createOrganization(
   try {
     const organization = await deps.repository.createOrganization({
       id: deps.createId(),
-      name: parsed.data.name
+      name: parsed.data.name,
+      principalUserId: sessionResult.data.userId,
+      membershipId: deps.createId()
     });
 
     await logOperatorAuditEvent({

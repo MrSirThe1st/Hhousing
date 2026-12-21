@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { getUserMock, fromMock, selectMock } = vi.hoisted(() => ({
+const { getUserMock, fromMock } = vi.hoisted(() => ({
   getUserMock: vi.fn(),
-  fromMock: vi.fn(),
-  selectMock: vi.fn()
+  fromMock: vi.fn()
 }));
 
 vi.mock("@supabase/ssr", () => ({
@@ -18,31 +17,65 @@ vi.mock("@supabase/ssr", () => ({
 
 import { middleware } from "./middleware";
 
-describe("middleware", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+type WorkspaceMock = {
+  memberships?: Array<{ organization_id: string }>;
+  organizations?: Array<{ id: string; brand_id: string; status: string }>;
+  ownerWorkspaces?: Array<{ organization_id: string }>;
+  resellerWorkspaces?: Array<{ reseller_id: string }>;
+};
 
-    fromMock.mockImplementation((table: string) => {
-      if (table === "owner_portal_accesses") {
-        return {
-          select: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue({ data: [{ id: "access_1" }] })
-              })
-            })
-          })
-        };
-      }
+function chainLimit(data: unknown[]) {
+  const query = {
+    eq: vi.fn(),
+    in: vi.fn(),
+    limit: vi.fn().mockResolvedValue({ data }),
+    maybeSingle: vi.fn().mockResolvedValue({ data: data[0] ?? null, error: null }),
+    then: (resolve: (value: { data: unknown[] }) => unknown) => Promise.resolve({ data }).then(resolve)
+  };
+  query.eq.mockReturnValue(query);
+  query.in.mockReturnValue(query);
+  return query;
+}
 
+function mockWorkspaces(options: WorkspaceMock = {}): void {
+  const memberships = options.memberships ?? [{ organization_id: "org_1" }];
+  const organizations = options.organizations ?? [{ id: "org_1", brand_id: "brand_haraka", status: "active" }];
+  const ownerWorkspaces = options.ownerWorkspaces ?? [];
+  const resellerWorkspaces = options.resellerWorkspaces ?? [];
+
+  fromMock.mockImplementation((table: string) => {
+    if (table === "public_brand_maintenance") {
       return {
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [{ id: "membership_1" }] })
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { brand_id: "brand_haraka", brand_status: "active" },
+              error: null
+            })
           })
         })
       };
-    });
+    }
+    if (table === "organization_memberships") {
+      return { select: vi.fn().mockReturnValue(chainLimit(memberships)) };
+    }
+    if (table === "organizations") {
+      return { select: vi.fn().mockReturnValue(chainLimit(organizations)) };
+    }
+    if (table === "public_owner_portal_workspaces") {
+      return { select: vi.fn().mockReturnValue(chainLimit(ownerWorkspaces)) };
+    }
+    if (table === "public_reseller_admin_workspaces") {
+      return { select: vi.fn().mockReturnValue(chainLimit(resellerWorkspaces)) };
+    }
+    return { select: vi.fn().mockReturnValue(chainLimit([])) };
+  });
+}
+
+describe("middleware", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockWorkspaces();
   });
 
   it("redirects unauthenticated dashboard access to login", async () => {
@@ -75,7 +108,9 @@ describe("middleware", () => {
   it("redirects authenticated login access to dashboard", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "usr_1" } } });
 
-    const request = new NextRequest("http://localhost/login");
+    const request = new NextRequest("http://localhost/login", {
+      headers: { host: "localhost" }
+    });
     const response = await middleware(request);
 
     expect(response.headers.get("location")).toBe("http://localhost/dashboard");
@@ -83,43 +118,32 @@ describe("middleware", () => {
 
   it("redirects authenticated owner-only login access to owner portal dashboard", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "usr_owner" } } });
-
-    fromMock.mockImplementation((table: string) => {
-      if (table === "organization_memberships") {
-        return {
-          select: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              limit: vi.fn().mockResolvedValue({ data: [] })
-            })
-          })
-        };
-      }
-
-      if (table === "owner_portal_accesses") {
-        return {
-          select: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue({ data: [{ id: "access_1" }] })
-              })
-            })
-          })
-        };
-      }
-
-      return {
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            limit: vi.fn().mockResolvedValue({ data: [] })
-          })
-        })
-      };
+    mockWorkspaces({
+      memberships: [],
+      organizations: [],
+      ownerWorkspaces: [{ organization_id: "org_1" }]
     });
 
-    const request = new NextRequest("http://localhost/login");
+    const request = new NextRequest("http://localhost/login", {
+      headers: { host: "localhost" }
+    });
     const response = await middleware(request);
 
     expect(response.headers.get("location")).toBe("http://localhost/owner-portal/dashboard");
+  });
+
+  it("sends users with two authorized workspaces to the picker", async () => {
+    getUserMock.mockResolvedValue({ data: { user: { id: "usr_dual" } } });
+    mockWorkspaces({
+      ownerWorkspaces: [{ organization_id: "org_1" }]
+    });
+
+    const request = new NextRequest("http://localhost/login", {
+      headers: { host: "localhost" }
+    });
+    const response = await middleware(request);
+
+    expect(response.headers.get("location")).toBe("http://localhost/select-workspace");
   });
 });
 

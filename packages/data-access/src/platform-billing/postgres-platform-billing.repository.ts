@@ -272,7 +272,8 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
               where p.organization_id = o.id) as "unitCount"
          from organizations o
          where o.id = $1
-           and o.reseller_id is null`,
+           and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'`,
         [organizationId]
       );
       const row = result.rows[0];
@@ -291,6 +292,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
          from organizations o
          where o.status = 'active'
            and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
          order by o.created_at asc`
       );
       return result.rows.map(mapUsage);
@@ -318,42 +320,75 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
       }>(
         `select
            coalesce((
-             select sum(amount_due) from platform_subscription_invoices
-             where period = $1 and status in ('issued', 'paid')
+             select sum(inv.amount_due)
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.period = $1
+               and inv.status in ('issued', 'paid')
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ), 0) as "mrrAmount",
            coalesce((
-             select sum(amount_due) from platform_subscription_invoices
-             where status = 'issued'
+             select sum(inv.amount_due)
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'issued'
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ), 0) as "openReceivableAmount",
            (
-             select count(*)::int from platform_subscription_invoices
-             where status = 'issued'
+             select count(*)::int
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'issued'
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ) as "openInvoiceCount",
            coalesce((
-             select sum(amount_due) from platform_subscription_invoices
-             where status = 'issued' and due_at < now()
+             select sum(inv.amount_due)
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'issued' and inv.due_at < now()
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ), 0) as "overdueReceivableAmount",
            (
-             select count(*)::int from platform_subscription_invoices
-             where status = 'issued' and due_at < now()
+             select count(*)::int
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'issued' and inv.due_at < now()
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ) as "overdueInvoiceCount",
            coalesce((
-             select sum(amount_due) from platform_subscription_invoices
-             where status = 'paid'
-               and paid_at >= date_trunc('month', now())
-               and paid_at < date_trunc('month', now()) + interval '1 month'
+             select sum(inv.amount_due)
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'paid'
+               and inv.paid_at >= date_trunc('month', now())
+               and inv.paid_at < date_trunc('month', now()) + interval '1 month'
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ), 0) as "collectedMonthAmount",
            (
-             select count(*)::int from platform_subscription_invoices
-             where status = 'paid'
-               and paid_at >= date_trunc('month', now())
-               and paid_at < date_trunc('month', now()) + interval '1 month'
+             select count(*)::int
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'paid'
+               and inv.paid_at >= date_trunc('month', now())
+               and inv.paid_at < date_trunc('month', now()) + interval '1 month'
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ) as "collectedMonthCount",
            coalesce((
-             select sum(amount_due) from platform_subscription_invoices
-             where status = 'paid'
-               and paid_at >= date_trunc('year', now())
-               and paid_at < date_trunc('year', now()) + interval '1 year'
+             select sum(inv.amount_due)
+             from platform_subscription_invoices inv
+             join organizations o on o.id = inv.organization_id
+             where inv.status = 'paid'
+               and inv.paid_at >= date_trunc('year', now())
+               and inv.paid_at < date_trunc('year', now()) + interval '1 year'
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
            ), 0) as "collectedYearAmount"`,
         [period]
       );
@@ -411,6 +446,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
          ) inv on true
          where o.status = 'active'
            and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
          order by
            case
              when inv.id is not null and inv.due_at < now() then 0
@@ -494,6 +530,7 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
          from platform_subscription_invoices inv
          join organizations o on o.id = inv.organization_id
          where o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
            and ($1::text is null or inv.organization_id = $1)
            and ($2::text is null or inv.period = $2)
            and ($3::text is null or inv.status = $3)
@@ -529,6 +566,8 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
          from platform_subscription_invoices inv
          join organizations o on o.id = inv.organization_id
          where inv.id = $1
+           and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
          limit 1`,
         [invoiceId]
       );
@@ -543,7 +582,10 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
       const result = await pool.query<InvoiceRow>(
         `select ${INVOICE_SELECT}
          from platform_subscription_invoices inv
+         join organizations o on o.id = inv.organization_id
          where inv.organization_id = $1
+           and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
          order by inv.period desc
          limit $2`,
         [organizationId, limit]
@@ -557,9 +599,12 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
       const result = await pool.query<InvoiceRow>(
         `select ${INVOICE_SELECT}
          from platform_subscription_invoices inv
+         join organizations o on o.id = inv.organization_id
          where inv.organization_id = $1
            and inv.status = 'issued'
            and inv.due_at < now()
+           and o.reseller_id is null
+           and coalesce(o.org_kind, 'customer') = 'customer'
          order by inv.due_at asc
          limit 1`,
         [organizationId]
@@ -575,8 +620,8 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
       try {
         await client.query("begin");
 
-        const orgGuard = await client.query<{ reseller_id: string | null }>(
-          `select reseller_id
+        const orgGuard = await client.query<{ reseller_id: string | null; org_kind: string | null }>(
+          `select reseller_id, org_kind
            from organizations
            where id = $1
            limit 1`,
@@ -587,6 +632,12 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
         }
         if (orgGuard.rows[0].reseller_id != null) {
           throw new Error("RESELLER_ORG_EXCLUDED_FROM_SAAS_BILLING");
+        }
+        if (
+          orgGuard.rows[0].org_kind === "platform_operating"
+          || orgGuard.rows[0].org_kind === "reseller_operating"
+        ) {
+          throw new Error("OFFICIAL_ORG_EXCLUDED_FROM_SAAS_BILLING");
         }
 
         const existing = await client.query(
@@ -641,6 +692,12 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
            updated_at = now()
          where inv.id = $1
            and inv.status = 'issued'
+           and exists (
+             select 1 from organizations o
+             where o.id = inv.organization_id
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
+           )
          returning ${INVOICE_SELECT}`,
         [input.invoiceId, input.confirmedByUserId]
       );
@@ -657,6 +714,12 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
            updated_at = now()
          where inv.id = $1
            and inv.status = 'issued'
+           and exists (
+             select 1 from organizations o
+             where o.id = inv.organization_id
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
+           )
          returning ${INVOICE_SELECT}`,
         [input.invoiceId, input.voidReason ?? null]
       );
@@ -677,6 +740,12 @@ export function createPostgresPlatformBillingRepository(pool: Pool): PlatformBil
            updated_at = now()
          where inv.id = $1
            and inv.status = 'issued'
+           and exists (
+             select 1 from organizations o
+             where o.id = inv.organization_id
+               and o.reseller_id is null
+               and coalesce(o.org_kind, 'customer') = 'customer'
+           )
          returning ${INVOICE_SELECT}`,
         [
           input.invoiceId,

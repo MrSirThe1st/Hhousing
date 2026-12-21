@@ -7,14 +7,14 @@ import {
 } from "../../../lib/finance-reporting";
 import { loadExpensesPageData } from "../../../lib/expenses-page-data";
 import ReadOnlyBanner from "../../../components/read-only-banner";
-import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { requireFinancePageAccess } from "../../../lib/require-finance-page-access";
 
 type ExpensesPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function ExpensesPage({ searchParams }: ExpensesPageProps): Promise<React.ReactElement> {
-  const { session, access } = await requireDashboardSectionAccess("finances");
+  const { session, access } = await requireFinancePageAccess();
 
   const params = await searchParams;
   const dataset = await loadExpensesPageData(session, params);

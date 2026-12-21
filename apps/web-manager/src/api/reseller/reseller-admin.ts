@@ -118,7 +118,7 @@ const createProvisioningSchema = z.object({
   packageId: z.string().trim().min(1),
   contactEmail: z.string().trim().email().max(320),
   contactName: z.string().trim().max(200).nullable().optional(),
-  adminRole: z.enum(["property_manager", "landlord"]).default("property_manager"),
+  adminRole: z.enum(["operator"]).default("operator"),
   notes: z.string().trim().max(2000).nullable().optional(),
   idempotencyKey: z.string().trim().min(1).max(200).nullable().optional()
 });
@@ -217,6 +217,17 @@ export async function createResellerPackage(
     };
   }
 
+  if (parsed.data.code.trim().toLowerCase() === "official_core") {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: "VALIDATION_ERROR",
+        error: "Package code is reserved"
+      }
+    };
+  }
+
   try {
     const created = await deps.brandResellerRepository.createPackage({
       id: (deps.createId ?? createIdDefault)(),
@@ -241,6 +252,16 @@ export async function createResellerPackage(
     return { status: 201, body: { success: true, data: created } };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (message === "RESERVED_PACKAGE_CODE") {
+      return {
+        status: 400,
+        body: {
+          success: false,
+          code: "VALIDATION_ERROR",
+          error: "Package code is reserved"
+        }
+      };
+    }
     if (/unique|duplicate/i.test(message)) {
       return {
         status: 409,
@@ -279,6 +300,16 @@ export async function patchResellerPackageEntitlements(
   }
 
   try {
+    const existing = await deps.brandResellerRepository.getPackageWithEntitlements(
+      packageId,
+      access.body.data.resellerId
+    );
+    if (!existing || existing.package.code === "official_core") {
+      return {
+        status: 404,
+        body: { success: false, code: "NOT_FOUND", error: "Package not found" }
+      };
+    }
     const updated = await deps.brandResellerRepository.updatePackageEntitlements({
       packageId,
       expectedResellerId: access.body.data.resellerId,
@@ -353,6 +384,17 @@ export async function createResellerProvisioningRequest(
     };
   }
 
+  const pkg = await deps.brandResellerRepository.getPackageWithEntitlements(
+    parsed.data.packageId,
+    access.body.data.resellerId
+  );
+  if (!pkg || pkg.package.status !== "active" || pkg.package.code === "official_core") {
+    return {
+      status: 404,
+      body: { success: false, code: "NOT_FOUND", error: "Package not found" }
+    };
+  }
+
   try {
     const created = await deps.brandResellerRepository.createProvisioningRequest({
       id: (deps.createId ?? createIdDefault)(),
@@ -424,6 +466,16 @@ export async function patchResellerCustomerSubscription(
       body: { success: false, code: "NOT_FOUND", error: "Customer organization not found" }
     };
   }
+  if (organization.orgKind && organization.orgKind !== "customer") {
+    return {
+      status: 409,
+      body: {
+        success: false,
+        code: "CONFLICT",
+        error: "Official operating organizations cannot be changed by commercial subscription controls"
+      }
+    };
+  }
 
   // Never touch organizations.status — commercial subscription only.
   try {
@@ -462,6 +514,16 @@ export async function patchResellerCustomerSubscription(
           success: false,
           code: "VALIDATION_ERROR",
           error: "Subscription status transition not allowed"
+        }
+      };
+    }
+    if (message === "OFFICIAL_ORGANIZATION_PROTECTED") {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          code: "CONFLICT",
+          error: "Official operating organizations cannot be changed by commercial subscription controls"
         }
       };
     }

@@ -6,6 +6,7 @@ import {
 import type { Organization, OrganizationMembership, OrganizationSubscription } from "@hhousing/domain";
 import { cookies } from "next/headers";
 import { getRequestBrandResolution } from "../brand/resolve-request-brand";
+import { requestBrandIdForAuthorization } from "../brand/request-brand-filter";
 import { selectBrandScopedMembership } from "../brand/select-brand-membership";
 import { readSelectedOrganizationId } from "../brand/organization-cookie";
 import { readWorkspaceMode, type WorkspaceMode } from "./workspace-mode";
@@ -85,22 +86,14 @@ export async function getWorkspaceCapabilitiesForUser(
   userId: string
 ): Promise<WorkspaceCapabilities> {
   const brandResolution = await getRequestBrandResolution();
-  const requestBrandId =
-    brandResolution.success
-      ? brandResolution.brand.id
-      : brandResolution.code === "repository_unavailable"
-        ? null
-        : "__host_not_allowlisted__";
+  const requestBrandId = requestBrandIdForAuthorization(brandResolution);
 
   let canReseller = false;
   try {
     const brandRepo = createBrandResellerRepositoryFromEnv(process.env);
-    const resellerAdmin = await brandRepo.isActiveResellerAdmin(userId);
+    const resellerAdmin = await brandRepo.isActiveResellerAdmin(userId, requestBrandId);
     if (resellerAdmin) {
-      const brandOk =
-        (!brandResolution.success && brandResolution.code === "repository_unavailable")
-        || (brandResolution.success && brandResolution.brand.id === resellerAdmin.brandId);
-      canReseller = brandOk;
+      canReseller = brandResolution.success && brandResolution.brand.id === resellerAdmin.brandId;
     }
   } catch {
     canReseller = false;
@@ -110,7 +103,7 @@ export async function getWorkspaceCapabilitiesForUser(
   const canOperator = usableMemberships.length > 0;
 
   const cookieStore = await cookies();
-  let mode = readWorkspaceMode(cookieStore);
+  let mode = readWorkspaceMode(cookieStore) ?? (canReseller ? "reseller" : "operator");
   if (mode === "operator" && !canOperator) {
     mode = "reseller";
   }

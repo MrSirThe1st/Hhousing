@@ -4,6 +4,9 @@ import { createRepositoryFromEnv } from "../../../../api/shared";
 import ClientAssignmentWorkspace from "../../../../../components/client-assignment-workspace";
 import OwnerInvitationPanel from "../../../../../components/owner-invitation-panel";
 import { requireDashboardSectionAccess } from "../../../../../lib/dashboard-access";
+import { Permission } from "@hhousing/api-contracts";
+import { requirePermission } from "../../../../../api/organizations/permissions";
+import { createTeamFunctionsRepo } from "../../../../api/shared";
 
 export default async function ClientAssignmentPage(
   {
@@ -15,6 +18,14 @@ export default async function ClientAssignmentPage(
   }
 ): Promise<React.ReactElement> {
   const { session } = await requireDashboardSectionAccess("operations");
+  const permissionResult = await requirePermission(
+    session,
+    Permission.MANAGE_PROPERTIES,
+    createTeamFunctionsRepo()
+  );
+  if (!permissionResult.success) {
+    redirect("/dashboard/clients");
+  }
 
   const { id } = await params;
   const query = await searchParams;

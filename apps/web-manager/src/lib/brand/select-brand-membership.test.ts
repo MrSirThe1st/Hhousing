@@ -4,7 +4,7 @@ import { selectBrandScopedMembership } from "./select-brand-membership";
 
 function membership(
   organizationId: string,
-  role: OrganizationMembership["role"] = "property_manager"
+  role: OrganizationMembership["role"] = "operator"
 ): OrganizationMembership {
   return {
     id: `m_${organizationId}`,
@@ -175,6 +175,41 @@ describe("selectBrandScopedMembership", () => {
     expect(result.primary).toBeNull();
   });
 
+  it("excludes inactive memberships and tenant memberships", () => {
+    const result = selectBrandScopedMembership({
+      memberships: [
+        membership("org_inactive"),
+        membership("org_tenant", "tenant"),
+        membership("org_active")
+      ].map((item, index) =>
+        index === 0 ? { ...item, status: "inactive" as const } : item
+      ),
+      organizationsById: new Map([
+        ["org_inactive", org("org_inactive")],
+        ["org_tenant", org("org_tenant")],
+        ["org_active", org("org_active")]
+      ]),
+      requestBrandId: "brand_haraka",
+      selectedOrganizationId: null,
+      subscriptionsByOrgId: new Map()
+    });
+
+    expect(result.usable.map((item) => item.organizationId)).toEqual(["org_active"]);
+  });
+
+  it("fails closed when the request brand cannot be resolved", () => {
+    const result = selectBrandScopedMembership({
+      memberships: [membership("org_h")],
+      organizationsById: new Map([["org_h", org("org_h")]]),
+      requestBrandId: null,
+      selectedOrganizationId: null,
+      subscriptionsByOrgId: new Map()
+    });
+
+    expect(result.usable).toEqual([]);
+    expect(result.primary).toBeNull();
+  });
+
   it("excludes suspended organizations", () => {
     const result = selectBrandScopedMembership({
       memberships: [membership("org_s")],
@@ -187,5 +222,24 @@ describe("selectBrandScopedMembership", () => {
     });
 
     expect(result.usable).toEqual([]);
+  });
+
+  it("keeps operator memberships and ignores tenant memberships", () => {
+    const result = selectBrandScopedMembership({
+      memberships: [
+        membership("org_tenant", "tenant"),
+        membership("org_operator", "operator")
+      ],
+      organizationsById: new Map([
+        ["org_tenant", org("org_tenant")],
+        ["org_operator", org("org_operator")]
+      ]),
+      requestBrandId: "brand_haraka",
+      selectedOrganizationId: null,
+      subscriptionsByOrgId: new Map()
+    });
+
+    expect(result.usable.map((item) => item.organizationId)).toEqual(["org_operator"]);
+    expect(result.primary?.role).toBe("operator");
   });
 });

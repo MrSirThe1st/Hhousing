@@ -148,6 +148,10 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
            update organizations
            set status = $2
            where id = $1
+             and (
+               $2 <> 'suspended'
+               or coalesce(org_kind, 'customer') = 'customer'
+             )
            returning id, name, status, created_at
          )
          select
@@ -191,6 +195,27 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
     },
 
     async revokePlatformAdmin(userId: string): Promise<boolean> {
+      const target = await pool.query<{ is_principal: boolean }>(
+        `select coalesce(is_principal, false) as is_principal
+         from platform_admins
+         where user_id = $1::uuid
+           and status = 'active'
+         limit 1`,
+        [userId]
+      );
+      if (!target.rows[0]) {
+        return false;
+      }
+      if (target.rows[0].is_principal) {
+        throw new Error("PLATFORM_PRINCIPAL_PROTECTED");
+      }
+      const activeCount = await pool.query<{ count: string }>(
+        `select count(*)::text as count from platform_admins where status = 'active'`
+      );
+      if (parseInt(activeCount.rows[0]?.count ?? "0", 10) <= 1) {
+        throw new Error("LAST_PLATFORM_ADMIN_PROTECTED");
+      }
+
       const result = await pool.query(
         `update platform_admins
          set status = 'inactive'
@@ -466,6 +491,8 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
            org.name,
            org.status,
            org.created_at::text as "createdAtIso",
+           org.org_kind as "orgKind",
+           org.verification_status as "verificationStatus",
            (select count(*)::int from organization_memberships m where m.organization_id = org.id) as "memberCount",
            (select count(*)::int from properties p where p.organization_id = org.id) as "propertyCount"
          from organizations org
@@ -482,7 +509,9 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
         status: row.status,
         memberCount: row.memberCount,
         propertyCount: row.propertyCount,
-        createdAtIso: row.createdAtIso
+        createdAtIso: row.createdAtIso,
+        orgKind: row.orgKind ?? "customer",
+        verificationStatus: row.verificationStatus === "verified" ? "verified" : "unverified"
       }));
     },
 
@@ -492,6 +521,8 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
         name: string;
         status: "active" | "suspended";
         createdAtIso: string;
+        orgKind: string | null;
+        verificationStatus: string | null;
         propertyCount: number;
         memberCount: number;
         unitCount: number;
@@ -504,6 +535,8 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
            org.name,
            org.status,
            org.created_at::text as "createdAtIso",
+           org.org_kind as "orgKind",
+           org.verification_status as "verificationStatus",
            (select count(*)::int from properties p where p.organization_id = org.id) as "propertyCount",
            (select count(*)::int from organization_memberships m where m.organization_id = org.id) as "memberCount",
            (select count(*)::int from units u where u.organization_id = org.id) as "unitCount",
@@ -570,6 +603,11 @@ export function createPostgresPlatformAdminRepository(pool: Pool): PlatformAdmin
         name: org.name,
         status: org.status,
         createdAtIso: org.createdAtIso,
+        orgKind: (org as { orgKind?: string | null }).orgKind ?? "customer",
+        verificationStatus:
+          (org as { verificationStatus?: string | null }).verificationStatus === "verified"
+            ? "verified"
+            : "unverified",
         propertyCount: org.propertyCount,
         health: {
           memberCount: org.memberCount,

@@ -2,6 +2,36 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-21
+- Type: Deploy (Phase 6B operator, principal, official organizations, workspaces)
+- Description: Applied hosted migrations `0089`–`0093` on `limhbsmlftgiaqxpoxkf` after an unambiguous principal inventory and a logical pre-migration dump. Designated `admin@seed.demo` as Haraka principal and `marcilungambuyu+orbit-reseller@gmail.com` as Nhood reseller principal. The existing five-property UAT portfolio already reconciled after `0090`, so the replacement seed refused to duplicate. Finance navigation now requires `view_payments`, and SaaS “Payer maintenant” is hidden without `billingWritable`. Global maintenance stayed on. Phase 7 was not started.
+- Impact: hosted schema through `0093`; official operating organizations; operator-only memberships; `docs/architecture/PHASE6B_MIGRATION_DEPLOYMENT_RUNBOOK.md`; production web-manager after this commit.
+- Tests: targeted dashboard-access and finance-page tests; data-access 61; web-manager typecheck and build; post-migrate principal, official-org, ledger, and protection probes. Production smoke results are recorded after deploy.
+
+## 2026-12-21
+- Type: Architecture (Phase 6B remaining implementation gaps; not deployed)
+- Description: Closed remaining Phase 6B gaps before migration approval. Account deletion refuses every organization principal and any platform or reseller administrator assignment, keeps Auth while tenant memberships or owner-portal access remain, and no longer contains an organization-wipe path. Mobile tenant resolution selects active tenant memberships explicitly, including dual-role identities. Migrations `0089`–`0093` stay unapplied. Isolated sequence check printed `PHASE6B_MIGRATION_CHECK_OK`. Coordinated runbook prepared. Maintenance stayed on. Phase 7 was not started. No hosted migrate, reseed, commit, or deploy.
+- Impact: account deletion, tenant Auth finalize, mobile tenant session, authorization regression tests, `docs/architecture/PHASE6B_MIGRATION_DEPLOYMENT_RUNBOOK.md`, `docs/architecture/ROLE_OWNERSHIP_WORKSPACE_REFACTOR.md`, `docs/context/roles-and-auth.md`. Hosted schema and data unchanged.
+- Tests: isolated migration verifier `PHASE6B_MIGRATION_CHECK_OK`. `pnpm lint`, `pnpm typecheck`, `pnpm test` (web-manager 505 passed, 4 skipped), `pnpm build` passed. data-access 61 passed; domain 63 passed; mobile-tenant and desktop typecheck passed. Backend PASS WITH NOTES; finance PASS WITH NOTES; mobile PASS WITH NOTES; security PASS WITH NOTES; QA CONDITIONAL GO for final approval, not deployment. Hosted inventory, migrate, reseed, and manual acceptance remain unexecuted.
+
+## 2026-12-20
+- Type: Architecture (role, ownership, official organizations, workspaces; not deployed)
+- Description: Implemented the approved pre-Phase 7 refactor: unified `operator` memberships, persisted `principal_user_id`, official operating organizations, platform-controlled verification, complimentary reseller Core, workspace picker from two authorized workspaces, and workspace switching without logout. Authorization/security corrections from the audits were applied. Migrations `0089`–`0093` and the replacement UAT seed were prepared and not applied or executed. Maintenance stayed on. Phase 7 was not started. No commit or deploy.
+- Impact: membership/principal/official-org/workspace architecture across domain, api-contracts, data-access, web-manager, mobile tenant types, desktop auth destinations, `docs/architecture/ROLE_OWNERSHIP_WORKSPACE_REFACTOR.md`, `docs/context/roles-and-auth.md`, UAT seed scripts. Hosted schema and data unchanged.
+- Tests: `pnpm lint`, `pnpm typecheck`, `pnpm test` (web-manager 452 passed, 4 skipped), `pnpm build` passed. data-access 60 passed; domain 63 passed; mobile-tenant and desktop typecheck passed. Finance-auditor PASS WITH NOTES; security-auditor PASS WITH NOTES; QA CONDITIONAL GO for review, not deployment. Manual browser UAT blocked until approved migrate + seed. Lease-create posting remains a pre-existing non-atomic residual.
+
+## 2026-12-20
+- Type: Ops (UAT acceptance reset and deterministic reseed)
+- Description: Executed the approved synthetic cleanup and replaced operational data with the French UAT dataset: Résidence Horizon, Villa Les Acacias, Résidence Palmier, Immeuble Émeraude, and Résidence Bellevue. Platform admins, reseller admins, brands, packages, catalogues, and the Nhood operating-org shell were preserved. Global maintenance stayed on. Ledger reconciliation matched the planned collected, receivable, deposit, and expense totals. Phase 7 was not started.
+- Impact: live synthetic portfolio on `limhbsmlftgiaqxpoxkf`; `apps/web-manager/scripts/uat-reset/`; `docs/testing/UAT_ACCEPTANCE_RESET.md`; `docs/testing/ROLE_TEST_ACCOUNTS.md`; `docs/testing/role-test-accounts.json`; `project-updates.md`.
+- Tests: dry-run inventory; cleanup rollback on the charge-template delete order; reseed reconciliation green; read-only ledger AR matched invoice remaining by org, lease, and currency; deposits isolated from rent settlement; C3 refund and snapshot present; E3 CDF receipt left unpaid with no fee charge; production maintenance rewrite; role API probes for landlord, owner, Palmier manager, accountant, leasing, tenant, and Nhood dual-hat operator. Sibling reseller login was not rechecked because that Gmail password was not available. Independent finance-auditor sessions could not run live SQL and returned FAIL for that access gap; the parent read-only queries above are the live evidence. Root lint/typecheck/test/build were not run because the change is scripts and docs.
+
+## 2026-12-20
+- Type: Docs (UAT reset plan, not executed)
+- Description: Prepared a controlled cleanup and deterministic French reseeding plan for synthetic operational data. Read-only inventory found 19 organizations, 36 properties, 1,160 ledger rows, and 89 storage objects, with global maintenance still on. The plan preserves platform and reseller admins, brand/reseller/package configuration, catalogues, and the Nhood operating-org shell, and proposes five UAT properties. Reset was not executed. Phase 7 was not started.
+- Impact: `docs/testing/UAT_ACCEPTANCE_RESET.md`; `project-updates.md`. Live data unchanged.
+- Tests: read-only production inventory only. No wipe, seed, storage delete, or maintenance change.
+
 ## 2026-12-19
 - Type: Smoke follow-up (Phase 6 reporting)
 - Description: Rechecked production after the Phase 6 deploy with maintenance still on. Invoice `INV-2026-000002` remained issued and unpaid, payment `pay_1797687765997_iipb6iuo_wx7l` remained overdue, and manager 2026 statement totals were unchanged. Tenant `tenant1@seed.demo` was denied manager dashboard, reports, print, and export. The CDF mark-paid HTTP 500 was not retried and remains undiagnosed because production runtime logs were not available. Orbit demonstration seed was not run. Phase 7 was not started.

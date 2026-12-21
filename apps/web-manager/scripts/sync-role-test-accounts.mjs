@@ -108,7 +108,7 @@ async function reattachOrphanLandlord({ email, organizationId, fullName }) {
      from organization_memberships om
      left join auth.users u on u.id::text = om.user_id
      where om.organization_id = $1
-       and om.role = 'landlord'
+       and om.role = 'operator'
        and om.status = 'active'
        and u.id is null
      order by om.user_id
@@ -125,7 +125,7 @@ async function reattachOrphanLandlord({ email, organizationId, fullName }) {
     await client.query(
       `update organization_memberships
        set user_id = $1
-       where organization_id = $2 and user_id = $3 and role = 'landlord'`,
+       where organization_id = $2 and user_id = $3 and role = 'operator'`,
       [user.id, organizationId, oldId]
     );
     console.log(`Reattached landlord ${email} on ${organizationId} (was ${oldId})`);
@@ -134,7 +134,7 @@ async function reattachOrphanLandlord({ email, organizationId, fullName }) {
 
   const existingMembership = await client.query(
     `select 1 from organization_memberships
-     where organization_id = $1 and user_id = $2 and role = 'landlord' limit 1`,
+     where organization_id = $1 and user_id = $2 and role = 'operator' limit 1`,
     [organizationId, user.id]
   );
   if (existingMembership.rows[0]) {
@@ -151,9 +151,9 @@ async function reattachOrphanLandlord({ email, organizationId, fullName }) {
   await client.query(
     `insert into organization_memberships
        (id, organization_id, user_id, role, status, can_own_properties, created_at)
-     values ($1, $2, $3, 'landlord', 'active', true, now())
+     values ($1, $2, $3, 'operator', 'active', true, now())
      on conflict (organization_id, user_id) do update
-       set role = 'landlord', status = 'active', can_own_properties = true`,
+       set role = 'operator', status = 'active', can_own_properties = true`,
     [id, organizationId, user.id]
   );
   console.log(`Inserted landlord membership ${email} → ${organizationId}`);

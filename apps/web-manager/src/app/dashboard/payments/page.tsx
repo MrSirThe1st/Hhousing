@@ -2,7 +2,7 @@ import type { Payment } from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
 import { createPaymentRepo, createTenantLeaseRepo } from "../../api/shared";
 import ReadOnlyBanner from "../../../components/read-only-banner";
-import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { requireFinancePageAccess } from "../../../lib/require-finance-page-access";
 import PaymentManagementPanel from "../../../components/payment-management-panel";
 
 type PaymentsPageProps = {
@@ -10,7 +10,7 @@ type PaymentsPageProps = {
 };
 
 export default async function PaymentsPage({ searchParams }: PaymentsPageProps): Promise<React.ReactElement> {
-  const { session, access } = await requireDashboardSectionAccess("finances");
+  const { session, access } = await requireFinancePageAccess();
   const params = await searchParams;
   const status =
     typeof params?.status === "string" && params.status.length > 0 && params.status !== "all"
@@ -19,8 +19,6 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps):
 
   const paymentRepo = createPaymentRepo();
   const leaseRepo = createTenantLeaseRepo();
-
-  await paymentRepo.updateOverduePayments(session.organizationId);
 
   const [paymentsPage, statusCounts, leasesPage] = await Promise.all([
     paymentRepo.listPaymentsPage({

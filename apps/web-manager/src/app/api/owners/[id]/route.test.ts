@@ -29,6 +29,7 @@ vi.mock("../../../../api/entitlements/require-module-entitlement", () => ({
 
 vi.mock("../../shared", () => ({
   createRepositoryFromEnv: createRepositoryFromEnvMock,
+  createTeamFunctionsRepo: () => ({ listMemberFunctions: vi.fn() }),
   parseJsonBody: parseJsonBodyMock,
   jsonResponse: (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -66,7 +67,7 @@ describe("/api/owners/[id]", () => {
 
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -155,7 +156,7 @@ describe("/api/owners/[id]", () => {
     it("deletes owner successfully", async () => {
       extractAuthSessionFromCookiesMock.mockResolvedValue({
         userId: "usr_1",
-        role: "property_manager",
+        role: "operator",
         organizationId: "org_1",
         capabilities: { canOwnProperties: true },
         memberships: []
@@ -181,7 +182,7 @@ describe("/api/owners/[id]", () => {
     it("returns error from service", async () => {
       extractAuthSessionFromCookiesMock.mockResolvedValue({
         userId: "usr_1",
-        role: "property_manager",
+        role: "operator",
         organizationId: "org_1",
         capabilities: { canOwnProperties: true },
         memberships: []

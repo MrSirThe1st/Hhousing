@@ -1,6 +1,6 @@
 import { createBrandResellerRepositoryFromEnv, createPlatformBillingRepositoryFromEnv } from "@hhousing/data-access";
 import { subscriptionShowsPastDueBanner } from "@hhousing/domain";
-import type { Organization } from "@hhousing/domain";
+import { isOfficialOrganizationKind, type Organization } from "@hhousing/domain";
 import SaasBillingOverdueBanner from "../../components/saas-billing-overdue-banner";
 import SubscriptionPastDueBanner from "../../components/subscription-past-due-banner";
 import { getRequestBrandResolution } from "../../lib/brand/resolve-request-brand";
@@ -13,13 +13,19 @@ import { getRequestBrandResolution } from "../../lib/brand/resolve-request-brand
 export default async function DashboardOverdueBillingBanner({
   organizationId,
   organization,
-  enabled
+  enabled,
+  billingWritable
 }: {
   organizationId: string;
   organization: Organization | null;
   enabled: boolean;
+  billingWritable: boolean;
 }): Promise<React.ReactElement | null> {
   if (!enabled) {
+    return null;
+  }
+
+  if (isOfficialOrganizationKind(organization?.orgKind)) {
     return null;
   }
 
@@ -59,7 +65,7 @@ export default async function DashboardOverdueBillingBanner({
       return null;
     }
 
-    return <SaasBillingOverdueBanner invoice={overdueInvoice} />;
+    return <SaasBillingOverdueBanner invoice={overdueInvoice} billingWritable={billingWritable} />;
   } catch {
     return null;
   }

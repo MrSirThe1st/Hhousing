@@ -2,10 +2,10 @@
 
 ## Product Scope
 Core entities: Organization, Property, Unit, Lease, Tenant, Payment, Maintenance, Conversation, Document.
-- Organization operators (`landlord`, `property_manager`) → write access within their organization in web-manager. Confirm capabilities in `docs/context/roles-and-auth.md` and the authorization code.
+- Organization operators (`operator`) → access within their organization in web-manager according to principal status and assigned team functions. Confirm capabilities in `docs/context/roles-and-auth.md` and the authorization code.
 - Tenants → mobile-tenant only.
 - Platform admin → cross-organization SaaS ops in web-manager `/admin`, distinct from organization operators.
-- Future investor / owner-portal surfaces may be read-only; do not treat landlord operators as read-only.
+- Future investor / owner-portal surfaces may be read-only; do not treat organization operators as read-only.
 - Defer or reject listing-only work that doesn't advance operations.
 
 ## Before Every Task

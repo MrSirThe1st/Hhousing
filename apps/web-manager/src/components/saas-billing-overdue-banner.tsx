@@ -2,9 +2,11 @@ import Link from "next/link";
 import type { PlatformSubscriptionInvoice } from "@hhousing/domain";
 
 export default function SaasBillingOverdueBanner({
-  invoice
+  invoice,
+  billingWritable
 }: {
   invoice: PlatformSubscriptionInvoice;
+  billingWritable: boolean;
 }): React.ReactElement {
   const due = new Date(invoice.dueAtIso);
   const dueLabel = Number.isNaN(due.getTime())
@@ -28,12 +30,14 @@ export default function SaasBillingOverdueBanner({
             possible via la facturation.
           </p>
         </div>
-        <Link
-          href="/dashboard/billing/payments"
-          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-red-900 px-3 py-2 text-xs font-semibold text-white hover:bg-red-800 dark:bg-red-200 dark:text-red-950"
-        >
-          Payer maintenant
-        </Link>
+        {billingWritable ? (
+          <Link
+            href="/dashboard/billing/payments"
+            className="inline-flex shrink-0 items-center justify-center rounded-lg bg-red-900 px-3 py-2 text-xs font-semibold text-white hover:bg-red-800 dark:bg-red-200 dark:text-red-950"
+          >
+            Payer maintenant
+          </Link>
+        ) : null}
       </div>
     </div>
   );

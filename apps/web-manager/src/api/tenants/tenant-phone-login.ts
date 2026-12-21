@@ -50,6 +50,10 @@ export interface LoginTenantWithPhonePasswordDeps {
   tenantRepository: TenantLeaseRepository;
   supabaseUrl: string;
   supabaseAnonKey: string;
+  assertTenantAccess?: (input: {
+    userId: string;
+    organizationId: string;
+  }) => Promise<{ success: true } | { success: false; code: string; error: string }>;
 }
 
 export async function loginTenantWithPhonePassword(
@@ -117,6 +121,23 @@ export async function loginTenantWithPhonePassword(
     });
 
     if (session) {
+      if (deps.assertTenantAccess && tenant.authUserId) {
+        const access = await deps.assertTenantAccess({
+          userId: tenant.authUserId,
+          organizationId: tenant.organizationId
+        });
+        if (!access.success) {
+          return {
+            status: access.code === "ACCOUNT_PENDING_DELETION" ? 403 : 403,
+            body: {
+              success: false,
+              code: access.code,
+              error: access.error
+            }
+          };
+        }
+      }
+
       return {
         status: 200,
         body: {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createPlatformAdminRepositoryFromEnv } from "@hhousing/data-access";
 import type { OrganizationPlatformStatus } from "@hhousing/data-access";
+import OrganizationVerificationBadge from "../../../components/organization-verification-badge";
 
 function statusLabel(status: OrganizationPlatformStatus): string {
   return status === "suspended" ? "Suspendue" : "Active";
@@ -84,8 +85,14 @@ export default async function AdminOrganizationsPage({
               organizations.map((org) => (
                 <tr key={org.id}>
                   <td className="px-4 py-3">
-                    <p className="font-medium text-[#010a19] dark:text-white">{org.name}</p>
+                    <p className="flex items-center gap-1 font-medium text-[#010a19] dark:text-white">
+                      <span>{org.name}</span>
+                      <OrganizationVerificationBadge verified={org.verificationStatus === "verified"} />
+                    </p>
                     <p className="text-xs text-slate-400">{org.id}</p>
+                    {org.orgKind === "platform_operating" || org.orgKind === "reseller_operating" ? (
+                      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Organisation interne</p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{org.memberCount}</td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{org.propertyCount}</td>

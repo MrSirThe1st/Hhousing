@@ -5,12 +5,12 @@ Existing operations-first property management SaaS for DRC. Do not treat as gree
 ## Required context
 Read project-updates.md first, then docs/blueprint/ai/AGENT_RULES.md and relevant sections of project-context.md. Consult docs/context/ for the affected domain. For white-label, reseller, or Core pilot partner work, also read `docs/context/white-label-core-pilot.md` before planning or implementing. Preserve the blueprint's standards, approval gates, test requirements and append-only update format.
 
-Known documentation drift: ADR-001 describes historical app names and Prisma; current package manifests use pnpm workspaces and pg. Older owner-read-only wording must not be applied to landlord operators: consult docs/context/roles-and-auth.md and verify actual authorization code. Flag other conflicts rather than silently changing policy.
+Known documentation drift: ADR-001 describes historical app names and Prisma; current package manifests use pnpm workspaces and pg. Older landlord/property_manager membership wording is obsolete: consult docs/context/roles-and-auth.md and verify actual authorization code. Flag other conflicts rather than silently changing policy.
 
 ## Architecture and safety
 - Next.js web-manager (including platform admin), Expo mobile-tenant, Electron desktop; shared domain, api-contracts and data-access packages; SQL migrations with pg repositories (not Prisma).
 - Strict TypeScript, Zod at external boundaries, existing ApiResult contracts, server-side authorization and parameterized SQL. Reuse existing patterns. No new dependencies or architectural layers without approval.
-- Enforce organization isolation and persisted roles/capabilities. Landlord and property_manager are organization operators with write access. Tenants are mobile-only; platform admins are distinct from organization operators.
+- Enforce organization isolation and persisted roles/capabilities. Organization membership roles are `operator` and `tenant`. Organization ownership is `organizations.principal_user_id`. Tenants are mobile-only; platform and reseller admins are distinct from organization operators.
 - Follow docs/context/finance-controls.md: ledger is authoritative; deposits are liabilities; immutable closure snapshots; shared proration and finance posting services.
 - Ask before schema/auth/shared package changes or large refactors. Never run migrations, seed/wipe/refresh commands, production writes or deployments without explicit approval. Do not expose secrets.
 

@@ -5,6 +5,7 @@ import { acceptResellerCustomerInvitationHandler } from "../../../../../api/rese
 import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
 import { writeWorkspaceMode } from "../../../../../lib/auth/workspace-mode";
 import { getRequestBrandResolution } from "../../../../../lib/brand/resolve-request-brand";
+import { requestBrandIdForAuthorization } from "../../../../../lib/brand/request-brand-filter";
 import { writeSelectedOrganizationId } from "../../../../../lib/brand/organization-cookie";
 import { createId, jsonResponse, parseJsonBody } from "../../../shared";
 
@@ -51,14 +52,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const brandResolution = await getRequestBrandResolution();
-  const requestBrandId =
-    brandResolution.success
-      ? brandResolution.brand.id
-      : brandResolution.code === "repository_unavailable"
-        ? null
-        : brandResolution.code === "host_not_allowed" || brandResolution.code === "brand_inactive"
-          ? "__host_not_allowlisted__"
-          : null;
+  const requestBrandId = requestBrandIdForAuthorization(brandResolution);
 
   const session = await extractAuthSessionFromCookies();
   const result = await acceptResellerCustomerInvitationHandler(body, session, {

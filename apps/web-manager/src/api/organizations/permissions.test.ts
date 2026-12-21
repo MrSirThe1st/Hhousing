@@ -19,15 +19,16 @@ describe("requirePermission (NHO-55)", () => {
     isAccountOwnerMock.mockResolvedValue(false);
   });
 
-  it("allows landlords with empty team functions", async () => {
+  it("allows the organization principal with empty team functions", async () => {
     listMemberFunctions.mockResolvedValue([]);
+    isAccountOwnerMock.mockResolvedValue(true);
 
     const result = await requirePermission(
       {
         userId: "user_1",
-        role: "landlord",
+        role: "operator",
         organizationId: "org_1",
-        memberships: [{ id: "mem_1", organizationId: "org_1", role: "landlord" }]
+        memberships: [{ id: "mem_1", organizationId: "org_1", role: "operator" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
       { listMemberFunctions },
@@ -38,16 +39,16 @@ describe("requirePermission (NHO-55)", () => {
     expect(result.success).toBe(true);
   });
 
-  it("denies property managers with empty team functions who are not account owners", async () => {
+  it("denies operators with empty team functions who are not the organization principal", async () => {
     listMemberFunctions.mockResolvedValue([]);
     isAccountOwnerMock.mockResolvedValue(false);
 
     const result = await requirePermission(
       {
         userId: "user_pm",
-        role: "property_manager",
+        role: "operator",
         organizationId: "org_1",
-        memberships: [{ id: "mem_pm", organizationId: "org_1", role: "property_manager" }]
+        memberships: [{ id: "mem_pm", organizationId: "org_1", role: "operator" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
       { listMemberFunctions },
@@ -62,16 +63,16 @@ describe("requirePermission (NHO-55)", () => {
     });
   });
 
-  it("allows founding account-owner property managers with empty functions", async () => {
+  it("allows the organization principal with empty functions", async () => {
     listMemberFunctions.mockResolvedValue([]);
     isAccountOwnerMock.mockResolvedValue(true);
 
     const result = await requirePermission(
       {
         userId: "user_owner",
-        role: "property_manager",
+        role: "operator",
         organizationId: "org_1",
-        memberships: [{ id: "mem_owner", organizationId: "org_1", role: "property_manager" }]
+        memberships: [{ id: "mem_owner", organizationId: "org_1", role: "operator" }]
       } as never,
       Permission.MANAGE_PROPERTIES,
       { listMemberFunctions },
@@ -86,7 +87,7 @@ describe("requirePermission (NHO-55)", () => {
     const result = await requirePermission(
       {
         userId: "user_1",
-        role: "property_manager",
+        role: "operator",
         organizationId: "org_1",
         memberships: []
       } as never,
@@ -102,5 +103,60 @@ describe("requirePermission (NHO-55)", () => {
       error: "Organization membership required"
     });
     expect(listMemberFunctions).not.toHaveBeenCalled();
+  });
+
+  it("denies MANAGE_PROPERTIES for a leasing-only operator", async () => {
+    listMemberFunctions.mockResolvedValue([
+      {
+        id: "fn-lease",
+        organizationId: "org_1",
+        functionCode: "LEASING_AGENT",
+        displayName: "Leasing",
+        description: null,
+        permissions: [Permission.VIEW_LEASE, Permission.MANAGE_TENANTS],
+        createdAt: new Date("2026-01-01T00:00:00.000Z")
+      }
+    ]);
+
+    const result = await requirePermission(
+      {
+        userId: "user_lease",
+        role: "operator",
+        organizationId: "org_1",
+        memberships: [{ id: "mem_lease", organizationId: "org_1", role: "operator" }]
+      } as never,
+      Permission.MANAGE_PROPERTIES,
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "FORBIDDEN"
+    });
+  });
+
+  it("fails closed when the team functions relation is missing", async () => {
+    const missing = Object.assign(new Error("relation team_functions does not exist"), { code: "42P01" });
+    listMemberFunctions.mockRejectedValue(missing);
+
+    const result = await requirePermission(
+      {
+        userId: "user_1",
+        role: "operator",
+        organizationId: "org_1",
+        memberships: [{ id: "mem_1", organizationId: "org_1", role: "operator" }]
+      } as never,
+      Permission.MANAGE_PROPERTIES,
+      { listMemberFunctions },
+      true,
+      { entitlementDeps: null }
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "INTERNAL_ERROR"
+    });
   });
 });

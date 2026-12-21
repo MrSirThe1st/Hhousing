@@ -83,7 +83,7 @@ function getMemberSubtitle(member: TeamDashboardMember): string {
 
 function MemberAvatar({ member, size = "sm" }: { member: TeamDashboardMember; size?: "sm" | "md" }): React.ReactElement {
   const dim = size === "md" ? "h-10 w-10 text-sm" : "h-8 w-8 text-xs";
-  const bgColor = member.role === "landlord" ? "bg-[#0063fe]" : "bg-slate-600";
+  const bgColor = member.role === "operator" ? "bg-[#0063fe]" : "bg-slate-600";
 
   if (member.avatarUrl) {
     return (

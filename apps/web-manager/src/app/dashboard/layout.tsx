@@ -19,16 +19,8 @@ export const metadata: Metadata = {
   title: "hhousing — Tableau de bord",
 };
 
-function getRoleLabel(role: "landlord" | "property_manager" | "platform_admin"): string {
-  if (role === "landlord") {
-    return "Bailleur";
-  }
-
-  if (role === "property_manager") {
-    return "Gestionnaire";
-  }
-
-  return "Administrateur plateforme";
+function getRoleLabel(isPrincipal: boolean): string {
+  return isPrincipal ? "Propriétaire de l'organisation" : "Membre d'équipe";
 }
 
 export default async function DashboardLayout({
@@ -76,11 +68,7 @@ export default async function DashboardLayout({
     getEnabledCoreModulesForOrganization(context.session.organizationId)
   ]);
   const isIndividual = isIndividualExperience(operatorContext.experience);
-  const roleLabel = getRoleLabel(
-    context.session.role === "landlord" || context.session.role === "property_manager"
-      ? context.session.role
-      : "property_manager"
-  );
+  const roleLabel = getRoleLabel(organization?.principalUserId === context.session.userId);
 
   const switcherOptions: { organizationId: string; name: string }[] = [];
   if (context.session.memberships.length > 1) {
@@ -129,7 +117,7 @@ export default async function DashboardLayout({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <WorkspaceSwitcher />
+              <WorkspaceSwitcher currentKind="operator" />
               {switcherOptions.length > 1 ? (
                 <OrganizationSwitcher
                   currentOrganizationId={context.session.organizationId}
@@ -153,6 +141,7 @@ export default async function DashboardLayout({
             organizationId={context.session.organizationId}
             organization={organization}
             enabled={sidebarAccess.billing}
+            billingWritable={sidebarAccess.billingWritable}
           />
         </Suspense>
         {children}

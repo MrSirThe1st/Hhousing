@@ -18,6 +18,10 @@ vi.mock("../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
 
+vi.mock("../../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockImplementation(async (session: { userId: string }) => session.userId === "user-1")
+}));
+
 vi.mock("../shared", async () => {
   const actual = await vi.importActual<typeof import("../shared")>("../shared");
   return {
@@ -43,7 +47,7 @@ describe("/api/organization", () => {
     vi.clearAllMocks();
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: [
@@ -52,7 +56,7 @@ describe("/api/organization", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Gestion Horizon",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: true },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -65,7 +69,7 @@ describe("/api/organization", () => {
         userId: "user-1",
         organizationId: "org-1",
         organizationName: "Gestion Horizon",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -75,7 +79,7 @@ describe("/api/organization", () => {
         userId: "user-2",
         organizationId: "org-1",
         organizationName: "Gestion Horizon",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -152,10 +156,10 @@ describe("/api/organization", () => {
     expect(body.success).toBe(true);
   });
 
-  it("allows operator read-only access on GET for landlords", async () => {
+  it("allows operator read-only access on GET for principals", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: [
@@ -164,7 +168,7 @@ describe("/api/organization", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Gestion Horizon",
-          role: "landlord",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: true },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -182,7 +186,7 @@ describe("/api/organization", () => {
   it("blocks PATCH when the operator is not the account owner", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-2",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: [
@@ -191,7 +195,7 @@ describe("/api/organization", () => {
           userId: "user-2",
           organizationId: "org-1",
           organizationName: "Gestion Horizon",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-02-01T00:00:00.000Z"

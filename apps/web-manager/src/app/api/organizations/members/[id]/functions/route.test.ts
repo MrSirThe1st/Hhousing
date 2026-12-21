@@ -26,6 +26,12 @@ vi.mock("../../../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
 
+vi.mock("../../../../../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockImplementation(async (session: { userId: string }) =>
+    session.userId === "landlord-1" || session.userId === "founder-user"
+  )
+}));
+
 vi.mock("../../../../shared", async () => {
   const actual = await vi.importActual<typeof import("../../../../shared")>("../../../../shared");
 
@@ -56,7 +62,7 @@ describe("/api/organizations/members/[id]/functions", () => {
       userId: "user-2",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -66,7 +72,7 @@ describe("/api/organizations/members/[id]/functions", () => {
       userId: "user-1",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -77,7 +83,7 @@ describe("/api/organizations/members/[id]/functions", () => {
         userId: "founder-user",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -87,7 +93,7 @@ describe("/api/organizations/members/[id]/functions", () => {
         userId: "user-1",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -126,13 +132,13 @@ describe("/api/organizations/members/[id]/functions", () => {
     });
   });
 
-  it("allows an account-owner landlord to assign admin access", async () => {
+  it("allows an organization principal to assign admin access", async () => {
     getMembershipByUserAndOrgMock.mockResolvedValue({
       id: "owner-landlord",
       userId: "landlord-1",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "landlord",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: true },
       createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -143,7 +149,7 @@ describe("/api/organizations/members/[id]/functions", () => {
         userId: "landlord-1",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -153,7 +159,7 @@ describe("/api/organizations/members/[id]/functions", () => {
         userId: "user-2",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -162,7 +168,7 @@ describe("/api/organizations/members/[id]/functions", () => {
 
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "landlord-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -190,7 +196,7 @@ describe("/api/organizations/members/[id]/functions", () => {
   it("allows a property manager with manage_team to assign non-admin roles", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -228,7 +234,7 @@ describe("/api/organizations/members/[id]/functions", () => {
   it("allows an account-owner property manager to assign admin access", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "founder-user",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -266,7 +272,7 @@ describe("/api/organizations/members/[id]/functions", () => {
   it("blocks non-owner property manager without org-admin authority from assigning admin access", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []

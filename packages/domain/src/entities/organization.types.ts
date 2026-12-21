@@ -2,7 +2,13 @@ export type OrganizationStatus = "active" | "suspended";
 
 export type PlatformExperience = "entreprise" | "individual";
 
-export type OrganizationKind = "customer" | "reseller_operating";
+export type OrganizationKind = "customer" | "platform_operating" | "reseller_operating";
+
+export type OrganizationVerificationStatus = "unverified" | "verified";
+
+export function isOfficialOrganizationKind(kind: OrganizationKind | null | undefined): boolean {
+  return kind === "platform_operating" || kind === "reseller_operating";
+}
 
 export interface Organization {
   id: string;
@@ -30,6 +36,10 @@ export interface Organization {
   brandId?: string;
   /** Null = Haraka-direct customer; set for reseller portfolio customers. */
   resellerId?: string | null;
-  /** customer = independent/reseller customer; reseller_operating = partner PM workspace. */
+  /** customer = independent/reseller customer; official kinds are internal operating orgs. */
   orgKind?: OrganizationKind;
+  /** Persisted organization owner. Runtime authorization must not infer this from created_at. */
+  principalUserId?: string | null;
+  /** Platform-controlled verification. Never grants permissions or entitlements. */
+  verificationStatus?: OrganizationVerificationStatus;
 }

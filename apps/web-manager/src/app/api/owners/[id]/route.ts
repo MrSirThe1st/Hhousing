@@ -2,7 +2,7 @@ import { updateOwner, deleteOwner } from "../../../../api";
 import { rejectIfApiPathModuleNotEntitled } from "../../../../api/entitlements/require-module-entitlement";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
-import { createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../../shared";
+import { createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../../shared";
 
 export async function PATCH(
   request: Request,
@@ -45,7 +45,8 @@ export async function PATCH(
       session: access.data
     },
     {
-      repository: repositoryResult.data
+      repository: repositoryResult.data,
+      teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );
 
@@ -81,7 +82,8 @@ export async function DELETE(
       session: access.data
     },
     {
-      repository: repositoryResult.data
+      repository: repositoryResult.data,
+      teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );
 

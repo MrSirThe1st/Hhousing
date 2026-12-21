@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createFinanceLedgerRepo, createRepositoryFromEnv, createTenantLeaseRepo } from "../../../api/shared";
+import { createFinanceLedgerRepo, createRepositoryFromEnv, createTeamFunctionsRepo, createTenantLeaseRepo } from "../../../api/shared";
 import ClientDetailActions from "./ClientDetailActions";
 import ClientPortfolioTable from "../../../../components/client-portfolio-table";
 import OwnerDocumentsSectionClient from "../../../../components/owner-documents-section-client";
+import { Permission } from "@hhousing/api-contracts";
+import { requirePermission } from "../../../../api/organizations/permissions";
 import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access";
+import { redirect } from "next/navigation";
 import { getNow } from "../../../../lib/time";
 
 function formatCurrencySummary(summary: Map<string, number>): string {
@@ -29,7 +32,15 @@ function formatOwnerLocation(city: string | null, state: string | null, country:
 export default async function ClientDetailPage(
   { params }: { params: Promise<{ id: string }> }
 ): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("operations");
+  const { session, access } = await requireDashboardSectionAccess("operations");
+  const permissionResult = await requirePermission(
+    session,
+    Permission.VIEW_PROPERTIES,
+    createTeamFunctionsRepo()
+  );
+  if (!permissionResult.success) {
+    redirect("/dashboard");
+  }
 
   const { id } = await params;
   const repoResult = createRepositoryFromEnv();
@@ -82,21 +93,23 @@ export default async function ClientDetailPage(
   const today = getNow().toISOString().slice(0, 10);
   const propertyIds = properties.map((item) => item.property.id);
   const ledger = createFinanceLedgerRepo();
-  const [collectedSummary, receivableAsOf] = await Promise.all([
-    ledger.sumCollectedRevenue({
-      organizationId: session.organizationId,
-      from: monthStart,
-      to: monthEnd,
-      propertyIds,
-      includeOrgGeneralExpenses: false
-    }),
-    ledger.sumReceivableBalancesAsOf({
-      organizationId: session.organizationId,
-      asOf: today,
-      comparison: "lte",
-      propertyIds
-    })
-  ]);
+  const [collectedSummary, receivableAsOf] = access.finances
+    ? await Promise.all([
+        ledger.sumCollectedRevenue({
+          organizationId: session.organizationId,
+          from: monthStart,
+          to: monthEnd,
+          propertyIds,
+          includeOrgGeneralExpenses: false
+        }),
+        ledger.sumReceivableBalancesAsOf({
+          organizationId: session.organizationId,
+          asOf: today,
+          comparison: "lte",
+          propertyIds
+        })
+      ])
+    : [{ revenueTotals: [] as Array<{ currencyCode: string; amount: number }> }, [] as Array<{ currencyCode: string; amount: number }>];
 
   const monthlyExpected = new Map<string, number>();
   const collectedThisMonth = new Map<string, number>(
@@ -158,7 +171,7 @@ export default async function ClientDetailPage(
             </div>
           </div>
           <div className="flex flex-col items-start gap-3 lg:items-end">
-            <ClientDetailActions clientId={client.id} />
+            {access.operationsWritable ? <ClientDetailActions clientId={client.id} /> : null}
             <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 lg:max-w-sm">
               Les documents liés à ce propriétaire sont centralisés sur cette fiche et restent séparés de la bibliothèque générale.
             </div>
@@ -187,18 +200,22 @@ export default async function ClientDetailPage(
           <p className="text-sm text-gray-500">Locataires actifs</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{activeTenantIds.size}</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">Loyer mensuel attendu</p>
-          <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(monthlyExpected)}</p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">Encaisse ce mois</p>
-          <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(collectedThisMonth)}</p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-gray-500">Créances (grand livre)</p>
-          <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(overdueBalance)}</p>
-        </div>
+        {access.finances ? (
+          <>
+            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">Loyer mensuel attendu</p>
+              <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(monthlyExpected)}</p>
+            </div>
+            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">Encaisse ce mois</p>
+              <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(collectedThisMonth)}</p>
+            </div>
+            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+              <p className="text-sm text-gray-500">Créances (grand livre)</p>
+              <p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencySummary(overdueBalance)}</p>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <ClientPortfolioTable

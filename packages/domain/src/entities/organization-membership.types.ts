@@ -1,4 +1,8 @@
-export type UserRole = "tenant" | "landlord" | "property_manager" | "platform_admin";
+export type UserRole = "tenant" | "operator" | "platform_admin";
+
+export function isOperatorRole(role: string | null | undefined): boolean {
+  return role === "operator";
+}
 
 export type MembershipStatus = "active" | "invited" | "inactive";
 

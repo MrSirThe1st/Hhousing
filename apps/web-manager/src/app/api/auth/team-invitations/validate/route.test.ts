@@ -54,7 +54,7 @@ describe("/api/auth/team-invitations/validate", () => {
             organizationId: "org-1",
             organizationName: "Org 1",
             email: "manager@example.com",
-            role: "property_manager",
+            role: "operator",
             canOwnProperties: false,
             expiresAtIso: "2026-04-09T00:00:00.000Z",
             accountExists: true
@@ -76,7 +76,7 @@ describe("/api/auth/team-invitations/validate", () => {
           organizationId: "org-1",
           organizationName: "Org 1",
           email: "manager@example.com",
-          role: "property_manager",
+          role: "operator",
           canOwnProperties: false,
           expiresAtIso: "2026-04-09T00:00:00.000Z",
           accountExists: true

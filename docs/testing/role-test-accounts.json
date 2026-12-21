@@ -12,136 +12,158 @@
         "organizationId": null,
         "organizationName": null,
         "loginPath": "/admin",
-        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+        "expectedPermissions": "Ordinary platform admin; no automatic operational membership"
       },
       {
         "email": "admin@seed.demo",
-        "organizationId": null,
-        "organizationName": null,
-        "loginPath": "/admin",
-        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+        "organizationId": "org_haraka_operating",
+        "organizationName": "Haraka Property",
+        "loginPath": "/select-workspace",
+        "expectedPermissions": "Designated Haraka principal; platform administration and Haraka Property operational workspace"
       },
       {
         "email": "admin2@seed.demo",
         "organizationId": null,
         "organizationName": null,
         "loginPath": "/admin",
-        "expectedPermissions": "Cross-org SaaS admin; maintenance toggles; bypass via platform_admins"
+        "expectedPermissions": "Ordinary platform admin; no automatic operational membership"
       }
     ],
-    "landlord": [
+    "operator": [
       {
         "email": "landlord1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD; canOwnProperties; team ADMIN function"
+        "expectedPermissions": "Organization principal; Horizon CRUD; ADMIN function"
       },
       {
         "email": "landlord2@seed.demo",
-        "organizationId": "seed_org_02",
-        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "organizationId": "uat_org_haraka_acacias",
+        "organizationName": "Villa Les Acacias",
         "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD; canOwnProperties"
+        "expectedPermissions": "Independent organization principal managing own property"
       },
-      {
-        "email": "landlord3@seed.demo",
-        "organizationId": "seed_org_03",
-        "organizationName": "Seed Residences Kolwezi",
-        "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD; canOwnProperties"
-      }
-    ],
-    "property_manager": [
       {
         "email": "pm1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD; team ADMIN function"
+        "expectedPermissions": "Team operator; ADMIN function"
       },
       {
-        "email": "pm2@seed.demo",
-        "organizationId": "seed_org_02",
-        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "email": "uat.accountant@seed.demo",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD; team ADMIN function"
+        "expectedPermissions": "ACCOUNTANT team function; payments, invoices, reports"
+      },
+      {
+        "email": "uat.leasing@seed.demo",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
+        "loginPath": "/dashboard",
+        "expectedPermissions": "LEASING_AGENT team function; leases and tenants"
       },
       {
         "email": "marcilungambuyu+haraka-isolation@gmail.com",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "Full org operator CRUD within seed_org_01 only"
+        "expectedPermissions": "Org-scoped operator within Haraka Gestion Kinshasa only"
+      },
+      {
+        "email": "uat.palmier.pm@seed.demo",
+        "organizationId": "uat_org_orbit_palmier",
+        "organizationName": "Orbit Client Palmier",
+        "loginPath": "/dashboard",
+        "brandHost": "orbit-demo.harakaproperty.com",
+        "expectedPermissions": "Palmier operator only; Orbit host"
       }
     ],
     "org_staff": [
       {
         "email": "landlord1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "landlord + ADMIN team function"
+        "expectedPermissions": "Organization principal + ADMIN team function"
       },
       {
         "email": "pm1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "property_manager + ADMIN team function"
+        "expectedPermissions": "operator + ADMIN team function"
       },
       {
-        "email": "pm2@seed.demo",
-        "organizationId": "seed_org_02",
-        "organizationName": "Seed Habitat Lubumbashi SARL",
+        "email": "uat.accountant@seed.demo",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "/dashboard",
-        "expectedPermissions": "property_manager + ADMIN team function"
+        "expectedPermissions": "operator + ACCOUNTANT team function"
       }
     ],
     "owner_portal": [
       {
         "email": "owner1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
-        "loginPath": "/owner-portal",
-        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
+        "loginPath": "/owner-portal/dashboard",
+        "expectedPermissions": "Owner portal read of Résidence Horizon only"
       },
       {
         "email": "owner2@seed.demo",
-        "organizationId": "seed_org_02",
-        "organizationName": "Seed Habitat Lubumbashi SARL",
-        "loginPath": "/owner-portal",
-        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+        "organizationId": "uat_org_haraka_acacias",
+        "organizationName": "Villa Les Acacias",
+        "loginPath": "/owner-portal/dashboard",
+        "expectedPermissions": "Owner portal read of Villa Les Acacias only"
       },
       {
-        "email": "owner3@seed.demo",
-        "organizationId": "seed_org_03",
-        "organizationName": "Seed Residences Kolwezi",
-        "loginPath": "/owner-portal",
-        "expectedPermissions": "Owner portal read of managed properties for linked owner only"
+        "email": "uat.owner.palmier@seed.demo",
+        "organizationId": "uat_org_orbit_palmier",
+        "organizationName": "Orbit Client Palmier",
+        "loginPath": "/owner-portal/dashboard",
+        "brandHost": "orbit-demo.harakaproperty.com",
+        "expectedPermissions": "Owner portal read of Résidence Palmier only"
+      },
+      {
+        "email": "uat.owner.nhood@seed.demo",
+        "organizationId": "org_nhood_operating_synthetic",
+        "organizationName": "Nhood Operating (Synthetic)",
+        "loginPath": "/owner-portal/dashboard",
+        "brandHost": "orbit-demo.harakaproperty.com",
+        "expectedPermissions": "Owner portal read of Émeraude and Bellevue only"
       }
     ],
     "tenant": [
       {
         "email": "tenant1@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "mobile-tenant app",
-        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+        "expectedPermissions": "Horizon A1 lease; no web-manager"
       },
       {
         "email": "tenant2@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_gestion",
+        "organizationName": "Haraka Gestion Kinshasa",
         "loginPath": "mobile-tenant app",
-        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+        "expectedPermissions": "Horizon RDC-02 lease; no web-manager"
       },
       {
         "email": "tenant3@seed.demo",
-        "organizationId": "seed_org_01",
-        "organizationName": "Seed Gestion Immobilière Kinshasa",
+        "organizationId": "uat_org_haraka_acacias",
+        "organizationName": "Villa Les Acacias",
         "loginPath": "mobile-tenant app",
-        "expectedPermissions": "Own lease/payments/maintenance/messages; no web-manager"
+        "expectedPermissions": "Acacias lease; no web-manager"
+      },
+      {
+        "email": "uat.tenant.palmier@seed.demo",
+        "organizationId": "uat_org_orbit_palmier",
+        "organizationName": "Orbit Client Palmier",
+        "loginPath": "mobile-tenant app",
+        "expectedPermissions": "Palmier P2 lease; no web-manager"
       }
     ],
     "reseller_admin": [
@@ -149,25 +171,25 @@
         "email": "marcilungambuyu+orbit-reseller@gmail.com",
         "organizationId": "org_nhood_operating_synthetic",
         "organizationName": "Nhood Operating (Synthetic)",
-        "loginPath": "/reseller",
-        "brandHost": "orbit.localhost",
-        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; dual-hat operator via org_nhood_operating_synthetic; not platform_admin"
+        "loginPath": "/select-workspace",
+        "brandHost": "orbit-demo.harakaproperty.com",
+        "expectedPermissions": "Designated reseller principal; reseller administration and official operating workspace; not platform_admin"
       },
       {
         "email": "marcilungambuyu+orbit-sibling@gmail.com",
         "organizationId": null,
         "organizationName": "Orbit Sibling (Synthetic Isolation)",
         "loginPath": "/reseller",
-        "brandHost": "orbit.localhost",
+        "brandHost": "orbit-demo.harakaproperty.com",
         "expectedPermissions": "Sibling reseller isolation; cannot see Nhood customers"
       },
       {
         "email": "reseller3@seed.demo",
-        "organizationId": "org_nhood_operating_synthetic",
-        "organizationName": "Nhood Operating (Synthetic)",
+        "organizationId": null,
+        "organizationName": null,
         "loginPath": "/reseller",
-        "brandHost": "orbit.localhost",
-        "expectedPermissions": "Reseller-scoped customers/packages/provisioning; dual-hat operator via org_nhood_operating_synthetic; not platform_admin"
+        "brandHost": "orbit-demo.harakaproperty.com",
+        "expectedPermissions": "Ordinary reseller admin; no automatic operational membership"
       }
     ]
   }

@@ -94,7 +94,7 @@ describe("/api/messages/conversations", () => {
   it("GET returns conversations", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -163,7 +163,7 @@ describe("/api/messages/conversations", () => {
   it("POST starts a conversation", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

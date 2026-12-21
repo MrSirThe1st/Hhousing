@@ -79,6 +79,8 @@ export interface PlatformOrganizationListItem {
   memberCount: number;
   propertyCount: number;
   createdAtIso: string;
+  orgKind?: string | null;
+  verificationStatus?: "unverified" | "verified";
 }
 
 export interface PlatformOrganizationHealth {
@@ -95,6 +97,8 @@ export interface PlatformOrganizationDetail {
   name: string;
   status: OrganizationPlatformStatus;
   createdAtIso: string;
+  orgKind?: string | null;
+  verificationStatus?: "unverified" | "verified";
   members: Array<{
     membershipId: string;
     userId: string;

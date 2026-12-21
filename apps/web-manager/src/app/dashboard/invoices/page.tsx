@@ -5,12 +5,12 @@ import { listInvoices, listLeases } from "../../../api";
 import { createInvoiceRepo, createRepositoryFromEnv, createTeamFunctionsRepo, createTenantLeaseRepo } from "../../api/shared";
 import { filterLeasesByScope, getScopedPortfolioData } from "../../../lib/operator-scope-portfolio";
 import ReadOnlyBanner from "../../../components/read-only-banner";
-import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { requireFinancePageAccess } from "../../../lib/require-finance-page-access";
 import InvoiceManagementPanel from "../../../components/invoice-management-panel";
 import { getNow } from "../../../lib/time";
 
 export default async function InvoicesPage(): Promise<React.ReactElement> {
-  const { session, access } = await requireDashboardSectionAccess("finances");
+  const { session, access } = await requireFinancePageAccess();
 
   const teamFunctionsRepo = createTeamFunctionsRepo();
   const scopedPortfolio = await getScopedPortfolioData(session);

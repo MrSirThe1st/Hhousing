@@ -160,21 +160,21 @@ export const LOGINABLE = {
     {
       email: `landlord1@${SEED_EMAIL_DOMAIN}`,
       fullName: "Jean-Pierre Mbala",
-      role: "landlord",
+      role: "operator",
       orgKey: "01",
       canOwnProperties: true
     },
     {
       email: `pm1@${SEED_EMAIL_DOMAIN}`,
       fullName: "Grace Kalala",
-      role: "property_manager",
+      role: "operator",
       orgKey: "01",
       canOwnProperties: true
     },
     {
       email: `pm2@${SEED_EMAIL_DOMAIN}`,
       fullName: "Patrick Mutombo",
-      role: "property_manager",
+      role: "operator",
       orgKey: "02",
       canOwnProperties: false
     }

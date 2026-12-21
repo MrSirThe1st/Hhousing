@@ -9,7 +9,7 @@ import {
 function operatorSession(overrides: Partial<AuthSession> = {}): AuthSession {
   return {
     userId: "user-1",
-    role: "landlord",
+    role: "operator",
     organizationId: "org-1",
     capabilities: { canOwnProperties: true },
     memberships: [],
@@ -27,7 +27,7 @@ describe("requirePlatformAdminSession", () => {
   });
 
   it("rejects operators", () => {
-    const result = requirePlatformAdminSession(operatorSession({ role: "landlord" }));
+    const result = requirePlatformAdminSession(operatorSession({ role: "operator" }));
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.code).toBe("FORBIDDEN");
@@ -65,8 +65,8 @@ describe("requireOperatorSession with platform_admin", () => {
     }
   });
 
-  it("still accepts landlord with org", () => {
-    const result = requireOperatorSession(operatorSession({ role: "landlord" }));
+  it("accepts an operator with an organization", () => {
+    const result = requireOperatorSession(operatorSession({ role: "operator" }));
     expect(result.success).toBe(true);
   });
 });
@@ -84,7 +84,7 @@ describe("requireTenantSession", () => {
   });
 
   it("rejects non-tenant", () => {
-    const result = requireTenantSession(operatorSession({ role: "landlord" }));
+    const result = requireTenantSession(operatorSession({ role: "operator" }));
     expect(result.success).toBe(false);
   });
 });

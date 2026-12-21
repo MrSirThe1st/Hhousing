@@ -1,5 +1,5 @@
 import {
-  invitePropertyManager,
+  inviteOperator,
   listOrganizationMembers
 } from "../../../../api";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
@@ -39,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
-  const result = await invitePropertyManager(
+  const result = await inviteOperator(
     {
       body,
       session: await extractAuthSessionFromCookies()

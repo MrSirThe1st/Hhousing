@@ -340,6 +340,13 @@ export {
   createBrandResellerRepositoryFromEnv,
   isBrandSchemaUnavailable
 } from "./brands/postgres-brand-reseller.repository";
+export {
+  createPostgresOfficialOrganizationRepository,
+  createOfficialOrganizationRepositoryFromEnv,
+  PLATFORM_OPERATING_ORG_ID,
+  PLATFORM_OPERATING_ORG_NAME
+} from "./official-organizations/postgres-official-organization.repository";
+export type { OfficialOrganizationRepository } from "./official-organizations/official-organization-record.types";
 export type {
   BrandResellerQueryable,
   BrandResellerTransactionClient

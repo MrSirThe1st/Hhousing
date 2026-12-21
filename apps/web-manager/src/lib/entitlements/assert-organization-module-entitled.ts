@@ -63,6 +63,10 @@ export async function assertOrganizationModuleEntitled(
     };
   }
 
+  if (organization.orgKind === "platform_operating") {
+    return { success: true, data: true };
+  }
+
   const resellerId = organization.resellerId;
   if (resellerId == null || resellerId === "") {
     return { success: true, data: true };

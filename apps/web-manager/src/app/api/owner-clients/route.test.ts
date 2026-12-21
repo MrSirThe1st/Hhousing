@@ -33,6 +33,7 @@ vi.mock("../../../lib/entreprise-experience-guard", () => ({
 vi.mock("../shared", () => ({
   createId: (prefix: string) => `${prefix}_123`,
   createRepositoryFromEnv: createRepositoryFromEnvMock,
+  createTeamFunctionsRepo: () => ({ listMemberFunctions: vi.fn() }),
   parseJsonBody: parseJsonBodyMock,
   jsonResponse: (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -71,7 +72,7 @@ describe("/api/owner-clients", () => {
 
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -112,7 +113,7 @@ describe("/api/owner-clients", () => {
   it("returns validation error for invalid json", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -135,7 +136,7 @@ describe("/api/owner-clients", () => {
   it("returns clients on get", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "usr_1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_1",
       capabilities: { canOwnProperties: true },
       memberships: []

@@ -22,6 +22,18 @@ vi.mock("../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
 
+const { isAccountOwnerMock } = vi.hoisted(() => ({
+  isAccountOwnerMock: vi.fn()
+}));
+
+vi.mock("../../../../lib/operator-context", () => ({
+  isAccountOwner: isAccountOwnerMock
+}));
+
+vi.mock("../../../../lib/entreprise-experience-guard", () => ({
+  rejectIfIndividualExperience: vi.fn().mockResolvedValue(null)
+}));
+
 vi.mock("../../../../lib/email/resend", () => ({
   createTeamMemberInvitationEmailSenderFromEnv: (): typeof sendTeamMemberInvitationEmailMock =>
     sendTeamMemberInvitationEmailMock
@@ -57,12 +69,13 @@ describe("/api/organizations/members", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listMemberFunctionsMock.mockResolvedValue([]);
+    isAccountOwnerMock.mockImplementation(async (session: { userId: string }) => session.userId === "user-1" || session.userId === "user-10");
     getMembershipByUserAndOrgMock.mockResolvedValue({
       id: "m-1",
       userId: "user-1",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "landlord",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: true },
       createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -73,7 +86,7 @@ describe("/api/organizations/members", () => {
         userId: "user-1",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -105,7 +118,7 @@ describe("/api/organizations/members", () => {
   it("lists operator members and excludes tenants", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -117,7 +130,7 @@ describe("/api/organizations/members", () => {
         userId: "user-1",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -148,7 +161,7 @@ describe("/api/organizations/members", () => {
             userId: "user-1",
             organizationId: "org-1",
             organizationName: "Org A",
-            role: "landlord",
+            role: "operator",
             status: "active",
             capabilities: { canOwnProperties: true },
             createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -161,7 +174,7 @@ describe("/api/organizations/members", () => {
   it("rejects invalid invite payload", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -187,7 +200,7 @@ describe("/api/organizations/members", () => {
   it("creates and emails a team invitation", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []
@@ -198,7 +211,7 @@ describe("/api/organizations/members", () => {
       organizationId: "org-1",
       organizationName: "Org A",
       email: "manager@example.com",
-      role: "property_manager",
+      role: "operator",
       canOwnProperties: false,
       expiresAtIso: "2026-01-08T00:00:00.000Z",
       usedAtIso: null,
@@ -223,7 +236,7 @@ describe("/api/organizations/members", () => {
       data: {
         invitationId: "tmi-1",
         email: "manager@example.com",
-        role: "property_manager",
+        role: "operator",
         canOwnProperties: false,
         expiresAtIso: "2026-01-08T00:00:00.000Z",
         activationLink: expect.stringContaining("http://localhost:3000/team-invite?token=")
@@ -250,7 +263,7 @@ describe("/api/organizations/members", () => {
   it("rejects invalid role overrides", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-10",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -271,14 +284,14 @@ describe("/api/organizations/members", () => {
     expect(await response.json()).toEqual({
       success: false,
       code: "VALIDATION_ERROR",
-      error: "role must be property_manager"
+      error: "role must be operator"
     });
   });
 
   it("allows the founding property manager to invite", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-10",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -289,7 +302,7 @@ describe("/api/organizations/members", () => {
       userId: "user-10",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -300,7 +313,7 @@ describe("/api/organizations/members", () => {
         userId: "user-10",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -311,7 +324,7 @@ describe("/api/organizations/members", () => {
       organizationId: "org-1",
       organizationName: "Org A",
       email: "agent@example.com",
-      role: "property_manager",
+      role: "operator",
       canOwnProperties: false,
       expiresAtIso: "2026-01-08T00:00:00.000Z",
       usedAtIso: null,
@@ -332,9 +345,10 @@ describe("/api/organizations/members", () => {
   });
 
   it("rejects a non-founder property manager invite", async () => {
+    isAccountOwnerMock.mockResolvedValue(false);
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-10",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -345,7 +359,7 @@ describe("/api/organizations/members", () => {
       userId: "user-10",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -356,7 +370,7 @@ describe("/api/organizations/members", () => {
         userId: "user-founder",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -366,7 +380,7 @@ describe("/api/organizations/members", () => {
         userId: "user-10",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -393,7 +407,7 @@ describe("/api/organizations/members", () => {
   it("allows a property manager with manage_team permission to invite", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-20",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -404,7 +418,7 @@ describe("/api/organizations/members", () => {
       userId: "user-20",
       organizationId: "org-1",
       organizationName: "Org A",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -415,7 +429,7 @@ describe("/api/organizations/members", () => {
         userId: "user-founder",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -425,7 +439,7 @@ describe("/api/organizations/members", () => {
         userId: "user-20",
         organizationId: "org-1",
         organizationName: "Org A",
-        role: "property_manager",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: false },
         createdAtIso: "2026-02-01T00:00:00.000Z"
@@ -447,7 +461,7 @@ describe("/api/organizations/members", () => {
       organizationId: "org-1",
       organizationName: "Org A",
       email: "ops@example.com",
-      role: "property_manager",
+      role: "operator",
       canOwnProperties: false,
       expiresAtIso: "2026-01-08T00:00:00.000Z",
       usedAtIso: null,

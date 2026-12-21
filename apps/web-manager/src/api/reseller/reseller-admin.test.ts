@@ -30,7 +30,7 @@ const resellerB: ResellerAdminAuthSession = {
 
 const operatorSession: AuthSession = {
   userId: "33333333-3333-3333-3333-333333333333",
-  role: "property_manager",
+  role: "operator",
   organizationId: "org-1",
   capabilities: { canOwnProperties: false },
   memberships: [
@@ -39,7 +39,7 @@ const operatorSession: AuthSession = {
       userId: "33333333-3333-3333-3333-333333333333",
       organizationId: "org-1",
       organizationName: "Org 1",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-12-14T00:00:00.000Z"
@@ -108,6 +108,19 @@ describe("reseller admin APIs — isolation and auth", () => {
 
   it("returns 404 for cross-reseller package entitlement patch", async () => {
     const repo = makeRepo({
+      getPackageWithEntitlements: vi.fn().mockResolvedValue({
+        package: {
+          id: "pkg_other",
+          resellerId: "reseller_a",
+          code: "starter",
+          name: "Starter",
+          description: null,
+          status: "active",
+          createdAtIso: "2026-12-14T00:00:00.000Z",
+          updatedAtIso: "2026-12-14T00:00:00.000Z"
+        },
+        entitlements: []
+      }),
       updatePackageEntitlements: vi.fn().mockRejectedValue(new Error("PACKAGE_RESELLER_MISMATCH"))
     });
     const result = await patchResellerPackageEntitlements(
@@ -224,7 +237,7 @@ describe("reseller admin APIs — isolation and auth", () => {
       packageId: "pkg_1",
       contactEmail: "a@example.invalid",
       contactName: null,
-      adminRole: "property_manager",
+      adminRole: "operator",
       notes: null,
       status: "requested",
       organizationId: null,
@@ -243,7 +256,22 @@ describe("reseller admin APIs — isolation and auth", () => {
         contactEmail: "a@example.invalid"
       },
       {
-        brandResellerRepository: makeRepo({ createProvisioningRequest }),
+        brandResellerRepository: makeRepo({
+          createProvisioningRequest,
+          getPackageWithEntitlements: vi.fn().mockResolvedValue({
+            package: {
+              id: "pkg_1",
+              resellerId: "reseller_a",
+              code: "starter",
+              name: "Starter",
+              description: null,
+              status: "active",
+              createdAtIso: "2026-12-14T00:00:00.000Z",
+              updatedAtIso: "2026-12-14T00:00:00.000Z"
+            },
+            entitlements: []
+          })
+        }),
         requestBrandId: "brand_a",
         createId: () => "prov_1"
       }
@@ -289,7 +317,7 @@ describe("platform fulfill provisioning", () => {
         packageId: "pkg_1",
         contactEmail: "a@example.invalid",
         contactName: null,
-        adminRole: "property_manager",
+        adminRole: "operator",
         notes: null,
         status: "activated",
         organizationId: "org_new",

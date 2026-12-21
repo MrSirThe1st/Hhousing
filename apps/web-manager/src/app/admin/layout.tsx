@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import AdminBottomNavigation from "../../components/admin-bottom-navigation";
 import AdminSidebar from "../../components/admin-sidebar";
 import ThemeToggle from "../../components/theme-toggle";
+import WorkspaceSwitcher from "../../components/workspace-switcher";
 import { getServerAuthSession } from "../../lib/session";
 
 export const metadata: Metadata = {
@@ -37,8 +38,11 @@ export default async function AdminLayout({
                 Utilisateurs, organisations et activité système
               </p>
             </div>
-            <div className="hidden md:block shrink-0">
-              <ThemeToggle />
+            <div className="flex shrink-0 items-center gap-2">
+              <WorkspaceSwitcher currentKind="platform" />
+              <div className="hidden md:block">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,8 @@
-# Account deletion remediation (not implemented)
+# Account deletion remediation (historical Phase 5 plan)
 
-This is the permanent plan. It is not implemented. The temporary safeguard refuses `POST /api/profile/delete` when the caller is landlord of any organization, before any delete and before the auth user is removed. The `applications` statement was not renamed.
+Current Phase 6B behaviour supersedes the temporary landlord 409 safeguard below. `POST /api/profile/delete` refuses principals of any organization and any platform or reseller administrator assignment. Operator deletion removes only the caller’s operator memberships. Auth is kept while tenant memberships, owner-portal access, principal status, or administrator assignments remain. Organizations and financial rows are never wiped by account deletion. See `docs/architecture/PHASE6B_MIGRATION_DEPLOYMENT_RUNBOOK.md`.
+
+This file records the earlier permanent plan. That plan was not implemented as written. The temporary safeguard at the time refused `POST /api/profile/delete` when the caller was landlord of any organization, before any delete and before the auth user was removed. The `applications` statement was not renamed.
 
 ## Current temporary behaviour
 

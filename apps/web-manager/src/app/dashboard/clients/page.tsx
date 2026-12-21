@@ -4,7 +4,11 @@ import ClientsSummaryTable, {
 } from "../../../components/clients-summary-table";
 import DashboardPageLoadError from "../../../components/dashboard-page-load-error";
 import { createPaymentRepo, createRepositoryFromEnv, createTenantLeaseRepo } from "../../api/shared";
+import { Permission } from "@hhousing/api-contracts";
+import { requirePermission } from "../../../api/organizations/permissions";
+import { createTeamFunctionsRepo } from "../../api/shared";
 import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
+import { redirect } from "next/navigation";
 
 function PlusIcon(): React.ReactElement {
   return (
@@ -15,7 +19,15 @@ function PlusIcon(): React.ReactElement {
 }
 
 export default async function ClientsPage(): Promise<React.ReactElement> {
-  const { session } = await requireDashboardSectionAccess("operations");
+  const { session, access } = await requireDashboardSectionAccess("operations");
+  const permissionResult = await requirePermission(
+    session,
+    Permission.VIEW_PROPERTIES,
+    createTeamFunctionsRepo()
+  );
+  if (!permissionResult.success) {
+    redirect("/dashboard");
+  }
 
   const repoResult = createRepositoryFromEnv();
 
@@ -41,7 +53,9 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
     // Wave 2: secondary metrics — avoid opening four cold pooler connections at once.
     const [leases, payments] = await Promise.all([
       tenantLeaseRepo.listLeasesByOrganization(session.organizationId),
-      createPaymentRepo().listPayments({ organizationId: session.organizationId })
+      access.finances
+        ? createPaymentRepo().listPayments({ organizationId: session.organizationId })
+        : Promise.resolve([])
     ]);
 
     const clientOwners = owners.filter((owner) => owner.ownerType === "client");
@@ -100,15 +114,17 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
             {clientOwnerCount} propriétaire(s) tiers, {managedPropertyCount} biens gérés, {occupancyRate}% d&apos;occupation.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/dashboard/clients/add"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
-          >
-            <PlusIcon />
-            Ajouter un propriétaire
-          </Link>
-        </div>
+        {access.operationsWritable ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/clients/add"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            >
+              <PlusIcon />
+              Ajouter un propriétaire
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-8 border-b border-slate-200 pb-3">
@@ -139,13 +155,15 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
           <p className="mt-2 text-sm text-slate-500">
             Créez votre premier propriétaire pour rattacher proprement ses biens et centraliser son suivi.
           </p>
-          <Link
-            href="/dashboard/clients/add"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
-          >
-            <PlusIcon />
-            Ajouter un propriétaire
-          </Link>
+          {access.operationsWritable ? (
+            <Link
+              href="/dashboard/clients/add"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            >
+              <PlusIcon />
+              Ajouter un propriétaire
+            </Link>
+          ) : null}
         </div>
       ) : summaries.length > 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white">
@@ -157,7 +175,7 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
               </p>
             </div>
           </div>
-          <ClientsSummaryTable summaries={summaries} />
+          <ClientsSummaryTable summaries={summaries} showFinance={access.finances} />
         </div>
       ) : null}
     </div>

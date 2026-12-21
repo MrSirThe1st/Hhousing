@@ -3,6 +3,8 @@ import type { Organization, Owner, OwnerType, Property, PropertyManagementContex
 export interface CreateOrganizationRecordInput {
   id: string;
   name: string;
+  principalUserId: string;
+  membershipId: string;
 }
 
 export interface UpdateOrganizationRecordInput {
@@ -141,6 +143,7 @@ export interface OrganizationPropertyUnitRepository {
   getOrganizationByName(name: string): Promise<Organization | null>;
   updateOrganization(input: UpdateOrganizationRecordInput): Promise<Organization | null>;
   updateOrganizationPlatformExperience(input: UpdateOrganizationPlatformExperienceRecordInput): Promise<Organization | null>;
+  transferOrganizationPrincipal(organizationId: string, nextPrincipalUserId: string): Promise<Organization | null>;
   createOwner(input: CreateOwnerRecordInput): Promise<Owner>;
   createOwnerClient(input: CreateOwnerClientRecordInput): Promise<Owner>;
   updateOwner(input: UpdateOwnerRecordInput): Promise<Owner | null>;

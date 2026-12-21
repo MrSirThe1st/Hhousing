@@ -1,6 +1,6 @@
 import type { OrganizationMembership, TeamMemberInvitation } from "@hhousing/domain";
 
-export type TeamInviteRole = "property_manager";
+export type TeamInviteRole = "operator";
 
 export interface ListOrganizationMembersOutput {
   memberships: OrganizationMembership[];
@@ -10,14 +10,14 @@ export interface ListTeamMemberInvitationsOutput {
   invitations: TeamMemberInvitation[];
 }
 
-export interface InvitePropertyManagerInput {
+export interface InviteOperatorInput {
   organizationId: string;
   email: string;
   role: TeamInviteRole;
   canOwnProperties: boolean;
 }
 
-export interface InvitePropertyManagerOutput {
+export interface InviteOperatorOutput {
   invitationId: string;
   email: string;
   role: TeamInviteRole;

@@ -196,6 +196,7 @@ export async function loadDashboardInitial(
   options: LoadDashboardOverviewOptions
 ): Promise<DashboardInitialData> {
   const { selectedCurrency } = options;
+  const includeFinance = options.includeFinance !== false;
   const propertyRepo = createRepositoryFromEnv();
 
   if (!propertyRepo.success) {
@@ -213,18 +214,22 @@ export async function loadDashboardInitial(
     // Wave 1: KPI cards (must succeed for a useful first paint).
     // Paid MTD is ledger-primary; overdue remains operational (payments).
     const [paymentFinance, ledgerPaidAmount, portfolioCounts, leaseSnapshot] = await Promise.all([
-      paymentRepo.getDashboardPaymentFinanceSnapshot(
-        session.organizationId,
-        selectedCurrency,
-        monthStart,
-        monthEndExclusive
-      ),
-      ledger.sumDashboardCollectedInPeriod(
-        session.organizationId,
-        selectedCurrency,
-        monthStart,
-        monthEndExclusive
-      ),
+      includeFinance
+        ? paymentRepo.getDashboardPaymentFinanceSnapshot(
+            session.organizationId,
+            selectedCurrency,
+            monthStart,
+            monthEndExclusive
+          )
+        : Promise.resolve({ paidAmount: 0, overdueCount: 0, overdueAmount: 0 }),
+      includeFinance
+        ? ledger.sumDashboardCollectedInPeriod(
+            session.organizationId,
+            selectedCurrency,
+            monthStart,
+            monthEndExclusive
+          )
+        : Promise.resolve(0),
       propertyRepo.data.getPortfolioCounts(session.organizationId),
       leaseRepo.getDashboardLeaseSnapshot(
         session.organizationId,
@@ -236,12 +241,14 @@ export async function loadDashboardInitial(
 
     // Wave 2: secondary widgets (best-effort).
     const [watchlistPayments, urgentMaintenance] = await Promise.all([
-      paymentRepo
-        .listDashboardWatchlistPayments(session.organizationId, selectedCurrency, WATCHLIST_LIMIT)
-        .catch((error) => {
-          console.error("Dashboard watchlist failed", error);
-          return [] as Awaited<ReturnType<typeof paymentRepo.listDashboardWatchlistPayments>>;
-        }),
+      includeFinance
+        ? paymentRepo
+            .listDashboardWatchlistPayments(session.organizationId, selectedCurrency, WATCHLIST_LIMIT)
+            .catch((error) => {
+              console.error("Dashboard watchlist failed", error);
+              return [] as Awaited<ReturnType<typeof paymentRepo.listDashboardWatchlistPayments>>;
+            })
+        : Promise.resolve([] as Awaited<ReturnType<typeof paymentRepo.listDashboardWatchlistPayments>>),
       createMaintenanceRepo()
         .getDashboardUrgentMaintenanceSnapshot(session.organizationId, 5)
         .catch((error) => {

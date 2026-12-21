@@ -8,10 +8,14 @@ vi.mock("../audit-log", () => ({
   logOperatorAuditEvent: vi.fn().mockResolvedValue(undefined)
 }));
 
+vi.mock("../../lib/operator-context", () => ({
+  isAccountOwner: vi.fn().mockResolvedValue(true)
+}));
+
 function makeSession(): AuthSession {
   return {
     userId: "user_1",
-    role: "landlord",
+    role: "operator",
     organizationId: "org_1",
     capabilities: { canOwnProperties: true },
     memberships: [
@@ -20,7 +24,7 @@ function makeSession(): AuthSession {
         userId: "user_1",
         organizationId: "org_1",
         organizationName: "Org 1",
-        role: "landlord",
+        role: "operator",
         status: "active",
         capabilities: { canOwnProperties: true },
         createdAtIso: "2026-01-01T00:00:00.000Z"

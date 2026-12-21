@@ -62,7 +62,7 @@ export default async function ResellerLayout({
             >
               Invitations
             </Link>
-            <WorkspaceSwitcher />
+            <WorkspaceSwitcher currentKind="reseller" />
             <ThemeToggle />
           </nav>
         </div>

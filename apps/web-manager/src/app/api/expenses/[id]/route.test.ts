@@ -85,7 +85,7 @@ describe("/api/expenses/[id]", () => {
   it("updates an expense", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       memberships: []
     });
@@ -127,7 +127,7 @@ describe("/api/expenses/[id]", () => {
   it("returns 404 for cross-org expense id (NHO-42)", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org_a",
       memberships: []
     });
@@ -166,7 +166,7 @@ describe("/api/expenses/[id]", () => {
   it("rejects invalid patch json", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       memberships: []
     });

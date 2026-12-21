@@ -3,11 +3,22 @@ import { notFound, redirect } from "next/navigation";
 import { createRepositoryFromEnv } from "../../../../api/shared";
 import OwnerClientEditForm from "../../../../../components/owner-client-edit-form";
 import { requireDashboardSectionAccess } from "../../../../../lib/dashboard-access";
+import { Permission } from "@hhousing/api-contracts";
+import { requirePermission } from "../../../../../api/organizations/permissions";
+import { createTeamFunctionsRepo } from "../../../../api/shared";
 
 export default async function ClientEditPage(
   { params }: { params: Promise<{ id: string }> }
 ): Promise<React.ReactElement> {
   const { session } = await requireDashboardSectionAccess("operations");
+  const permissionResult = await requirePermission(
+    session,
+    Permission.MANAGE_PROPERTIES,
+    createTeamFunctionsRepo()
+  );
+  if (!permissionResult.success) {
+    redirect("/dashboard/clients");
+  }
 
   const { id } = await params;
   const repoResult = createRepositoryFromEnv();

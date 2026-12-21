@@ -28,7 +28,7 @@ const baseInvitation: ResellerCustomerInvitation = {
   organizationName: "Client Org",
   contactEmail: "admin@client.example",
   contactName: null,
-  adminRole: "property_manager",
+  adminRole: "operator",
   expiresAtIso: new Date(Date.now() + 86400000).toISOString(),
   usedAtIso: null,
   revokedAtIso: null,
@@ -73,6 +73,34 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
 }
 
 describe("reseller customer invitations", () => {
+  it("createInvitation rejects the internal official_core package", async () => {
+    const repo = makeRepo({
+      getPackageWithEntitlements: vi.fn().mockResolvedValue({
+        package: { id: "pkg_official", resellerId: "reseller_a", status: "active", code: "official_core" },
+        entitlements: []
+      })
+    });
+
+    const result = await createInvitationHandler(
+      resellerSession,
+      {
+        packageId: "pkg_official",
+        organizationName: "Org",
+        contactEmail: "a@b.co",
+        adminRole: "operator"
+      },
+      {
+        brandResellerRepository: repo,
+        requestBrandId: "brand_a",
+        inviteLinkBaseUrl: "http://localhost:3000/activate",
+        createPlatformAuditLog: vi.fn()
+      }
+    );
+
+    expect(result.status).toBe(404);
+    expect(repo.createResellerCustomerInvitation).not.toHaveBeenCalled();
+  });
+
   it("createInvitation validates package ownership", async () => {
     const repo = makeRepo({
       getPackageWithEntitlements: vi.fn().mockResolvedValue(null)
@@ -84,7 +112,7 @@ describe("reseller customer invitations", () => {
         packageId: "pkg_bad",
         organizationName: "Org",
         contactEmail: "a@b.co",
-        adminRole: "property_manager"
+        adminRole: "operator"
       },
       {
         brandResellerRepository: repo,
@@ -112,7 +140,7 @@ describe("reseller customer invitations", () => {
         packageId: "pkg_1",
         organizationName: "Org",
         contactEmail: "a@b.co",
-        adminRole: "property_manager"
+        adminRole: "operator"
       },
       {
         brandResellerRepository: repo,
@@ -152,7 +180,7 @@ describe("reseller customer invitations", () => {
 
     const session: AuthSession = {
       userId: "user_accept",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_existing",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -183,7 +211,7 @@ describe("reseller customer invitations", () => {
 
     const session: AuthSession = {
       userId: "user_accept",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_existing",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -212,7 +240,7 @@ describe("reseller customer invitations", () => {
 
     const session: AuthSession = {
       userId: "user_accept",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_existing",
       capabilities: { canOwnProperties: false },
       memberships: []
@@ -241,7 +269,7 @@ describe("reseller customer invitations", () => {
         packageId: "pkg_1",
         organizationName: "Org",
         contactEmail: "admin@client.example",
-        adminRole: "property_manager"
+        adminRole: "operator"
       },
       {
         brandResellerRepository: repo,

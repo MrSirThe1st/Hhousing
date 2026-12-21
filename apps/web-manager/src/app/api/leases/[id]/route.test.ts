@@ -189,7 +189,7 @@ describe("/api/leases/[id]", () => {
   it("returns lease detail for operators", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -197,7 +197,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -230,7 +230,7 @@ describe("/api/leases/[id]", () => {
   it("rejects invalid patch payload", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -238,7 +238,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -264,10 +264,10 @@ describe("/api/leases/[id]", () => {
     expect(updateLeaseMock).not.toHaveBeenCalled();
   });
 
-  it("rejects property_manager without view_lease permission", async () => {
+  it("rejects an operator without view_lease permission", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -275,7 +275,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -311,7 +311,7 @@ describe("/api/leases/[id]", () => {
   it("finalizes a pending lease once all initial charges are paid", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -319,7 +319,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -394,7 +394,7 @@ describe("/api/leases/[id]", () => {
   it("sends a draft email from a pending lease", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -402,7 +402,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -470,7 +470,7 @@ describe("/api/leases/[id]", () => {
   it("resends a tenant activation email for a lease without login access", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -478,7 +478,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -523,7 +523,7 @@ describe("/api/leases/[id]", () => {
   it("rejects resend activation when tenant email is missing", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -531,7 +531,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -570,7 +570,7 @@ describe("/api/leases/[id]", () => {
   it("rejects draft email send when tenant email is missing", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -578,7 +578,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -617,7 +617,7 @@ describe("/api/leases/[id]", () => {
   it("rejects draft email send when no documents are selected", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -625,7 +625,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -666,7 +666,7 @@ describe("/api/leases/[id]", () => {
   it("rejects draft email send when a selected document does not exist", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -674,7 +674,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -717,7 +717,7 @@ describe("/api/leases/[id]", () => {
   it("returns 404 for cross-org lease id (NHO-42)", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org_a",
       memberships: [
         {
@@ -725,7 +725,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org_a",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"
@@ -750,7 +750,7 @@ describe("/api/leases/[id]", () => {
   it("blocks finalization while an initial charge remains unpaid", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "property_manager",
+      role: "operator",
       organizationId: "org-1",
       memberships: [
         {
@@ -758,7 +758,7 @@ describe("/api/leases/[id]", () => {
           userId: "user-1",
           organizationId: "org-1",
           organizationName: "Org A",
-          role: "property_manager",
+          role: "operator",
           status: "active",
           capabilities: { canOwnProperties: false },
           createdAtIso: "2026-01-01T00:00:00.000Z"

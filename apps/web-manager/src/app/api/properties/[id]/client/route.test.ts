@@ -28,6 +28,10 @@ vi.mock("../../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));
 
+vi.mock("../../../../../lib/entreprise-experience-guard", () => ({
+  rejectIfIndividualExperience: vi.fn().mockResolvedValue(null)
+}));
+
 vi.mock("../../../shared", () => ({
   createRepositoryFromEnv: createRepositoryFromEnvMock,
   createTeamFunctionsRepo: () => ({ listMemberFunctions: vi.fn() }),
@@ -63,7 +67,7 @@ describe("/api/properties/[id]/client", () => {
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager",
+        role: "operator",
         memberships: [
           {
             id: "mem_1",
@@ -102,12 +106,12 @@ describe("/api/properties/[id]/client", () => {
   });
 
   it("updates property client for operators", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "operator" });
     requireOperatorSessionMock.mockReturnValue({
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager",
+        role: "operator",
         memberships: [
           {
             id: "mem_1",
@@ -147,12 +151,12 @@ describe("/api/properties/[id]/client", () => {
   });
 
   it("updates owned properties", async () => {
-    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "property_manager" });
+    extractAuthSessionFromCookiesMock.mockResolvedValue({ role: "operator" });
     requireOperatorSessionMock.mockReturnValue({
       success: true,
       data: {
         organizationId: "org_1",
-        role: "property_manager",
+        role: "operator",
         memberships: [
           {
             id: "mem_1",

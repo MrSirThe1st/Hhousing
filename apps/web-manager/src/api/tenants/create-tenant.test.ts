@@ -11,7 +11,7 @@ import type { TeamPermissionRepository } from "../organizations/permissions";
 
 const operatorSession: AuthSession = {
   userId: "user-1",
-  role: "property_manager",
+  role: "operator",
   organizationId: "org-1",
   capabilities: { canOwnProperties: false },
   memberships: [
@@ -20,7 +20,7 @@ const operatorSession: AuthSession = {
       userId: "user-1",
       organizationId: "org-1",
       organizationName: "Org 1",
-      role: "property_manager",
+      role: "operator",
       status: "active",
       capabilities: { canOwnProperties: false },
       createdAtIso: "2026-03-31T00:00:00.000Z"

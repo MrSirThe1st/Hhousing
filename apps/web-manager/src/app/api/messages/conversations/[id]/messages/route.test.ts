@@ -77,9 +77,9 @@ describe("POST /api/messages/conversations/[id]/messages", () => {
   it("returns validation error for invalid json", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
-      memberships: [{ id: "m-1", organizationId: "org-1", role: "landlord" }]
+      memberships: [{ id: "m-1", organizationId: "org-1", role: "operator" }]
     });
     const response = await POST(
       new Request("http://localhost/api/messages/conversations/conv-1/messages", {
@@ -118,7 +118,7 @@ describe("POST /api/messages/conversations/[id]/messages", () => {
   it("sends a message", async () => {
     extractAuthSessionFromCookiesMock.mockResolvedValue({
       userId: "user-1",
-      role: "landlord",
+      role: "operator",
       organizationId: "org-1",
       capabilities: { canOwnProperties: true },
       memberships: []

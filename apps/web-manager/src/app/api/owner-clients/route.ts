@@ -3,7 +3,7 @@ import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/requ
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { rejectIfIndividualExperience } from "../../../lib/entreprise-experience-guard";
-import { createId, createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../shared";
+import { createId, createRepositoryFromEnv, createTeamFunctionsRepo, jsonResponse, parseJsonBody } from "../shared";
 
 export async function POST(request: Request): Promise<Response> {
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
@@ -46,7 +46,8 @@ export async function POST(request: Request): Promise<Response> {
     },
     {
       repository: repositoryResult.data,
-      createId: () => createId("own")
+      createId: () => createId("own"),
+      teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );
 
@@ -78,7 +79,8 @@ export async function GET(request: Request): Promise<Response> {
       session: access.data
     },
     {
-      repository: repositoryResult.data
+      repository: repositoryResult.data,
+      teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );
 

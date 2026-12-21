@@ -111,26 +111,26 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (brandResolution.success) {
-    if (organization.brandId && organization.brandId !== brandResolution.brand.id) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: "FORBIDDEN",
-          error: "Organization brand does not match request host"
-        }),
-        { status: 403, headers: { "Content-Type": "application/json" } }
-      );
-    }
-  } else if (
-    brandResolution.code === "host_not_allowed"
-    || brandResolution.code === "brand_inactive"
-  ) {
+  if (!brandResolution.success) {
     return new Response(
       JSON.stringify({
         success: false,
         code: "FORBIDDEN",
         error: "Request host is not allowlisted for brand operations"
+      }),
+      { status: 403, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  const organizationBrandId = organization.brandId && organization.brandId !== ""
+    ? organization.brandId
+    : "brand_haraka";
+  if (organizationBrandId !== brandResolution.brand.id) {
+    return new Response(
+      JSON.stringify({
+        success: false,
+        code: "FORBIDDEN",
+        error: "Organization brand does not match request host"
       }),
       { status: 403, headers: { "Content-Type": "application/json" } }
     );

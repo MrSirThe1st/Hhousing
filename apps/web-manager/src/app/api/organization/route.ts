@@ -2,7 +2,7 @@ import { parseUpdateOrganizationInput } from "@hhousing/api-contracts";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { logOperatorAuditEvent } from "../../../api/audit-log";
-import { createAuthRepo, createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../shared";
+import { createRepositoryFromEnv, jsonResponse, parseJsonBody } from "../shared";
 
 export async function GET(): Promise<Response> {
   const access = requireOperatorSession(await extractAuthSessionFromCookies());
@@ -44,18 +44,8 @@ export async function PATCH(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(access.code), access);
   }
 
-  const currentMembership = access.data.memberships.find(
-    (membership) => membership.organizationId === access.data.organizationId
-  );
-  const operatorMemberships = (await createAuthRepo().listMembershipsByOrganization(access.data.organizationId))
-    .filter((membership) => membership.role === "landlord" || membership.role === "property_manager")
-    .sort(
-      (left, right) =>
-        new Date(left.createdAtIso).getTime() - new Date(right.createdAtIso).getTime()
-    );
-  const accountOwnerMembership = operatorMemberships[0] ?? null;
-
-  if (!currentMembership || accountOwnerMembership?.id !== currentMembership.id) {
+  const { isAccountOwner } = await import("../../../lib/operator-context");
+  if (!(await isAccountOwner(access.data))) {
     return jsonResponse(403, {
       success: false,
       code: "FORBIDDEN",
