@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState from "../../../components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -81,6 +82,7 @@ export function CreatePackageForm(): React.ReactElement {
         disabled={pending}
         className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
       >
+        {pending && <UniversalLoadingState size="button" className="mr-2" />}
         {pending ? "Création…" : "Créer l'offre"}
       </button>
       {message ? <p className="text-sm text-emerald-600">{message}</p> : null}

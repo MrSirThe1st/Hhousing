@@ -1,96 +1,67 @@
-import type { ReactElement } from "react";
-import animationDataSource from "./material-wave-loading.json";
+"use client";
 
-type MaterialWaveKeyframe = {
-  t: number;
-  s?: [number, number, number];
-};
-
-type MaterialWaveLayer = {
-  ks: {
-    p: {
-      k: MaterialWaveKeyframe[];
-    };
-  };
-  shapes: Array<{
-    it: Array<{
-      c?: {
-        k: [number, number, number, number];
-      };
-      s?: {
-        k: [number, number];
-      };
-    }>;
-  }>;
-};
-
-type MaterialWaveAnimationData = {
-  fr: number;
-  op: number;
-  layers: MaterialWaveLayer[];
-};
+import { useId, type ReactElement } from "react";
+import { useOptionalBrand } from "../contexts/brand-context";
 
 type UniversalLoadingStateProps = {
   minHeightClassName?: string;
   className?: string;
-  size?: "default" | "compact";
+  size?: "default" | "compact" | "button";
 };
 
-const animationData = animationDataSource as unknown as MaterialWaveAnimationData;
-
-function getRgbColorString(color: [number, number, number, number]): string {
-  const [red, green, blue] = color;
-
-  return `rgb(${Math.round(red * 255)} ${Math.round(green * 255)} ${Math.round(blue * 255)})`;
+function ButtonSpinner(): ReactElement {
+  const clipId = useId();
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 70 70" fill="none">
+      <defs>
+        <clipPath id={clipId}>
+          <path d="M35,35 L0,14 L0,70 L35,35 L70,56 L70,0 Z" fill="currentColor" />
+        </clipPath>
+      </defs>
+      <circle cx="35" cy="35" r="30" stroke="currentColor" strokeOpacity="0.2" strokeWidth="10" />
+      <circle cx="35" cy="35" r="30" stroke="currentColor" strokeWidth="10"
+        clipPath={`url(#${clipId})`} className="hhousing-loader-ring" />
+    </svg>
+  );
 }
 
-function getLoaderDots(): Array<{ color: string; delaySeconds: number; size: number; x: number }> {
-  return animationData.layers
-    .map((layer) => {
-      const keyframes = layer.ks.p.k;
-      const firstFrame = keyframes[0];
-      const colorToken = layer.shapes[0]?.it.find((item) => item.c)?.c;
-      const ellipseSize = layer.shapes[0]?.it.find((item) => item.s)?.s;
-
-      return {
-        color: getRgbColorString(colorToken?.k ?? [0.1176471, 0.5333334, 0.8980392, 1]),
-        delaySeconds: (firstFrame?.t ?? 0) / animationData.fr,
-        size: Math.round((ellipseSize?.k[0] ?? 33.75) * 0.75),
-        x: firstFrame?.s?.[0] ?? 0
-      };
-    })
-    .sort((left, right) => left.x - right.x);
-}
+const squares = [
+  { x: 0, y: 0, delay: 0 },
+  { x: 20, y: 0, delay: 0.23 },
+  { x: 0, y: 20, delay: 0.22 },
+  { x: 20, y: 20, delay: 0.45 }
+];
 
 export default function UniversalLoadingState({
   minHeightClassName = "min-h-[50vh]",
   className = "",
   size = "default"
 }: UniversalLoadingStateProps): ReactElement {
-  const dots = getLoaderDots();
-  const animationDurationSeconds = animationData.op / animationData.fr;
-  const travelDistance = size === "compact" ? 18 : 28;
-  const gapClassName = size === "compact" ? "gap-2" : "gap-2.5";
+  const brand = useOptionalBrand();
+  const dimension = size === "compact" ? 24 : 40;
+  const label = <span className="sr-only">Chargement</span>;
+
+  if (size === "button") {
+    // Inherit the button foreground, including white on filled buttons.
+    return (
+      <span role="status" aria-live="polite" className={`inline-flex shrink-0 align-middle ${className}`}>
+        <ButtonSpinner />
+        {label}
+      </span>
+    );
+  }
 
   return (
     <div className={`flex items-center justify-center ${minHeightClassName} ${className}`.trim()} role="status" aria-live="polite">
-      <div className={`flex items-end ${gapClassName}`}>
-        {dots.map((dot) => (
-          <span
-            key={`${dot.x}-${dot.color}`}
-            className="hhousing-universal-loader-dot block rounded-full"
-            style={{
-              width: `${size === "compact" ? Math.max(12, Math.round(dot.size * 0.62)) : dot.size}px`,
-              height: `${size === "compact" ? Math.max(12, Math.round(dot.size * 0.62)) : dot.size}px`,
-              backgroundColor: dot.color,
-              animationDuration: `${animationDurationSeconds}s`,
-              animationDelay: `${-dot.delaySeconds}s`,
-              ["--hhousing-loader-travel" as string]: `-${travelDistance}px`
-            }}
-          />
+      <svg aria-hidden="true" width={dimension} height={dimension} viewBox="0 0 40 40"
+        fill="currentColor" className="shrink-0 text-primary"
+        style={{ color: brand && !brand.isHarakaDirect ? brand.primaryColor : undefined }}>
+        {squares.map(({ x, y, delay }) => (
+          <rect key={delay} x={x} y={y} width="20" height="20" className="hhousing-loader-square"
+            style={{ animationDelay: `${delay}s`, transformOrigin: `${x + 10}px ${y + 10}px` }} />
         ))}
-      </div>
-      <span className="sr-only">Chargement</span>
+      </svg>
+      {label}
     </div>
   );
 }

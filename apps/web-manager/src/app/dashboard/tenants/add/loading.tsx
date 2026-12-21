@@ -3,7 +3,7 @@ import UniversalLoadingState from "../../../../components/universal-loading-stat
 export default function AddTenantLoading(): React.ReactElement {
   return (
     <div className="p-8">
-      <UniversalLoadingState />
+      <UniversalLoadingState size="compact" />
     </div>
   );
 }

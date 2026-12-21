@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState from "./universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -69,6 +70,7 @@ export default function AdminUserStatusForm({
           nextStatus === "suspended" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
         }`}
       >
+        {pending && <UniversalLoadingState size="button" className="mr-2" />}
         {pending ? "En cours…" : label}
       </button>
     </form>

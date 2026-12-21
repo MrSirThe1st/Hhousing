@@ -451,7 +451,7 @@ export default function ListingManagementPanel({
       {isScreeningActionBusy ? (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 backdrop-blur-[1px]">
           <div className="flex flex-col items-center justify-center gap-4">
-            <UniversalLoadingState minHeightClassName="min-h-0" />
+            <UniversalLoadingState size="compact" minHeightClassName="min-h-0" />
             <p className="text-sm font-medium text-slate-700">
               {applicationBusyState?.action === "convert"
                 ? "Converting application into a tenant profile..."

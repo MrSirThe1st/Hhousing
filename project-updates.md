@@ -1926,3 +1926,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Applied approved migration 0094_building_floors.sql directly in a transaction against the hosted web-manager database. Migration 0085 was already present.
 - Impact: Added nullable building and unit floor columns without backfill. Restarted local web-manager for schema discovery. No deployment.
 - Tests: Verified both nullable columns and enabled triggers after commit. No live property creation attempted.
+
+---
+
+## 2026-12-21
+- Type: Frontend
+- Description: Replaced the web dot loader with branded animated squares and shared circular button spinners. Removed unused wave JSON and CSS.
+- Impact: Web-manager, platform and reseller administration, and inherited desktop UI. Preserved skeletons and mobile loaders.
+- Tests: Web-manager typecheck, 9 request-brand tests and diff checks passed. Isolated Chromium verified 40/24/16 px sizes, brand and button colours, unique clip IDs, timing and reduced motion.

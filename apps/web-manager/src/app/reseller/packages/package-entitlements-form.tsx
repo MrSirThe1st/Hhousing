@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState from "../../../components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CORE_MODULE_KEYS, type CoreModuleKey, type PackageEntitlement } from "@hhousing/domain";
@@ -98,6 +99,7 @@ export function PackageEntitlementsForm({
         }}
         className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600"
       >
+        {pending && <UniversalLoadingState size="button" className="mr-2" />}
         {pending ? "Enregistrement…" : "Enregistrer les modules"}
       </button>
       {message ? <p className="text-sm text-emerald-600">{message}</p> : null}

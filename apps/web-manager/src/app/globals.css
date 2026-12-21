@@ -342,23 +342,24 @@
     border-bottom-color: #1e293b;
   }
 
-  .hhousing-universal-loader-dot {
-    animation-name: hhousing-material-wave;
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in-out;
-    transform: translate3d(0, 0, 0);
-    will-change: transform;
+  @keyframes hhousing-loader-scale {
+    0%, 47.36842105263158%, 100% { transform: scale(1); }
+    23.68421052631579% { transform: scale(0); }
   }
 
-  @keyframes hhousing-material-wave {
-    0%,
-    50%,
-    100% {
-      transform: translate3d(0, 0, 0);
+  @keyframes hhousing-loader-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hhousing-loader-square {
+      animation: hhousing-loader-scale 1.9s ease-in-out infinite;
     }
 
-    25% {
-      transform: translate3d(0, var(--hhousing-loader-travel), 0);
+    .hhousing-loader-ring {
+      transform-origin: 35px 35px;
+      animation: hhousing-loader-spin 1.6s linear infinite;
     }
   }
 

@@ -113,7 +113,7 @@ export default function AdminAddCategoryDialog({
             </form>
             {pending ? (
               <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-[#010a19]/35 backdrop-blur-[1px]">
-                <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
+                <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="h-full w-full" />
               </div>
             ) : null}
           </div>

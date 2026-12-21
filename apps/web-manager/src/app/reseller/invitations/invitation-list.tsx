@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState from "../../../components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ResellerCustomerInvitation } from "@hhousing/domain";
@@ -87,6 +88,7 @@ export function InvitationList({
                       }}
                       className="text-sm text-red-600 hover:underline disabled:opacity-50"
                     >
+                      {busyId === row.id && <UniversalLoadingState size="button" className="mr-2" />}
                       Révoquer
                     </button>
                   ) : null}

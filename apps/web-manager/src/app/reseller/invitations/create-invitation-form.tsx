@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState from "../../../components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -136,6 +137,7 @@ export function CreateInvitationForm({
         disabled={pending || packages.length === 0}
         className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
       >
+        {pending && <UniversalLoadingState size="button" className="mr-2" />}
         {pending ? "Envoi..." : "Créer l'invitation"}
       </button>
     </form>
