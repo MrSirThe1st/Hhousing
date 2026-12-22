@@ -1,12 +1,17 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Task } from "@hhousing/domain";
 import { deleteWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import type { DashboardTasksPanelProps } from "../lib/dashboard-workflow.types";
 import ResponsiveTable from "./responsive-table";
-import UniversalLoadingState from "./universal-loading-state";
 
 type TaskFormState = {
   title: string;
@@ -29,13 +34,6 @@ function getPriorityClass(priority: TaskFormState["priority"]): string {
   if (priority === "medium") return "bg-blue-100 text-blue-700";
   if (priority === "high") return "bg-amber-100 text-amber-700";
   return "bg-rose-100 text-rose-700";
-}
-
-function getStatusClass(status: string): string {
-  if (status === "open") return "bg-slate-100 text-slate-700";
-  if (status === "in_progress") return "bg-blue-100 text-blue-700";
-  if (status === "done") return "bg-emerald-100 text-emerald-700";
-  return "bg-slate-200 text-slate-600";
 }
 
 function getStatusLabel(status: string): string {
@@ -101,7 +99,6 @@ export default function DashboardTasksPanel({
 
     return relatedOptions.filter((option) => option.type === formState.relatedType);
   }, [formState.relatedType, relatedOptions]);
-  const isActionBusy = formBusy || busyTaskId !== null;
 
   function getRelatedLabel(task: Task): string | null {
     if (!task.relatedEntityType || !task.relatedEntityId) {
@@ -136,7 +133,7 @@ export default function DashboardTasksPanel({
       unitId: selectedOption?.type === "unit" ? selectedOption.id : selectedOption?.unitId ?? null,
       leaseId: selectedOption?.type === "lease" ? selectedOption.id : selectedOption?.leaseId ?? null,
       tenantId: selectedOption?.type === "tenant" ? selectedOption.id : selectedOption?.tenantId ?? null
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -163,7 +160,7 @@ export default function DashboardTasksPanel({
     setMessage(null);
     setError(null);
 
-    const result = await patchWithAuth(`/api/tasks/${taskId}`, { status });
+    const result = await patchWithAuth(`/api/tasks/${taskId}`, { status }).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusyTaskId(null);
@@ -179,7 +176,7 @@ export default function DashboardTasksPanel({
     setMessage(null);
     setError(null);
 
-    const result = await deleteWithAuth(`/api/tasks/${taskId}`);
+    const result = await deleteWithAuth(`/api/tasks/${taskId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusyTaskId(null);
@@ -194,24 +191,24 @@ export default function DashboardTasksPanel({
     return (
       <div className="flex flex-wrap items-center gap-2" onClick={(event) => event.stopPropagation()}>
         {task.status !== "done" && task.status !== "cancelled" ? (
-          <button
+          <PendingButton pending={busyTaskId === task.id} shared
             type="button"
             onClick={() => void handleStatusChange(task.id, "done")}
             disabled={busyTaskId === task.id}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            className="hh-btn hh-btn-primary hh-btn-success hh-btn-sm"
           >
             Terminer
-          </button>
+          </PendingButton>
         ) : null}
         {task.source === "manual" ? (
-          <button
+          <PendingButton pending={busyTaskId === task.id} shared
             type="button"
             onClick={() => void handleDeleteTask(task.id)}
             disabled={busyTaskId === task.id}
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+            className="hh-btn hh-btn-outline hh-btn-destructive hh-btn-sm"
           >
-            Supprimer
-          </button>
+            <UiIcon name="trash-2" /> Supprimer
+          </PendingButton>
         ) : null}
       </div>
     );
@@ -229,9 +226,9 @@ export default function DashboardTasksPanel({
         <button
           type="button"
           onClick={() => setShowCreateForm((currentValue) => !currentValue)}
-          className="inline-flex items-center rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+          className="hh-btn hh-btn-primary"
         >
-          {showCreateForm ? "Fermer" : "+ Nouvelle tâche"}
+          <UiIcon name={showCreateForm ? "x" : "plus"} /> {showCreateForm ? "Fermer" : "Nouvelle tâche"}
         </button>
       </div>
 
@@ -285,8 +282,7 @@ export default function DashboardTasksPanel({
             </label>
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">Échéance</span>
-              <input
-                type="date"
+              <DateInput
                 value={formState.dueDate}
                 onChange={(event) => setFormState((current) => ({ ...current, dueDate: event.target.value }))}
                 required
@@ -351,17 +347,17 @@ export default function DashboardTasksPanel({
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="hh-btn hh-btn-outline"
             >
               Annuler
             </button>
-            <button
+            <PendingButton pending={formBusy}
               type="submit"
               disabled={formBusy || formState.title.trim().length === 0}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              Créer la tâche
-            </button>
+              <UiIcon name="plus" /> Créer la tâche
+            </PendingButton>
           </div>
         </form>
       ) : null}
@@ -401,12 +397,7 @@ export default function DashboardTasksPanel({
       </div>
 
       {tasks.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-          <h3 className="text-lg font-semibold text-[#010a19]">Aucune tâche pour l&apos;instant</h3>
-          <p className="mt-2 text-sm text-slate-500">
-            Créez une tâche manuelle ou laissez le système en générer selon les retards et renouvellements.
-          </p>
-        </div>
+        <EmptyState title="Aucune tâche pour le moment" description="Créez une tâche manuelle ou laissez le système en générer selon les retards et renouvellements." />
       ) : (
         <ResponsiveTable<Task>
           framed
@@ -415,9 +406,7 @@ export default function DashboardTasksPanel({
           paginate
           defaultPageSize={10}
           emptyState={
-            <div className="px-4 py-8 text-center text-sm text-slate-500">
-              Aucune tâche pour les filtres actuels.
-            </div>
+            <EmptyState kind="filtered" description="Modifiez les filtres pour élargir la recherche." />
           }
           columns={[
             {
@@ -434,9 +423,7 @@ export default function DashboardTasksPanel({
             {
               header: "Statut",
               render: (task) => (
-                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusClass(task.status)}`}>
-                  {getStatusLabel(task.status)}
-                </span>
+                <StatusBadge tone={task.status === "done" ? "positive" : task.status === "in_progress" ? "pending" : "neutral"}>{getStatusLabel(task.status)}</StatusBadge>
               )
             },
             {
@@ -469,7 +456,7 @@ export default function DashboardTasksPanel({
             },
             {
               header: "Actions",
-              className: "w-0",
+              className: "w-0 text-right",
               render: (task) => renderTaskActions(task)
             }
           ]}
@@ -482,9 +469,7 @@ export default function DashboardTasksPanel({
                     <p className="mt-1 text-sm text-slate-500">{task.description}</p>
                   ) : null}
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusClass(task.status)}`}>
-                  {getStatusLabel(task.status)}
-                </span>
+                <StatusBadge tone={task.status === "done" ? "positive" : task.status === "in_progress" ? "pending" : "neutral"}>{getStatusLabel(task.status)}</StatusBadge>
               </div>
               <div className="flex flex-wrap gap-2 text-xs text-slate-500">
                 <span className={`rounded-full px-2.5 py-0.5 font-medium ${getPriorityClass(task.priority)}`}>
@@ -500,11 +485,6 @@ export default function DashboardTasksPanel({
         />
       )}
 
-      {isActionBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

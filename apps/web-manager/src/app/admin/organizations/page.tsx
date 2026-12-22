@@ -1,3 +1,6 @@
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createPlatformAdminRepositoryFromEnv } from "@hhousing/data-access";
 import type { OrganizationPlatformStatus } from "@hhousing/data-access";
@@ -5,12 +8,6 @@ import OrganizationVerificationBadge from "../../../components/organization-veri
 
 function statusLabel(status: OrganizationPlatformStatus): string {
   return status === "suspended" ? "Suspendue" : "Active";
-}
-
-function statusClass(status: OrganizationPlatformStatus): string {
-  return status === "suspended"
-    ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300";
 }
 
 export default async function AdminOrganizationsPage({
@@ -40,7 +37,7 @@ export default async function AdminOrganizationsPage({
 
       <form className="flex flex-col gap-3 sm:flex-row" method="get">
         <input
-          type="search"
+          type="search" aria-label="Rechercher par nom ou ID"
           name="search"
           defaultValue={params.search ?? ""}
           placeholder="Rechercher par nom ou ID…"
@@ -57,28 +54,28 @@ export default async function AdminOrganizationsPage({
         </select>
         <button
           type="submit"
-          className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
-          Filtrer
+          <UiIcon name="filter" /> Filtrer
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Organisation</th>
-              <th className="px-4 py-3">Membres</th>
-              <th className="px-4 py-3">Biens</th>
+              <th className="hh-number px-4 py-3">Membres</th>
+              <th className="hh-number px-4 py-3">Biens</th>
               <th className="px-4 py-3">Statut</th>
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {organizations.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  Aucune organisation trouvée.
+                  {params.search || status ? <EmptyState kind="filtered" description="Modifiez la recherche ou le statut." /> : <EmptyState title="Aucune organisation" />}
                 </td>
               </tr>
             ) : (
@@ -94,19 +91,17 @@ export default async function AdminOrganizationsPage({
                       <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Organisation interne</p>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{org.memberCount}</td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{org.propertyCount}</td>
+                  <td className="hh-number px-4 py-3 text-slate-600 dark:text-slate-300">{org.memberCount}</td>
+                  <td className="hh-number px-4 py-3 text-slate-600 dark:text-slate-300">{org.propertyCount}</td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-md px-2 py-1 text-xs font-semibold ${statusClass(org.status)}`}>
-                      {statusLabel(org.status)}
-                    </span>
+                    <StatusBadge tone={org.status === "suspended" ? "negative" : org.status === "active" ? "positive" : "neutral"}>{statusLabel(org.status)}</StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link
                       href={`/admin/organizations/${org.id}`}
-                      className="text-sm font-medium text-slate-700 hover:underline dark:text-slate-200"
+                      className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"
                     >
-                      Détail
+                      <UiIcon name="eye" /> Détail
                     </Link>
                   </td>
                 </tr>

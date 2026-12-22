@@ -1,12 +1,15 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CreateLeaseOutput, PropertyWithUnitsView } from "@hhousing/api-contracts";
 import { calculateMonthlyProration, type Tenant } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
 import posthog from "posthog-js";
 
 type ChargeFrequency = "one_time" | "monthly" | "quarterly" | "annually";
@@ -342,7 +345,7 @@ export default function LeaseMoveInForm({
       externalDepositNote: depositAlreadyPaid ? externalDepositNote.trim() || "Payé avant l'enregistrement" : null,
       externalDepositPaidDate: depositAlreadyPaid ? effectiveLeaseStartDate : null,
       sendMobileInvite: canInvite
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -377,13 +380,13 @@ export default function LeaseMoveInForm({
       .join(" · ") || "—";
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="mb-6 max-w-2xl">
+    <div className="workspace-page workspace-form">
+      <div className="mb-6">
         <Link
           href={fromOnboarding ? "/onboarding" : "/dashboard/leases"}
-          className="mb-4 inline-block text-sm text-[#0063fe] hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back mb-4"
         >
-          {fromOnboarding ? "← Retour à la configuration" : "← Retour aux baux"}
+          <UiIcon name="arrow-left" /> {fromOnboarding ? "Retour à la configuration" : "Retour aux baux"}
         </Link>
         <h1 className="text-2xl font-semibold text-[#010a19]">
           {fromOnboarding ? "Premier bail" : "Enregistrer un locataire"}
@@ -396,7 +399,7 @@ export default function LeaseMoveInForm({
         ) : null}
       </div>
 
-      <div className="mb-6 max-w-2xl">
+      <div className="mb-6">
         <div className="flex items-center gap-1 sm:gap-2">
           {WIZARD_STEPS.map((wizardStep, index) => {
             const isCurrent = wizardStep.id === step;
@@ -431,9 +434,9 @@ export default function LeaseMoveInForm({
         </p>
       </div>
 
-      <div className="max-w-2xl space-y-5">
+      <div className="space-y-5">
         {step === "who" ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+          <section className="hh-card space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">Qui et où ?</h2>
               <p className="mt-1 text-sm text-slate-600">Choisissez la situation, puis le logement et le locataire.</p>
@@ -543,7 +546,7 @@ export default function LeaseMoveInForm({
         ) : null}
 
         {step === "rent" ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+          <section className="hh-card space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">Loyer et dates</h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -557,13 +560,12 @@ export default function LeaseMoveInForm({
               <>
                 <label className="block text-sm font-medium text-gray-700">
                   <span className="mb-1.5 block">Date d&apos;emménagement</span>
-                  <input
-                    type="date"
-                    value={leaseStartDate}
+                  <DateInput
+                    aria-label="Date de début du bail" value={leaseStartDate}
                     onChange={(event) => setLeaseStartDate(event.target.value)}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
                   />
-                  <span className="mt-1 block text-xs text-slate-500">Peut être dans le passé.</span>
+                  <span className="hh-hint mt-1 block text-xs text-slate-500">Peut être dans le passé.</span>
                 </label>
                 <label className="flex items-start gap-3 rounded-lg border border-gray-200 px-3 py-3 text-sm text-gray-700">
                   <input
@@ -621,9 +623,8 @@ export default function LeaseMoveInForm({
                 <span className="mb-1.5 block">
                   {moveInMode === "existing_tenant" ? "Prochaine échéance" : "Première échéance"}
                 </span>
-                <input
-                  type="date"
-                  value={paymentStartDate}
+                <DateInput
+                  aria-label="Début des paiements" value={paymentStartDate}
                   onChange={(event) => setPaymentStartDate(event.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
                 />
@@ -706,7 +707,7 @@ export default function LeaseMoveInForm({
         ) : null}
 
         {step === "deposit" ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+          <section className="hh-card space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">Caution</h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -754,7 +755,7 @@ export default function LeaseMoveInForm({
                   />
                 </label>
                 <label className="block text-sm font-medium text-gray-700">
-                  <span className="mb-1.5 block">Note (optionnel)</span>
+                  <span className="mb-1.5 block">Note (facultative)</span>
                   <input
                     value={externalDepositNote}
                     onChange={(event) => setExternalDepositNote(event.target.value)}
@@ -808,7 +809,8 @@ export default function LeaseMoveInForm({
                 onClick={() => setShowExtraCharges((current) => !current)}
                 className="text-sm font-medium text-[#0063fe] hover:underline"
               >
-                {showExtraCharges ? "Masquer les autres frais" : "Ajouter d'autres frais (optionnel)"}
+                {!showExtraCharges && <UiIcon name="plus" />}
+                {showExtraCharges ? "Masquer les autres frais" : "Ajouter d'autres frais (facultatif)"}
               </button>
               {showExtraCharges ? (
                 <div className="mt-3 space-y-3">
@@ -816,16 +818,16 @@ export default function LeaseMoveInForm({
                     <button
                       type="button"
                       onClick={() => addChargeRow(setOtherCharges, "fee")}
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                      className="hh-btn hh-btn-outline"
                     >
                       + Frais ponctuels
                     </button>
                     <button
                       type="button"
                       onClick={() => addChargeRow(setOtherCharges, "other")}
-                      className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                      className="hh-btn hh-btn-outline"
                     >
-                      + Autre charge
+                      <UiIcon name="plus" /> Autre charge
                     </button>
                   </div>
                   {otherCharges.length === 0 ? (
@@ -866,7 +868,7 @@ export default function LeaseMoveInForm({
                       <button
                         type="button"
                         onClick={() => removeChargeRow(setOtherCharges, row.id)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 sm:col-span-2"
+                        className="hh-btn hh-btn-outline sm:col-span-2"
                       >
                         Retirer
                       </button>
@@ -879,7 +881,7 @@ export default function LeaseMoveInForm({
         ) : null}
 
         {step === "confirm" ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+          <section className="hh-card space-y-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">C&apos;est bon ?</h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -945,7 +947,7 @@ export default function LeaseMoveInForm({
         ) : null}
 
         {error ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
         ) : null}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
@@ -954,28 +956,28 @@ export default function LeaseMoveInForm({
               type="button"
               onClick={goBack}
               disabled={busy}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              className="hh-btn hh-btn-outline"
             >
-              Retour
+              <UiIcon name="arrow-left" /> Retour
             </button>
           ) : (
             <span />
           )}
           {step === "confirm" ? (
-            <button
+            <PendingButton pending={busy}
               type="button"
               onClick={() => void handleConfirm()}
               disabled={busy}
-              className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              Enregistrer le locataire
-            </button>
+              <UiIcon name="plus" /> Enregistrer le locataire
+            </PendingButton>
           ) : (
             <button
               type="button"
               onClick={goNext}
               disabled={busy}
-              className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
               Continuer
             </button>
@@ -983,11 +985,6 @@ export default function LeaseMoveInForm({
         </div>
       </div>
 
-      {busy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

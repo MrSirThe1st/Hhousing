@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { DeleteExpenseOutput } from "@hhousing/api-contracts";
@@ -31,7 +34,7 @@ export default function ExpenseDeleteButton({
     setBusy(true);
     setError(null);
 
-    const result = await deleteWithAuth<DeleteExpenseOutput>(`/api/expenses/${expenseId}`);
+    const result = await deleteWithAuth<DeleteExpenseOutput>(`/api/expenses/${expenseId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusy(false);
@@ -44,14 +47,14 @@ export default function ExpenseDeleteButton({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
+      <PendingButton pending={busy}
         type="button"
         onClick={() => void handleDelete()}
         disabled={busy}
-        className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+        className="hh-btn hh-btn-outline hh-btn-sm hh-btn-destructive"
       >
-        {busy ? "Suppression..." : "Supprimer"}
-      </button>
+        <UiIcon name="trash-2" /> Supprimer
+      </PendingButton>
       {error ? <p className="text-[11px] text-red-600">{error}</p> : null}
     </div>
   );

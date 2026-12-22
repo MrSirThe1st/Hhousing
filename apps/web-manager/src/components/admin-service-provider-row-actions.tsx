@@ -1,10 +1,11 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServiceProviderAdminListItem } from "@hhousing/data-access";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface AdminServiceProviderRowActionsProps {
   provider: ServiceProviderAdminListItem;
@@ -38,32 +39,26 @@ export default function AdminServiceProviderRowActions({
       <div className="flex items-center justify-end gap-3" onClick={(event) => event.stopPropagation()}>
         <Link
           href={`/admin/service-providers/${provider.id}`}
-          className="text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
+          className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"
         >
-          Voir
+          <UiIcon name="eye" /> Voir
         </Link>
         <Link
           href={`/admin/service-providers/${provider.id}/edit`}
-          className="text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
+          className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"
         >
-          Modifier
+          <UiIcon name="pencil" /> Modifier
         </Link>
-        <button
+        <PendingButton pending={pending}
           type="button"
-          disabled={pending}
           onClick={(event) => void toggleStatus(event)}
           className={`text-xs font-medium hover:underline disabled:opacity-60 ${
             provider.status === "suspended" ? "text-emerald-600" : "text-red-600"
           }`}
         >
           {provider.status === "suspended" ? "Activer" : "Suspendre"}
-        </button>
+        </PendingButton>
       </div>
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </>
   );
 }

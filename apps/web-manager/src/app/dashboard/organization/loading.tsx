@@ -1,7 +1,5 @@
-"use client";
+import TableSkeleton from "@/components/table-skeleton";
 
-import UniversalLoadingState from "../../../components/universal-loading-state";
-
-export default function Loading(): React.ReactElement {
-  return <UniversalLoadingState size="compact" minHeightClassName="min-h-[42vh]" />;
+export default function Loading() {
+  return <TableSkeleton layout="form" />;
 }

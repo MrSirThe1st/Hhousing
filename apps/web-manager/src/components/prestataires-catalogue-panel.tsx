@@ -1,11 +1,12 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
 import CreateSuccessBanner from "./create-success-banner";
-import UniversalLoadingState from "./universal-loading-state";
 import {
   assignedIdsForProperty,
   type PrestatairesAssignment,
@@ -159,8 +160,8 @@ export default function PrestatairesCataloguePanel({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
             <tr>
               <th className="px-4 py-3">Prestataire</th>
@@ -191,14 +192,14 @@ export default function PrestatairesCataloguePanel({
                       {!writable ? null : already ? (
                         <span className="text-xs text-slate-400">Déjà affecté</span>
                       ) : (
-                        <button
+                        <PendingButton pending={pendingId === provider.id}
                           type="button"
                           disabled={pendingId === provider.id || properties.length === 0}
                           onClick={() => onAddClick(provider.id)}
-                          className="text-xs font-medium text-[#0063fe] hover:underline disabled:opacity-60"
+                          className="hh-btn hh-btn-ghost hh-btn-sm"
                         >
-                          Ajouter au bien
-                        </button>
+                          <UiIcon name="plus" /> Ajouter au bien
+                        </PendingButton>
                       )}
                     </td>
                   </tr>
@@ -209,11 +210,6 @@ export default function PrestatairesCataloguePanel({
         </table>
       </div>
 
-      {pendingId ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

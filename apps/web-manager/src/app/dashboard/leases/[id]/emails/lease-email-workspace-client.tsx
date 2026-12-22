@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { LeaseWithTenantView, NotificationChannelDeliveryStatus } from "@hhousing/api-contracts";
@@ -7,7 +10,6 @@ import type { Document } from "@hhousing/domain";
 import { patchWithAuth } from "../../../../../lib/api-client";
 import { formatInvitationDeliveryMessage, formatLeaseDraftDeliveryMessage } from "../../../../../lib/notifications/format-delivery-status";
 import ActionToast from "../../../../../components/action-toast";
-import UniversalLoadingState from "../../../../../components/universal-loading-state";
 
 type LeaseEmailWorkspaceClientProps = {
   id: string;
@@ -76,7 +78,7 @@ export default function LeaseEmailWorkspaceClient({
     const result = await patchWithAuth<SendDraftEmailResponse>(`/api/leases/${id}`, {
       action: "send_draft_email",
       documentIds: selectedDocumentIds
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -96,7 +98,7 @@ export default function LeaseEmailWorkspaceClient({
 
     const result = await patchWithAuth<ResendActivationResponse>(`/api/leases/${id}`, {
       action: "resend_activation_email"
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -129,7 +131,7 @@ export default function LeaseEmailWorkspaceClient({
   }
 
   return (
-    <div className="p-8">
+    <div className="workspace-page workspace-workflow">
       <ActionToast
         message={activationEmailMessage ?? draftEmailMessage}
         tone="success"
@@ -144,8 +146,8 @@ export default function LeaseEmailWorkspaceClient({
         onDismiss={() => setError(null)}
       />
       <div className="mb-6">
-        <Link href={`/dashboard/leases/${id}`} className="inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour au bail
+        <Link href={`/dashboard/leases/${id}`} className="hh-btn hh-btn-ghost hh-btn-back">
+          <UiIcon name="arrow-left" /> Retour au bail
         </Link>
         <h1 className="mt-2 text-2xl font-semibold text-[#010a19]">Communications du bail</h1>
         <p className="mt-1 text-sm text-gray-600">
@@ -156,8 +158,8 @@ export default function LeaseEmailWorkspaceClient({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr]">
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <div className="workspace-columns">
+        <section className="hh-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[#010a19]">Envoyer le brouillon</h2>
@@ -182,16 +184,16 @@ export default function LeaseEmailWorkspaceClient({
 
           <div className="mt-4 flex flex-wrap gap-2">
             <input
-              type="search"
+              type="search" aria-label="Filtrer les documents"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Filtrer les documents..."
               className="min-w-64 flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm"
             />
-            <button type="button" onClick={selectAllVisible} className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            <button type="button" onClick={selectAllVisible} className="hh-btn hh-btn-outline">
               Tout sélectionner (visible)
             </button>
-            <button type="button" onClick={clearSelection} className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            <button type="button" onClick={clearSelection} className="hh-btn hh-btn-outline">
               Vider
             </button>
           </div>
@@ -224,20 +226,20 @@ export default function LeaseEmailWorkspaceClient({
           </div>
 
           <div className="mt-4 flex items-center justify-end">
-            <button
+            <PendingButton pending={sendingDraftEmail}
               type="button"
               onClick={handleSendDraftEmail}
               disabled={sendingDraftEmail || !canSendDraftEmail || selectedDocumentIds.length === 0}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              {sendingDraftEmail ? "Envoi..." : "Envoyer l'email du brouillon"}
-            </button>
+              Envoyer l'email du brouillon
+            </PendingButton>
           </div>
 
           {draftEmailMessage ? <p className="mt-3 rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-sm text-green-700">{draftEmailMessage}</p> : null}
         </section>
 
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="hh-card">
           <h2 className="text-base font-semibold text-[#010a19]">Renvoyer l'invitation d'activation</h2>
           <p className="mt-1 text-sm text-gray-600">Envoie l'email et WhatsApp si le numéro du locataire est renseigné.</p>
 
@@ -254,25 +256,20 @@ export default function LeaseEmailWorkspaceClient({
           ) : null}
 
           <div className="mt-4 flex items-center justify-end">
-            <button
+            <PendingButton pending={resendingActivationEmail}
               type="button"
               onClick={handleResendActivationEmail}
               disabled={resendingActivationEmail || !canResendActivationEmail}
-              className="rounded-lg border border-[#0063fe] px-4 py-2 text-sm font-semibold text-[#0063fe] hover:bg-[#0063fe]/5 disabled:opacity-60"
+              className="hh-btn hh-btn-outline"
             >
-              {resendingActivationEmail ? "Renvoi..." : "Renvoyer l'invitation"}
-            </button>
+              Renvoyer l'invitation
+            </PendingButton>
           </div>
 
           {activationEmailMessage ? <p className="mt-3 rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-sm text-green-700">{activationEmailMessage}</p> : null}
         </section>
       </div>
 
-      {sendingDraftEmail || resendingActivationEmail ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
 
       {error ? <p className="mt-6 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
     </div>

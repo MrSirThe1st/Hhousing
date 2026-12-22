@@ -11,7 +11,7 @@ export default async function PrestatairesLayout({
   const { access } = await requireDashboardSectionAccess("services");
 
   return (
-    <div className="space-y-6 p-4 sm:p-8">
+    <div className="workspace-page space-y-6">
       {!access.servicesWritable ? <ReadOnlyBanner /> : null}
 
       <div>

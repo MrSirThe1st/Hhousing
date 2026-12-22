@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import EmptyState from "@/components/empty-state";
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +13,6 @@ import type {
   ManagerListingView
 } from "@hhousing/api-contracts";
 import { patchWithAuth, postWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
 import ResponsiveTable, { type Column } from "./responsive-table";
 import {
   FILTER_BAR_CLASS,
@@ -69,23 +72,6 @@ function formatStatusActionLabel(status: (typeof SCREENING_STATUSES)[number]): s
   }
 }
 
-function formatStatusProgressLabel(status: (typeof SCREENING_STATUSES)[number]): string {
-  switch (status) {
-    case "submitted":
-      return "Marquage en cours…";
-    case "under_review":
-      return "Mise en examen…";
-    case "approved":
-      return "Approbation…";
-    case "rejected":
-      return "Refus…";
-    case "needs_more_info":
-      return "Demande d'infos…";
-    default:
-      return "Mise à jour…";
-  }
-}
-
 function formatCurrency(amount: number, currencyCode: string): string {
   return `${amount.toLocaleString("fr-FR")} ${currencyCode}`;
 }
@@ -131,6 +117,7 @@ export default function ListingManagementPanel({
     },
     {
       header: "Loyer",
+      className: "text-right",
       render: (item) => (
         <span className="text-slate-600">
           {formatCurrency(item.unit.monthlyRentAmount, item.unit.currencyCode)} / mois
@@ -153,24 +140,26 @@ export default function ListingManagementPanel({
     },
     {
       header: "Candidatures",
+      className: "text-right",
       render: (item) => <span className="text-slate-600">{item.applicationCount}</span>
     },
     {
       header: "Actions",
+      className: "text-right",
       render: (item) => (
         <div className="flex items-center gap-3">
           <Link
             href={`/dashboard/listings/${item.unit.id}`}
-            className="text-sm font-medium text-[#0063fe] hover:underline"
+            className="hh-btn hh-btn-ghost hh-btn-sm"
           >
-            {item.listing ? "Modifier" : "Configurer"}
+            <UiIcon name={item.listing ? "pencil" : "plus"} /> {item.listing ? "Modifier" : "Configurer"}
           </Link>
           {item.listing?.status === "published" && (
             <Link
               href={`/listing/${item.listing.id}`}
-              className="text-sm text-slate-600 hover:text-slate-900"
+              className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"
             >
-              Voir
+              <UiIcon name="eye" /> Voir
             </Link>
           )}
         </div>
@@ -214,16 +203,16 @@ export default function ListingManagementPanel({
       <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
         <Link
           href={`/dashboard/listings/${item.unit.id}`}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[36px]"
+          className="hh-btn hh-btn-outline hh-btn-sm"
         >
-          {item.listing ? "Modifier" : "Configurer"}
+          <UiIcon name={item.listing ? "pencil" : "plus"} /> {item.listing ? "Modifier" : "Configurer"}
         </Link>
         {item.listing?.status === "published" && (
           <Link
             href={`/listing/${item.listing.id}`}
-            className="inline-flex items-center justify-center rounded-lg bg-[#0063fe] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0052d4] min-h-[36px]"
+            className="hh-btn hh-btn-primary hh-btn-sm"
           >
-            Voir public
+            <UiIcon name="eye" /> Voir public
           </Link>
         )}
       </div>
@@ -264,6 +253,7 @@ export default function ListingManagementPanel({
     },
     {
       header: "Revenus",
+      className: "text-right",
       render: (item) => (
         <span className="text-slate-600">
           {item.application.monthlyIncome
@@ -327,7 +317,7 @@ export default function ListingManagementPanel({
   const [listingStatusFilter, setListingStatusFilter] = useState<"all" | "published" | "draft" | "not_configured">("all");
   const [listingCityFilter, setListingCityFilter] = useState<string>("all");
   const [listingPropertyFilter, setListingPropertyFilter] = useState<string>("all");
-  const [isRoutePending, startRouteTransition] = useTransition();
+  const [, startRouteTransition] = useTransition();
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -343,11 +333,6 @@ export default function ListingManagementPanel({
   }, []);
 
   const screeningItems = applications.filter((a) => a.application.status !== "converted");
-  const isScreeningActionBusy =
-    activeTab === "screening" &&
-    applicationBusyState !== null &&
-    (applicationBusyState.action === "convert" || isRoutePending);
-
   const publishedListingsCount = listings.filter((item) => item.listing?.status === "published").length;
   // On the listings tab we skip loading applications; derive a total from per-listing counts.
   const totalApplicationsCount =
@@ -387,12 +372,6 @@ export default function ListingManagementPanel({
     });
   }, [listingCityFilter, listingPropertyFilter, listingSearchTerm, listingStatusFilter, listings]);
 
-  useEffect(() => {
-    if (!isRoutePending && applicationBusyState?.action === "status") {
-      setApplicationBusyState(null);
-    }
-  }, [applicationBusyState, isRoutePending]);
-
   async function updateApplication(
     applicationId: string,
     status: typeof SCREENING_STATUSES[number]
@@ -403,7 +382,7 @@ export default function ListingManagementPanel({
     const result = await patchWithAuth(`/api/applications/${applicationId}`, {
       organizationId,
       status
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setApplicationBusyState(null);
@@ -412,6 +391,7 @@ export default function ListingManagementPanel({
     }
 
     startRouteTransition(() => {
+      setApplicationBusyState(null);
       router.refresh();
     });
   }
@@ -423,7 +403,7 @@ export default function ListingManagementPanel({
     const result = await postWithAuth<ConvertListingApplicationOutput>(
       `/api/applications/${applicationId}/convert`,
       { organizationId }
-    );
+    ).catch(requestFailed);
 
     if (!result.success) {
       setApplicationBusyState(null);
@@ -441,27 +421,14 @@ export default function ListingManagementPanel({
   }
 
   return (
-    <div className="relative space-y-6 p-8">
+    <div className="relative workspace-page space-y-6">
       {successMessage && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           {successMessage}
         </div>
       )}
 
-      {isScreeningActionBusy ? (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 backdrop-blur-[1px]">
-          <div className="flex flex-col items-center justify-center gap-4">
-            <UniversalLoadingState size="compact" minHeightClassName="min-h-0" />
-            <p className="text-sm font-medium text-slate-700">
-              {applicationBusyState?.action === "convert"
-                ? "Converting application into a tenant profile..."
-                : formatStatusProgressLabel(applicationBusyState?.status ?? "submitted")}
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="workspace-heading">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">
             Annonces et candidatures
@@ -500,34 +467,22 @@ export default function ListingManagementPanel({
         </div>
       </div>
 
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+      <div className="hh-tabs">
         <Link
           href="/dashboard/listings?tab=listings"
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "listings"
-              ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-              : "text-slate-600 hover:text-[#010a19]"
-          }`}
+          aria-current={activeTab === "listings" ? "page" : undefined}
         >
           Annonces
         </Link>
         <Link
           href="/dashboard/listings?tab=applications"
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "applications"
-              ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-              : "text-slate-600 hover:text-[#010a19]"
-          }`}
+          aria-current={activeTab === "applications" ? "page" : undefined}
         >
           Candidatures
         </Link>
         <Link
           href="/dashboard/listings?tab=screening"
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "screening"
-              ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-              : "text-slate-600 hover:text-[#010a19]"
-          }`}
+          aria-current={activeTab === "screening" ? "page" : undefined}
         >
           Vérification
         </Link>
@@ -539,6 +494,7 @@ export default function ListingManagementPanel({
             <div className={FILTER_FIELD_GROW_CLASS}>
               <label className={FILTER_LABEL_CLASS}>Rechercher une annonce</label>
               <input
+                type="search" aria-label="Rechercher · Bien, logement ou ville"
                 value={listingSearchTerm}
                 onChange={(event) => setListingSearchTerm(event.target.value)}
                 placeholder="Bien, logement ou ville"
@@ -600,9 +556,7 @@ export default function ListingManagementPanel({
             renderMobileCard={renderListingMobileCard}
             keyExtractor={(item) => item.unit.id}
             emptyState={
-              <div className="px-6 py-10 text-center text-sm text-slate-500">
-                Aucune annonce ne correspond aux filtres.
-              </div>
+              <EmptyState kind={listings.length ? "filtered" : "empty"} title={listings.length ? "Aucun résultat" : "Aucune annonce"} />
             }
           />
         </div>
@@ -616,9 +570,7 @@ export default function ListingManagementPanel({
           renderMobileCard={renderApplicationMobileCard}
           keyExtractor={(item) => item.application.id}
           emptyState={
-            <div className="px-6 py-10 text-center text-sm text-slate-500">
-              No applications available.
-            </div>
+            <EmptyState title="Aucune candidature" />
           }
         />
       )}
@@ -680,7 +632,7 @@ export default function ListingManagementPanel({
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   {SCREENING_STATUSES.map((status) => (
-                    <button
+                    <PendingButton pending={applicationBusyState?.applicationId === item.application.id && applicationBusyState.action === "status" && applicationBusyState.status === status}
                       key={status}
                       onClick={() =>
                         updateApplication(item.application.id, status)
@@ -688,28 +640,21 @@ export default function ListingManagementPanel({
                       disabled={applicationBusyState !== null}
                       className="rounded-full border border-slate-300 px-3 py-2 text-xs disabled:opacity-60"
                     >
-                      {applicationBusyState?.applicationId === item.application.id &&
-                      applicationBusyState.action === "status" &&
-                      applicationBusyState.status === status
-                        ? formatStatusProgressLabel(status)
-                        : formatStatusActionLabel(status)}
-                    </button>
+                      {formatStatusActionLabel(status)}
+                    </PendingButton>
                   ))}
 
                   {item.application.status === "approved" &&
                     !item.application.convertedTenantId && (
-                      <button
+                      <PendingButton pending={applicationBusyState?.applicationId === item.application.id && applicationBusyState.action === "convert"}
                         onClick={() =>
                           convertApplication(item.application.id)
                         }
                         disabled={applicationBusyState !== null}
                         className="rounded-full bg-emerald-600 px-4 py-2 text-xs text-white disabled:opacity-60"
                       >
-                        {applicationBusyState?.applicationId === item.application.id &&
-                        applicationBusyState.action === "convert"
-                          ? "Converting..."
-                          : "Convert to tenant"}
-                      </button>
+                        Convertir en locataire
+                      </PendingButton>
                     )}
                 </div>
               </div>

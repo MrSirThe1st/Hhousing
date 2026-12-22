@@ -1,5 +1,12 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import { frenchDate } from "@/lib/display-date";
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,7 +19,6 @@ import type {
 } from "@hhousing/domain";
 import type { LeaseWithTenantView } from "@hhousing/api-contracts";
 import { getWithAuth, postWithAuth, patchWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
 import ResponsiveTable from "./responsive-table";
 import {
   FILTER_BAR_CLASS,
@@ -33,13 +39,6 @@ const STATUS_LABELS: Record<PaymentStatus, string> = {
   paid: "Payé",
   overdue: "En retard",
   cancelled: "Annulé"
-};
-
-const STATUS_STYLES: Record<PaymentStatus, string> = {
-  pending: "bg-yellow-100 text-yellow-700",
-  paid: "bg-green-100 text-green-700",
-  overdue: "bg-red-100 text-red-700",
-  cancelled: "bg-gray-100 text-gray-500"
 };
 
 const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
@@ -288,7 +287,7 @@ export default function PaymentManagementPanel({
       dueDate: paymentForm.dueDate,
       note: paymentForm.note.trim() || null,
       paymentMethod: paymentForm.paymentMethod || null
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -325,7 +324,7 @@ export default function PaymentManagementPanel({
     const result = await patchWithAuth<Payment>(`/api/payments/${paymentId}`, {
       paidDate: new Date().toISOString().substring(0, 10),
       ...(exchangeRateId ? { exchangeRateId } : {})
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -356,12 +355,18 @@ export default function PaymentManagementPanel({
 
     if (invoiceCurrency && invoiceCurrency !== payment.currencyCode) {
       const paidDate = new Date().toISOString().substring(0, 10);
+      setMarkingPaid(paymentId);
       const ratesResult = await getWithAuth<{
         rates: ExchangeRateQuotation[];
         defaultRateId: string | null;
       }>(
         `/api/exchange-rates?fromCurrency=${encodeURIComponent(payment.currencyCode)}&toCurrency=${encodeURIComponent(invoiceCurrency)}&asOfDate=${paidDate}`
-      );
+      ).catch(() => null);
+      if (!ratesResult) {
+        setMarkingPaid(null);
+        setError("Impossible de charger les taux de change.");
+        return;
+      }
 
       if (
         ratesResult.success &&
@@ -369,6 +374,7 @@ export default function PaymentManagementPanel({
       ) {
         const defaultId =
           ratesResult.data.defaultRateId ?? ratesResult.data.rates[0]?.id ?? "";
+        setMarkingPaid(null);
         setFxPrompt({
           paymentId,
           paymentCurrency: payment.currencyCode,
@@ -410,7 +416,7 @@ export default function PaymentManagementPanel({
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       {fxPrompt ? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#010a19]/40 p-4">
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-lg">
@@ -440,30 +446,26 @@ export default function PaymentManagementPanel({
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700"
+                className="hh-btn hh-btn-outline"
+                disabled={markingPaid !== null}
                 onClick={() => setFxPrompt(null)}
               >
                 Annuler
               </button>
-              <button
+              <PendingButton pending={markingPaid === fxPrompt.paymentId}
                 type="button"
-                className="rounded-lg bg-[#0063fe] px-3 py-2 text-sm font-semibold text-white"
+                className="hh-btn hh-btn-primary"
                 onClick={() =>
                   void submitMarkPaid(fxPrompt.paymentId, fxPrompt.selectedRateId)
                 }
               >
                 Confirmer
-              </button>
+              </PendingButton>
             </div>
           </div>
         </div>
       ) : null}
-      {sideOperationBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Paiements</h1>
           <p className="mt-2 text-sm text-slate-500">{totalCount} paiement(s), {overdueCount} en retard.</p>
@@ -471,10 +473,10 @@ export default function PaymentManagementPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowRecordForm(!showRecordForm)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
             disabled={!canCreatePayment}
           >
-            {showRecordForm ? "Annuler" : "+ Enregistrer"}
+            {!showRecordForm && <UiIcon name="plus" />} {showRecordForm ? "Annuler" : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -483,6 +485,7 @@ export default function PaymentManagementPanel({
         <div className={FILTER_FIELD_GROW_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Rechercher</label>
           <input
+            type="search" aria-label="Rechercher · Locataire, note, période ou bail"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="Locataire, note, période ou bail"
@@ -520,20 +523,18 @@ export default function PaymentManagementPanel({
           </select>
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Du</label>
-          <input
-            value={dueDateFrom}
+          <label className={FILTER_LABEL_CLASS} htmlFor="payment-dueDateFrom">Du</label>
+          <DateInput
+            id="payment-dueDateFrom" value={dueDateFrom}
             onChange={(event) => setDueDateFrom(event.target.value)}
-            type="date"
             className={FILTER_DATE_CLASS}
           />
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Au</label>
-          <input
-            value={dueDateTo}
+          <label className={FILTER_LABEL_CLASS} htmlFor="payment-dueDateTo">Au</label>
+          <DateInput
+            id="payment-dueDateTo" value={dueDateTo}
             onChange={(event) => setDueDateTo(event.target.value)}
-            type="date"
             className={FILTER_DATE_CLASS}
           />
         </div>
@@ -580,16 +581,15 @@ export default function PaymentManagementPanel({
               <option value="">Sélectionner un bail</option>
               {activeLeases.map((lease) => (
                 <option key={lease.id} value={lease.id}>
-                  {lease.tenantFullName} - {lease.monthlyRentAmount.toLocaleString()} {lease.currencyCode}
+                  {lease.tenantFullName} - {lease.monthlyRentAmount.toLocaleString("fr-FR")} {lease.currencyCode}
                 </option>
               ))}
             </select>
 
-            <input
-              value={paymentForm.dueDate}
+            <DateInput
+              aria-label="Date d’échéance" value={paymentForm.dueDate}
               onChange={(e) => setPaymentForm(prev => ({ ...prev, dueDate: e.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              type="date"
               required
               disabled={!canCreatePayment}
             />
@@ -643,61 +643,43 @@ export default function PaymentManagementPanel({
             ))}
           </select>
 
-          <button
+          <PendingButton pending={busy}
             type="submit"
             disabled={busy || !canCreatePayment}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
             {"Enregistrer le paiement"}
-          </button>
+          </PendingButton>
         </form>
       )}
 
       {payments.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-6 text-sm text-gray-400">
-          Aucun paiement pour l&apos;instant.
-        </div>
+        <EmptyState title="Aucun paiement pour le moment" />
       ) : (
         <div className="space-y-6">
-          <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-            <div className="border-b border-gray-200 bg-gray-50 px-4 py-3 flex gap-2">
+          <div className="hh-table-frame overflow-hidden">
+            <div className="hh-tabs">
             <button
               onClick={() => setStatusFilter("all")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                statusFilter === "all"
-                  ? "bg-[#0063fe] text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
+              aria-pressed={statusFilter === "all"}
             >
               Tous ({baseFilteredPayments.length})
             </button>
             <button
               onClick={() => setStatusFilter("pending")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                statusFilter === "pending"
-                  ? "bg-yellow-600 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
+              aria-pressed={statusFilter === "pending"}
             >
               En attente ({pendingCount})
             </button>
             <button
               onClick={() => setStatusFilter("overdue")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                statusFilter === "overdue"
-                  ? "bg-red-600 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
+              aria-pressed={statusFilter === "overdue"}
             >
               En retard ({overdueCount})
             </button>
             <button
               onClick={() => setStatusFilter("paid")}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition ${
-                statusFilter === "paid"
-                  ? "bg-green-600 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100"
-              }`}
+              aria-pressed={statusFilter === "paid"}
             >
               Payés ({paidCount})
             </button>
@@ -706,6 +688,7 @@ export default function PaymentManagementPanel({
             <ResponsiveTable
               keyExtractor={(group) => group.tenantId}
               data={tenantPaymentGroups}
+              emptyState={<EmptyState kind="filtered" description="Modifiez les filtres pour élargir la recherche." />}
               onRowClick={(group) => setSelectedTenantId(group.tenantId)}
               rowClassName={(group) => selectedGroup?.tenantId === group.tenantId ? "bg-blue-50/60" : ""}
               columns={[
@@ -714,11 +697,12 @@ export default function PaymentManagementPanel({
                   render: (group) => <span className="font-semibold text-[#010a19]">{group.tenantName}</span>
                 },
                 {
-                  header: "Derniere echeance",
-                  render: (group) => <span className="text-gray-600">{group.latestDueDate ?? "—"}</span>
+                  header: "Dernière échéance",
+                  render: (group) => <span className="text-gray-600">{group.latestDueDate ? frenchDate(group.latestDueDate) : "—"}</span>
                 },
                 {
                   header: "Solde ouvert",
+                  className: "text-right",
                   render: (group) => (
                     <span className="text-gray-600">
                       {group.outstandingAmount.toLocaleString("fr-FR")} {group.currencyCode}
@@ -727,10 +711,12 @@ export default function PaymentManagementPanel({
                 },
                 {
                   header: "En retard",
+                  className: "text-right",
                   render: (group) => <span className="text-gray-600">{group.overdueCount}</span>
                 },
                 {
                   header: "Lignes",
+                  className: "text-right",
                   render: (group) => <span className="text-gray-600">{group.totalRecords}</span>
                 }
               ]}
@@ -745,7 +731,7 @@ export default function PaymentManagementPanel({
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
-                    <div>Échéance: {group.latestDueDate ?? "—"}</div>
+                    <div>Échéance: {group.latestDueDate ? frenchDate(group.latestDueDate) : "—"}</div>
                     <div className="text-right">Fiches: {group.totalRecords}</div>
                   </div>
                   <div className="flex justify-between items-center pt-2 border-t border-slate-100">
@@ -757,16 +743,10 @@ export default function PaymentManagementPanel({
                 </div>
               )}
             />
-
-            {tenantPaymentGroups.length === 0 && (
-              <div className="px-4 py-8 text-center text-sm text-gray-400">
-                Aucun paiement dans cette catégorie.
-              </div>
-            )}
           </div>
 
           {selectedGroup ? (
-            <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+            <div className="hh-table-frame overflow-hidden">
               <div className="border-b border-gray-200 px-4 py-4">
                 <h2 className="text-base font-semibold text-[#010a19]">Historique de {selectedGroup.tenantName}</h2>
                 <p className="mt-1 text-sm text-gray-500">
@@ -778,15 +758,15 @@ export default function PaymentManagementPanel({
                 data={selectedPayments}
                 columns={[
                   {
-                    header: "Echeance",
-                    render: (payment) => <span className="text-gray-600">{payment.dueDate}</span>
+                    header: "Échéance",
+                    render: (payment) => <span className="text-gray-600">{frenchDate(payment.dueDate)}</span>
                   },
                   {
                     header: "Type",
                     render: (payment) => <span className="text-gray-600">{PAYMENT_KIND_LABELS[payment.paymentKind] ?? payment.paymentKind}</span>
                   },
                   {
-                    header: "Periode",
+                    header: "Période",
                     render: (payment) => (
                       <span className="text-gray-500 text-xs">
                         {payment.chargePeriod ? (
@@ -801,6 +781,7 @@ export default function PaymentManagementPanel({
                   },
                   {
                     header: "Montant",
+                    className: "text-right",
                     render: (payment) => (
                       <span className="font-semibold text-[#010a19]">
                         {payment.amount.toLocaleString("fr-FR")} {payment.currencyCode}
@@ -810,9 +791,7 @@ export default function PaymentManagementPanel({
                   {
                     header: "Statut",
                     render: (payment) => (
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[payment.status] ?? "bg-gray-100 text-gray-500"}`}>
-                        {STATUS_LABELS[payment.status] ?? payment.status}
-                      </span>
+                      <StatusBadge tone={payment.status === "paid" ? "positive" : payment.status === "pending" ? "pending" : payment.status === "overdue" ? "negative" : "neutral"}>{STATUS_LABELS[payment.status] ?? payment.status}</StatusBadge>
                     )
                   },
                   {
@@ -831,16 +810,17 @@ export default function PaymentManagementPanel({
                   },
                   {
                     header: "Actions",
+                    className: "text-right",
                     render: (payment) => (
                       <>
                         {(payment.status === "pending" || payment.status === "overdue") && (
-                          <button
+                          <PendingButton pending={!fxPrompt && markingPaid === payment.id}
                             onClick={() => handleMarkPaid(payment.id)}
                             disabled={sideOperationBusy}
                             className="text-[#0063fe] hover:underline text-sm font-medium disabled:opacity-60"
                           >
                             Marquer payé
-                          </button>
+                          </PendingButton>
                         )}
                       </>
                     )
@@ -852,12 +832,10 @@ export default function PaymentManagementPanel({
                       <span className="text-xs font-semibold text-[#0063fe] bg-blue-50 px-2 py-0.5 rounded-full">
                         {PAYMENT_KIND_LABELS[payment.paymentKind] ?? payment.paymentKind}
                       </span>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[payment.status] ?? "bg-gray-100 text-gray-500"}`}>
-                        {STATUS_LABELS[payment.status] ?? payment.status}
-                      </span>
+                      <StatusBadge tone={payment.status === "paid" ? "positive" : payment.status === "pending" ? "pending" : payment.status === "overdue" ? "negative" : "neutral"}>{STATUS_LABELS[payment.status] ?? payment.status}</StatusBadge>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
-                      <div>Échéance: {payment.dueDate}</div>
+                      <div>Échéance: {frenchDate(payment.dueDate)}</div>
                       <div className="text-right">Période: {payment.chargePeriod || "Manuel"}</div>
                     </div>
                     {payment.note && (
@@ -868,13 +846,13 @@ export default function PaymentManagementPanel({
                     <div className="flex justify-between items-center pt-2 border-t border-slate-100">
                       <div className="min-h-[44px] flex items-center">
                         {(payment.status === "pending" || payment.status === "overdue") && (
-                          <button
+                          <PendingButton pending={!fxPrompt && markingPaid === payment.id}
                             onClick={() => handleMarkPaid(payment.id)}
                             disabled={sideOperationBusy}
                             className="text-[#0063fe] hover:underline text-sm font-semibold disabled:opacity-60"
                           >
                             Marquer payé
-                          </button>
+                          </PendingButton>
                         )}
                       </div>
                       <span className="font-bold text-[#010a19]">

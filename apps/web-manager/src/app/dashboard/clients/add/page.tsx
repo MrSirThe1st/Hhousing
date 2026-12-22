@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import OwnerClientCreatePanel from "../../../../components/owner-client-create-panel";
 import { Permission } from "@hhousing/api-contracts";
@@ -21,10 +22,10 @@ export default async function AddOwnerPage(): Promise<React.ReactElement> {
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page workspace-form space-y-6">
       <div>
-        <Link href="/dashboard/clients" className="inline-block text-sm font-medium text-[#0063fe] hover:underline">
-          ← Retour aux owners
+        <Link href="/dashboard/clients" className="hh-btn hh-btn-ghost hh-btn-back">
+          <UiIcon name="arrow-left" /> Retour aux owners
         </Link>
       </div>
 

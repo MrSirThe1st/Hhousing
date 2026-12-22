@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "./ui-icon";
 import React, { useState } from "react";
 import Link from "next/link";
 import type { SidebarAccess } from "./sidebar";
@@ -79,7 +80,7 @@ export default function FloatingActionButton({ access }: FloatingActionButtonPro
               href={act.href}
               onClick={() => setIsOpen(false)}
               className={`flex h-11 w-11 items-center justify-center rounded-full text-white shadow-lg active:scale-95 transition-transform ${act.color}`}
-              aria-label={`Ajouter un ${act.label}`}
+              aria-label={`Ajouter un ${act.label}`} title={`Ajouter un ${act.label}`}
             >
               {act.icon}
             </Link>
@@ -95,11 +96,9 @@ export default function FloatingActionButton({ access }: FloatingActionButtonPro
           isOpen ? "bg-slate-800 rotate-45" : "bg-[#0063fe]"
         }`}
         aria-expanded={isOpen}
-        aria-label="Actions rapides mobile"
+        aria-label="Actions rapides mobile" title="Actions rapides mobile"
       >
-        <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
+        <UiIcon name="plus" className="size-6" />
       </button>
     </div>
   );

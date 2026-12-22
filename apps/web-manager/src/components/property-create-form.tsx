@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import FileUpload from "./file-upload";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,7 +12,6 @@ import { postWithAuth } from "../lib/api-client";
 import { AMENITY_OPTIONS, FEATURE_OPTIONS, propertyUseClassLabel } from "./property-form-options";
 import type { PropertyFormState } from "./property-management.types";
 import MixedUseUnitGroupsForm, { FloorPicker } from "./mixed-use-unit-groups-form";
-import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import CitySelect from "./city-select";
 import {
@@ -21,7 +23,7 @@ import {
   toCreatePropertyUnitGroups,
   validateMixedUseGroups
 } from "../lib/mixed-use-unit-groups";
-import WizardIcon from "./property-wizard-icon";
+import UiIcon from "./ui-icon";
 import posthog from "posthog-js";
 
 type WizardStep = "type" | "where" | "owner" | "rent" | "confirm";
@@ -70,10 +72,10 @@ const propertyTypes = [
   { id: "mixed_use", icon: "store", title: "Immeuble mixte", description: "Des logements et des locaux commerciaux avec des loyers distincts." }
 ] as const;
 
-function PropertyFieldLabel({ icon, label }: { icon: React.ComponentProps<typeof WizardIcon>["name"]; label: string }): React.ReactElement {
+function PropertyFieldLabel({ icon, label }: { icon: React.ComponentProps<typeof UiIcon>["name"]; label: string }): React.ReactElement {
   return (
     <span className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
-      <WizardIcon name={icon} className="size-4 text-slate-500" />
+      <UiIcon name={icon} className="size-4 text-slate-500" />
       <span>{label}</span>
     </span>
   );
@@ -347,7 +349,7 @@ export default function PropertyCreateForm({
           })
     };
 
-    const result = await postWithAuth<CreatePropertyOutput>("/api/properties", payload);
+    const result = await postWithAuth<CreatePropertyOutput>("/api/properties", payload).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -440,13 +442,13 @@ export default function PropertyCreateForm({
   ].filter(Boolean).join(" · ") || "Aucun (peut attendre)";
 
   return (
-    <div className="@container mx-auto max-w-[1280px] p-4 sm:p-8">
+    <div className="workspace-page workspace-workflow">
       <div className="mb-6">
         <Link
           href={fromOnboarding ? "/onboarding" : "/dashboard/properties"}
-          className="mb-4 inline-block text-sm text-[#0063fe] hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back mb-4"
         >
-          {fromOnboarding ? "← Retour à la configuration" : "← Retour à mes biens"}
+          <UiIcon name="arrow-left" /> {fromOnboarding ? "Retour à la configuration" : "Retour à mes biens"}
         </Link>
         <h1 className="text-2xl font-semibold text-[#010a19]">
           {fromOnboarding ? "Premier bien" : "Ajouter un bien"}
@@ -468,7 +470,7 @@ export default function PropertyCreateForm({
         ) : null}
       </div>
 
-      <div className="grid items-start gap-6 @min-[880px]:grid-cols-[minmax(0,2.2fr)_minmax(280px,1fr)]">
+      <div className="workspace-columns [--main-share:2.2fr]">
       <div className="min-w-0 space-y-5">
         <ol aria-label="Étapes" className="flex">
           {wizardSteps.map(({ id, label }, index) => (
@@ -477,7 +479,7 @@ export default function PropertyCreateForm({
               {index > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${index <= stepIndex ? "bg-[#0063fe]" : "bg-slate-200"}`} />}
               <span className={`relative z-10 grid size-8 place-items-center rounded-full text-sm font-semibold ring-4 ring-slate-50 ${step === id
                 ? "bg-[#0063fe] text-white" : index < stepIndex ? "bg-blue-100 text-[#0063fe]" : "border bg-white text-slate-500 border-slate-200"}`}>
-                {index < stepIndex ? <WizardIcon name="check" /> : index + 1}
+                {index < stepIndex ? <UiIcon name="check" /> : index + 1}
               </span>
               <span className={`sr-only text-xs @min-[520px]:not-sr-only ${step === id ? "font-semibold text-[#0063fe]" : "text-slate-600"}`}>{label}</span>
             </li>
@@ -504,14 +506,14 @@ export default function PropertyCreateForm({
                   className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition ${selected
                     ? "border-[#0063fe] bg-[#0063fe]/5 ring-1 ring-[#0063fe]" : "border-gray-200 hover:border-blue-300 hover:bg-slate-50"}`}>
                   <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${selected ? "bg-[#0063fe] text-white" : "bg-slate-100 text-slate-600"}`}>
-                    <WizardIcon name={icon} className="size-5" />
+                    <UiIcon name={icon} className="size-5" />
                   </span>
                   <span className="flex-1">
                     <span className="font-semibold text-[#010a19]">{title}</span>
                     <span className="mt-1 block text-sm text-slate-600">{description}</span>
                   </span>
                   <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${selected ? "border-[#0063fe] bg-[#0063fe] text-white" : "border-slate-300"}`}>
-                    {selected && <WizardIcon name="check" />}
+                    {selected && <UiIcon name="check" />}
                   </span>
                 </button>
               );
@@ -964,17 +966,16 @@ export default function PropertyCreateForm({
             ) : null}
 
             <div className="space-y-3 rounded-lg border border-dashed border-gray-300 px-4 py-3">
-              <p className="text-sm font-medium text-[#010a19]">Photos (optionnel — peut attendre)</p>
-              <label className="block">
+              <p className="text-sm font-medium text-[#010a19]">Photos (facultatives)</p>
+              <div className="block">
                 <PropertyFieldLabel icon="image" label="Photos du bien" />
-                <input
-                  type="file"
+                <FileUpload
+                  label="Photos du bien" selection={photos} preview
                   accept="image/*"
                   multiple
                   onChange={(event) => setPhotos(Array.from(event.target.files ?? []))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                 />
-              </label>
+              </div>
               {photos.length > 0 ? (
                 <p className="text-sm text-slate-500">
                   {photos.length} photo{photos.length > 1 ? "s" : ""} sélectionnée{photos.length > 1 ? "s" : ""}.
@@ -999,39 +1000,39 @@ export default function PropertyCreateForm({
               type="button"
               onClick={goBack}
               disabled={propertyBusy}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              className="hh-btn hh-btn-outline"
             >
-              <WizardIcon name="arrow-left" className="mr-1 inline size-4" /> Retour
+              <UiIcon name="arrow-left" /> Retour
             </button>
           ) : (
             <span />
           )}
           {step === "confirm" ? (
-            <button
+            <PendingButton pending={propertyBusy}
               type="button"
               onClick={() => void handleConfirm()}
               disabled={propertyBusy}
-              className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              Créer le bien
-            </button>
+              <UiIcon name="plus" /> Créer le bien
+            </PendingButton>
           ) : (
             <button
               type="button"
               onClick={goNext}
               disabled={propertyBusy}
-              className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              Continuer <WizardIcon name="arrow-right" className="ml-1 inline size-4" />
+              Continuer  <UiIcon name="arrow-right" />
             </button>
           )}
         </div>
       </div>
 
-      <aside className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 text-sm shadow-sm [overflow-wrap:anywhere] @min-[880px]:sticky @min-[880px]:top-20">
+      <aside className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 text-sm shadow-sm [overflow-wrap:anywhere] workspace-summary">
         <h2 className="text-base font-semibold text-[#010a19]">Aperçu du bien</h2>
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <WizardIcon name={selectedType.icon} className="size-6 shrink-0 text-[#0063fe]" />
+          <UiIcon name={selectedType.icon} className="size-6 shrink-0 text-[#0063fe]" />
           <div>
             {propertyForm.name.trim() && <p className="text-lg font-semibold">{propertyForm.name}</p>}
             <p className="font-medium text-[#0063fe]">{typeLabel}</p>
@@ -1058,11 +1059,6 @@ export default function PropertyCreateForm({
         </div>
       </aside>
       </div>
-      {propertyBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,0 +1,78 @@
+/* Buttons and action links share the same box without changing their semantics. */
+.hh-btn {
+  --action-color: var(--brand-primary, var(--color-primary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.625rem;
+  max-width: 100%;
+  padding: .5625rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+  vertical-align: middle;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+
+.hh-btn-primary {
+  background-color: var(--action-color);
+  color: white;
+}
+.hh-btn-primary:hover:not(:disabled, [aria-disabled=true]) { background-color: color-mix(in srgb, var(--action-color) 83%, black); }
+.hh-btn-admin { --action-color: var(--color-brand-night); }
+.dark .hh-btn-admin { --action-color: white; color: var(--color-brand-night); }
+.hh-btn-success { --action-color: var(--color-emerald-700); }
+.hh-btn-danger { --action-color: var(--color-red-600); }
+.hh-btn-secondary { background-color: var(--color-slate-100); color: var(--color-slate-800); }
+.hh-btn-outline { border-color: var(--color-slate-300); background-color: var(--color-white); color: var(--color-slate-700); }
+.hh-btn-ghost { color: var(--action-color); background-color: transparent; }
+.hh-btn-outline:hover:not(:disabled, [aria-disabled=true]), .hh-btn-ghost:hover:not(:disabled, [aria-disabled=true]) { background-color: var(--color-slate-100); }
+.hh-btn-secondary:hover:not(:disabled, [aria-disabled=true]) { background-color: var(--color-slate-200); }
+.dark :is(.hh-btn-outline,.hh-btn-secondary) { color: var(--color-slate-100); background-color: var(--color-slate-800); border-color: var(--color-slate-600); }
+.dark :is(.hh-btn-outline,.hh-btn-secondary,.hh-btn-ghost):hover:not(:disabled, [aria-disabled=true]) { background-color: var(--color-slate-700); }
+.hh-btn-muted { color: var(--color-slate-600); }
+.dark .hh-btn-muted { color: var(--color-slate-300); }
+.hh-btn-destructive { color: var(--color-red-600); }
+.hh-btn-destructive:hover:not(:disabled, [aria-disabled=true]) { color: var(--color-red-700); background-color: var(--color-red-50); }
+.dark .hh-btn-destructive { color: var(--color-red-400); }
+.hh-btn-sm { min-height: 2rem; padding: .3125rem .625rem; font-size: .8125rem; gap: .375rem; }
+.hh-btn-icon { min-height: 2.25rem; width: 2.25rem; padding: 0; }
+.hh-btn-back { min-height: 2rem; padding: .25rem 0; font-weight: 500; }
+.hh-btn > svg, .hh-menu-item > svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.hh-btn > [role=status] { margin: 0; }
+.hh-btn:focus-visible, .hh-menu-item:focus-visible, .hh-fields button[aria-label]:focus-visible {
+  outline: 2px solid var(--brand-primary, var(--color-primary));
+  outline-offset: 2px;
+}
+.hh-btn:is(:disabled, [aria-disabled=true]), .hh-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+.hh-btn[aria-busy=true] { cursor: progress; }
+.hh-menu-item { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; }
+.hh-menu-item:focus-visible { outline-offset: -2px; }
+.hh-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; }
+.workspace-heading > .flex:has(> .hh-btn) { flex-wrap: wrap; align-items: center; gap: .75rem; }
+@media (pointer: coarse) {
+  .hh-btn-icon { width: 2.75rem; min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hh-btn { transition: none; }
+}
+
+/* Keep the label and the icon footprint fixed through the pending state. */
+.hh-pending-button { position: relative; }
+.hh-pending-button:not(:has(> svg)) { padding-inline: 1.625rem; }
+.hh-pending-button .hh-action-spinner { position: absolute; left: .375rem; top: calc(50% - .5rem); }
+.hh-pending-button:has(> svg) .hh-action-spinner { position: static; }
+.hh-pending-button[aria-busy=true] > svg { display: none; }
+.hh-pending-button[aria-busy=true] { cursor: progress; opacity: 1; }
+.dark .hh-skeleton :is(.bg-slate-100,.bg-slate-200) { background-color: var(--color-slate-700); }
+@media (prefers-reduced-motion: no-preference) {
+  .hh-action-spinner, .hh-compact-wait { animation: hh-feedback 150ms step-end; }
+  @keyframes hh-feedback { from { opacity: 0; } to { opacity: 1; } }
+}

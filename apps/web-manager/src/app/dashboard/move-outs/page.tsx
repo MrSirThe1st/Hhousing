@@ -17,15 +17,15 @@ export default async function MoveOutsPage(): Promise<React.ReactElement> {
   const moveOuts = await repository.listMoveOutsByOrganization(session.organizationId);
 
   return (
-    <div id="move-outs-container" className="p-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
+    <div id="move-outs-container" className="workspace-page">
+      <div className="workspace-heading mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-[#010a19]">Fin de location</h1>
           <p className="mt-1 text-sm text-gray-500">Suivez tous les dossiers de départ en cours et clôturés.</p>
         </div>
         <Link
           href="/dashboard/leases"
-          className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="hh-btn hh-btn-outline"
         >
           Voir les baux
         </Link>

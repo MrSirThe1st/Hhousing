@@ -42,7 +42,7 @@ export default async function OwnerPortalDashboardPage(): Promise<React.ReactEle
     .sort((left, right) => right.amount - left.amount);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
           Vue générale
@@ -54,22 +54,22 @@ export default async function OwnerPortalDashboardPage(): Promise<React.ReactEle
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Biens</p>
           <p className="mt-2 text-2xl font-semibold">{view.propertyCount}</p>
           <p className="mt-1.5 text-sm text-slate-600">{view.unitCount} unité(s) suivie(s)</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Occupation</p>
           <p className="mt-2 text-2xl font-semibold">{formatPercent(occupancyRate)}</p>
           <p className="mt-1.5 text-sm text-slate-600">{view.occupiedUnitCount} unité(s) occupée(s)</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Encaisse</p>
           <div className="mt-2"><CurrencyTotalStack totals={view.paidTotals} /></div>
           <p className="mt-1.5 text-sm text-slate-600">Encaissements (grand livre)</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">À suivre</p>
           <div className="mt-2"><CurrencyTotalStack totals={addCurrencyTotals(view.pendingTotals, view.overdueTotals)} /></div>
           <p className="mt-1.5 text-sm text-slate-600">En attente + en retard (ops, hors total d&apos;encaissement)</p>
@@ -100,16 +100,16 @@ export default async function OwnerPortalDashboardPage(): Promise<React.ReactEle
         </p>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">Accès rapide</h2>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
-          <Link href="/owner-portal/dashboard/properties" className="rounded-lg border border-slate-200 px-4 py-4">
+          <Link href="/owner-portal/dashboard/properties" className="hh-card-link border border-slate-200 dark:border-slate-700">
             <p className="text-sm font-semibold">Biens</p>
           </Link>
-          <Link href="/owner-portal/dashboard/payments" className="rounded-lg border border-slate-200 px-4 py-4">
+          <Link href="/owner-portal/dashboard/payments" className="hh-card-link border border-slate-200 dark:border-slate-700">
             <p className="text-sm font-semibold">Paiements</p>
           </Link>
-          <Link href="/owner-portal/dashboard/reports" className="rounded-lg border border-slate-200 px-4 py-4">
+          <Link href="/owner-portal/dashboard/reports" className="hh-card-link border border-slate-200 dark:border-slate-700">
             <p className="text-sm font-semibold">Rapports</p>
           </Link>
         </div>

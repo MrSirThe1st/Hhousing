@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import "./form-controls.css";
+import "./actions.css";
+import "./presentation.css";
 import { AuthProvider } from "../contexts/auth-context";
 import { BookDemoProvider } from "../contexts/book-demo-context";
 import { BrandProvider } from "../contexts/brand-context";
@@ -55,7 +58,7 @@ export default async function RootLayout({
           <link rel="icon" href={brand.faviconUrl} />
         ) : null}
       </head>
-      <body className="bg-gray-50 text-foreground antialiased dark:bg-[#0a1120] dark:text-slate-100" suppressHydrationWarning>
+      <body style={{ ["--brand-primary" as string]: brand.isHarakaDirect ? "var(--color-primary)" : brand.primaryColor }} className="bg-gray-50 text-foreground antialiased dark:bg-[#0a1120] dark:text-slate-100" suppressHydrationWarning>
         <BrandProvider brand={brand}>
           <ThemeProvider>
             <AuthProvider>

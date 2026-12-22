@@ -1,3 +1,6 @@
+import { frenchDate } from "@/lib/display-date";
+import StatusBadge from "@/components/status-badge";
+import EmptyState from "@/components/empty-state";
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
 import { loadOwnerPortfolio } from "@/lib/owner-portal/owner-portfolio";
 import { buildOwnerPortfolioView } from "@/lib/owner-portal/owner-portfolio-view";
@@ -15,6 +18,7 @@ function formatStatus(status: string): string {
   if (status === "paid") return "Payé";
   if (status === "pending") return "En attente";
   if (status === "overdue") return "En retard";
+  if (status === "cancelled") return "Annulé";
   return status;
 }
 
@@ -38,40 +42,47 @@ export default async function OwnerPortalPaymentsPage(): Promise<React.ReactElem
       </div>
 
       <section className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Encaissé (grand livre)</p>
           <div className="mt-2"><CurrencyTotalStack totals={view.paidTotals} /></div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">En attente (ops)</p>
           <div className="mt-2"><CurrencyTotalStack totals={view.pendingTotals} /></div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-5">
+        <div className="hh-card hh-kpi">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">En retard (ops)</p>
           <div className="mt-2"><CurrencyTotalStack totals={view.overdueTotals} /></div>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <section className="hh-table-frame overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <table className="hh-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Bien</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Locataire</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Échéance</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Montant</th>
+                <th className="hh-number px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Montant</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Statut</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {view.paymentRows.length === 0 && (
+                <tr><td colSpan={5}><EmptyState title="Aucun paiement pour le moment" /></td></tr>
+              )}
               {view.paymentRows.map((row) => (
                 <tr key={row.payment.id}>
                   <td className="px-5 py-4">{row.propertyName}</td>
                   <td className="px-5 py-4">{row.lease?.tenantFullName ?? "Locataire non résolu"}</td>
-                  <td className="px-5 py-4">{row.payment.dueDate}</td>
-                  <td className="px-5 py-4">{formatCurrency(row.payment.amount, row.payment.currencyCode)}</td>
-                  <td className="px-5 py-4">{formatStatus(row.payment.status)}</td>
+                  <td className="px-5 py-4">{frenchDate(row.payment.dueDate)}</td>
+                  <td className="hh-number px-5 py-4">{formatCurrency(row.payment.amount, row.payment.currencyCode)}</td>
+                  <td className="px-5 py-4">
+                    <StatusBadge tone={row.payment.status === "paid" ? "positive" : row.payment.status === "pending" ? "pending" : row.payment.status === "overdue" ? "negative" : "neutral"}>
+                      {formatStatus(row.payment.status)}
+                    </StatusBadge>
+                  </td>
                 </tr>
               ))}
             </tbody>

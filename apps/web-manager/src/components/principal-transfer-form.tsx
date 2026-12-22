@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -56,13 +57,13 @@ export default function PrincipalTransferForm({
             </option>
           ))}
         </select>
-        <button
+        <PendingButton pending={pending}
           type="submit"
           disabled={pending || !userId}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+          className="hh-btn hh-btn-primary"
         >
           Transférer
-        </button>
+        </PendingButton>
       </div>
       {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
     </form>

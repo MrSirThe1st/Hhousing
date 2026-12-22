@@ -1,3 +1,7 @@
+import EmptyState from "@/components/empty-state";
+import { frenchDate } from "@/lib/display-date";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "@/components/date-input";
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
 import { loadOwnerFinancialReport } from "@/lib/owner-portal/load-owner-financial-report";
 import { normalizeFinanceFilters, formatCurrencySummary, buildFinanceQueryString } from "@/lib/finance-reporting";
@@ -43,7 +47,7 @@ export default async function OwnerPortalReportsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="workspace-heading">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
             Relevé propriétaire
@@ -56,14 +60,14 @@ export default async function OwnerPortalReportsPage({
         <div className="flex flex-wrap gap-2">
           <a
             href={`/api/owner-portal/reports/export?${query}`}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white"
+            className="hh-btn hh-btn-primary"
           >
-            Exporter CSV
+            <UiIcon name="download" /> Exporter CSV
           </a>
           <Link
             href={`/owner-portal/reports/print?${query}`}
             target="_blank"
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold"
+            className="hh-btn hh-btn-outline"
           >
             Imprimer / PDF
           </Link>
@@ -73,31 +77,31 @@ export default async function OwnerPortalReportsPage({
       <form className="flex flex-wrap gap-3" method="get">
         <label className="text-sm">
           Du
-          <input className="ml-2 rounded border px-2 py-1" type="date" name="from" defaultValue={filters.from} />
+          <DateInput className="w-full" name="from" defaultValue={filters.from} />
         </label>
         <label className="text-sm">
           Au
-          <input className="ml-2 rounded border px-2 py-1" type="date" name="to" defaultValue={filters.to} />
+          <DateInput className="w-full" name="to" defaultValue={filters.to} />
         </label>
-        <button className="rounded-lg border px-3 py-1 text-sm" type="submit">Filtrer</button>
+        <button className="hh-btn hh-btn-outline" type="submit"><UiIcon name="filter" /> Filtrer</button>
       </form>
 
       <ReportingCurrencyConsolidated conversion={report.reportingConversion} />
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-xl border border-slate-200 bg-white p-5">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Encaissé</p>
           <div className="mt-2"><CurrencyTotalStack totals={report.statement.collected} /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-5">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Dépenses</p>
           <div className="mt-2"><CurrencyTotalStack totals={report.statement.expenses} /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-5">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Performance nette</p>
           <div className="mt-2"><CurrencyTotalStack totals={report.statement.performanceNet} /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-5">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Créances de clôture</p>
           <div className="mt-2"><CurrencyTotalStack totals={report.statement.receivable.closing} /></div>
         </article>
@@ -123,28 +127,31 @@ export default async function OwnerPortalReportsPage({
         </article>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <section className="hh-table-frame overflow-hidden">
         <div className="border-b px-6 py-5">
           <h2 className="text-lg font-semibold">Encaissements et change historique</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <table className="hh-table">
             <thead className="border-b bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-5 py-3">Date</th>
                 <th className="px-5 py-3">Bien</th>
                 <th className="px-5 py-3">Locataire</th>
-                <th className="px-5 py-3">Montant comptabilisé</th>
+                <th className="hh-number px-5 py-3">Montant comptabilisé</th>
                 <th className="px-5 py-3">Change historique</th>
               </tr>
             </thead>
             <tbody>
+              {report.revenueLedger.length === 0 && (
+                <tr><td colSpan={5}><EmptyState title="Aucun revenu sur cette période" /></td></tr>
+              )}
               {report.revenueLedger.map((row) => (
                 <tr key={row.paymentId} className="border-b">
-                  <td className="px-5 py-3">{row.paidDate}</td>
+                  <td className="px-5 py-3">{frenchDate(row.paidDate)}</td>
                   <td className="px-5 py-3">{row.propertyName}</td>
                   <td className="px-5 py-3">{row.tenantName}</td>
-                  <td className="px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
+                  <td className="hh-number px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
                   <td className="px-5 py-3">
                     {row.originalAmount !== null && row.originalCurrencyCode
                       ? `${row.originalAmount.toLocaleString("fr-FR")} ${row.originalCurrencyCode}`
@@ -164,27 +171,30 @@ export default async function OwnerPortalReportsPage({
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <section className="hh-table-frame overflow-hidden">
         <div className="border-b px-6 py-5">
           <h2 className="text-lg font-semibold">Dépenses</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <table className="hh-table">
             <thead className="border-b bg-slate-50 text-slate-500">
               <tr>
                 <th className="px-5 py-3">Date</th>
                 <th className="px-5 py-3">Libellé</th>
                 <th className="px-5 py-3">Bien</th>
-                <th className="px-5 py-3">Montant</th>
+                <th className="hh-number px-5 py-3">Montant</th>
               </tr>
             </thead>
             <tbody>
+              {report.expenseLedger.length === 0 && (
+                <tr><td colSpan={4}><EmptyState title="Aucune dépense sur cette période" /></td></tr>
+              )}
               {report.expenseLedger.map((row) => (
                 <tr key={row.expenseId} className="border-b">
-                  <td className="px-5 py-3">{row.expenseDate}</td>
+                  <td className="px-5 py-3">{frenchDate(row.expenseDate)}</td>
                   <td className="px-5 py-3">{row.title}</td>
                   <td className="px-5 py-3">{row.propertyName}</td>
-                  <td className="px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
+                  <td className="hh-number px-5 py-3">{row.amount.toLocaleString("fr-FR")} {row.currencyCode}</td>
                 </tr>
               ))}
             </tbody>

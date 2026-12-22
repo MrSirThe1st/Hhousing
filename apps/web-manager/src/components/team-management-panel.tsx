@@ -1,12 +1,14 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TeamFunctionCode, type TeamFunction } from "@hhousing/api-contracts";
 import type { OrganizationMembership, TeamMemberInvitation } from "@hhousing/domain";
 import { deleteWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import ActionToast from "./action-toast";
-import UniversalLoadingState from "./universal-loading-state";
 
 type TeamDashboardMember = OrganizationMembership & {
   displayName: string;
@@ -59,18 +61,6 @@ function countPermissions(teamFunction: TeamFunction): number {
 
 function isAdminFunction(teamFunction: TeamFunction): boolean {
   return teamFunction.functionCode === TeamFunctionCode.ADMIN;
-}
-
-function statusClasses(value: OrganizationMembership["status"]): string {
-  if (value === "active") {
-    return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100";
-  }
-
-  if (value === "inactive") {
-    return "bg-slate-100 text-slate-600 ring-1 ring-slate-200";
-  }
-
-  return "bg-amber-50 text-amber-700 ring-1 ring-amber-100";
 }
 
 function getMemberSubtitle(member: TeamDashboardMember): string {
@@ -235,7 +225,6 @@ export default function TeamManagementPanel({
   const configuringMember = configuringMemberId
     ? assignableMembers.find((member) => member.id === configuringMemberId) ?? null
     : null;
-  const isActionBusy = busyInvite || busyInvitationId !== null || busyMemberId !== null;
 
   async function handleInvite(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -372,8 +361,8 @@ export default function TeamManagementPanel({
           <p className="mt-1 text-sm text-slate-600">Vos informations et la structure de votre equipe.</p>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-sm">
+        <div className="hh-table-frame overflow-x-auto">
+          <table className="hh-table">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Nom</th>
@@ -397,9 +386,7 @@ export default function TeamManagementPanel({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses(member.status)}`}>
-                      {formatStatus(member.status)}
-                    </span>
+                    <StatusBadge tone={member.status === "active" ? "positive" : member.status === "inactive" ? "neutral" : "pending"}>{formatStatus(member.status)}</StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-slate-600">{member.email || "—"}</td>
                   <td className="px-4 py-3">
@@ -440,7 +427,7 @@ export default function TeamManagementPanel({
         tone="error"
         onDismiss={() => setError(null)}
       />
-      <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+      <div className="workspace-heading border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Gestion d'equipe</h1>
           <p className="mt-1 text-sm text-slate-600">Inviter, attribuer les roles et suivre l'acces des membres</p>
@@ -449,12 +436,9 @@ export default function TeamManagementPanel({
           type="button"
           onClick={() => setInviteModalOpen(true)}
           disabled={!inviteAuthority}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-50"
+          className="hh-btn hh-btn-primary"
         >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Inviter un membre
+          <UiIcon name="plus" /> Inviter un membre
         </button>
       </div>
 
@@ -475,20 +459,16 @@ export default function TeamManagementPanel({
         </div>
       </div>
 
-      <div className="border-b border-slate-200">
-        <div className="flex gap-6">
+      <div className="min-w-0">
+        <div className="hh-tabs">
           {[
-            { id: "roles" as const, label: "Roles et permissions" }
+            { id: "roles" as const, label: "Rôles et permissions" }
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`border-b-2 px-1 py-3 text-sm font-semibold transition ${
-                activeTab === tab.id
-                  ? "border-[#0063fe] text-slate-900"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
+              aria-pressed={activeTab === tab.id}
             >
               {tab.label}
             </button>
@@ -499,12 +479,8 @@ export default function TeamManagementPanel({
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <label className="relative block w-full max-w-xs">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
             <input
+              type="search" aria-label="Rechercher"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -571,8 +547,8 @@ export default function TeamManagementPanel({
                 </p>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                <table className="w-full text-sm">
+              <div className="hh-table-frame overflow-x-auto">
+                <table className="hh-table">
                   <thead className="border-b border-slate-200 bg-slate-50">
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Nom</th>
@@ -599,9 +575,7 @@ export default function TeamManagementPanel({
                           </div>
                         </td>
                         <td className="px-4 py-3 text-slate-600">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses(member.status)}`}>
-                            {formatStatus(member.status)}
-                          </span>
+                          <StatusBadge tone={member.status === "active" ? "positive" : member.status === "inactive" ? "neutral" : "pending"}>{formatStatus(member.status)}</StatusBadge>
                         </td>
                         <td className="px-4 py-3 text-slate-600">{member.email || "—"}</td>
                         <td className="px-4 py-3">
@@ -665,22 +639,22 @@ export default function TeamManagementPanel({
                           </span>
                           {inviteAuthority ? (
                             <>
-                              <button
+                              <PendingButton pending={invitationBusy} shared
                                 type="button"
                                 onClick={() => handleResend(invitation.id)}
                                 disabled={invitationBusy}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                                className="hh-btn hh-btn-outline hh-btn-sm"
                               >
-                                {invitationBusy ? "Envoi..." : "Renvoyer"}
-                              </button>
-                              <button
+                                Renvoyer
+                              </PendingButton>
+                              <PendingButton pending={invitationBusy} shared
                                 type="button"
                                 onClick={() => handleRevoke(invitation.id)}
                                 disabled={invitationBusy}
-                                className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                                className="hh-btn hh-btn-outline hh-btn-sm hh-btn-destructive"
                               >
                                 Annuler
-                              </button>
+                              </PendingButton>
                             </>
                           ) : null}
                         </div>
@@ -716,12 +690,10 @@ export default function TeamManagementPanel({
               <button
                 type="button"
                 onClick={() => setInviteModalOpen(false)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Fermer"
+                className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
+                aria-label="Fermer" title="Fermer"
               >
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <UiIcon name="x" />
               </button>
             </div>
 
@@ -750,17 +722,17 @@ export default function TeamManagementPanel({
                 <button
                   type="button"
                   onClick={() => setInviteModalOpen(false)}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="hh-btn hh-btn-outline"
                 >
                   Annuler
                 </button>
-                <button
+                <PendingButton pending={busyInvite}
                   type="submit"
                   disabled={!inviteAuthority || busyInvite || inviteEmail.trim().length === 0}
-                  className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="hh-btn hh-btn-primary"
                 >
-                  {busyInvite ? "Envoi..." : "Envoyer l'invitation"}
-                </button>
+                  Envoyer l'invitation
+                </PendingButton>
               </div>
             </form>
           </div>
@@ -787,12 +759,10 @@ export default function TeamManagementPanel({
               <button
                 type="button"
                 onClick={() => setConfiguringMemberId(null)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                aria-label="Fermer"
+                className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
+                aria-label="Fermer" title="Fermer"
               >
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <UiIcon name="x" />
               </button>
             </div>
 
@@ -830,29 +800,24 @@ export default function TeamManagementPanel({
                 <button
                   type="button"
                   onClick={() => setConfiguringMemberId(null)}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="hh-btn hh-btn-outline"
                 >
                   Annuler
                 </button>
-                <button
+                <PendingButton pending={busyMemberId === configuringMember.id}
                   type="button"
                   onClick={() => handleSaveFunctions(configuringMember.id)}
                   disabled={busyMemberId === configuringMember.id}
-                  className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="hh-btn hh-btn-primary"
                 >
-                  {busyMemberId === configuringMember.id ? "Sauvegarde..." : "Enregistrer"}
-                </button>
+                  Enregistrer
+                </PendingButton>
               </div>
             </div>
           </div>
         </div>
       ) : null}
 
-      {isActionBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

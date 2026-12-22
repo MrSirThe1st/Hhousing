@@ -1,6 +1,6 @@
 "use client";
 
-import WizardIcon from "./property-wizard-icon";
+import UiIcon from "./ui-icon";
 import { useEffect, useRef, useState } from "react";
 import { AMENITY_OPTIONS, FEATURE_OPTIONS } from "./property-form-options";
 import {
@@ -199,7 +199,7 @@ function GroupDrawer({ upper, initial, index, adding, onSave, onCancel }: {
             {isResidential ? (
               <>
                 <label className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Chambres (optionnel)</span>
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Chambres (facultatives)</span>
                   <input
                     type="number"
                     min="0"
@@ -211,7 +211,7 @@ function GroupDrawer({ upper, initial, index, adding, onSave, onCancel }: {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Salles de bain (optionnel)</span>
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Salles de bain (facultatives)</span>
                   <input
                     type="number"
                     min="0"
@@ -233,7 +233,7 @@ function GroupDrawer({ upper, initial, index, adding, onSave, onCancel }: {
                 onClick={() => setShowAmenities(value => !value)}
                 className="text-sm font-medium text-[#0063fe] hover:underline"
               >
-                {showAmenities ? "Masquer les équipements" : "Ajouter des équipements (optionnel)"}
+                {showAmenities ? "Masquer les équipements" : "Ajouter des équipements (facultatif)"}
               </button>
               {showAmenities ? (
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -277,8 +277,8 @@ function GroupDrawer({ upper, initial, index, adding, onSave, onCancel }: {
         <footer className="border-t border-slate-200 p-4">
           {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-3 text-sm font-medium">
-            <button type="button" onClick={onCancel} className="rounded-lg border border-gray-300 px-4 py-2.5 hover:bg-slate-50">Annuler</button>
-            <button type="button" onClick={save} className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-white hover:bg-[#0050d0]">Enregistrer</button>
+            <button type="button" onClick={onCancel} className="hh-btn hh-btn-outline">Annuler</button>
+            <button type="button" onClick={save} className="hh-btn hh-btn-primary">Enregistrer</button>
           </div>
         </footer>
       </div>
@@ -313,11 +313,11 @@ function MixedUseCategorySection({
     <section className="space-y-2">
       <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${useClass === "residential" ? "bg-blue-50" : "bg-slate-100"}`}>
         <h3 className="flex items-center gap-2 font-semibold text-[#010a19]">
-          <WizardIcon name={useClass === "residential" ? "building-2" : "store"} />{title}
+          <UiIcon name={useClass === "residential" ? "building-2" : "store"} />{title}
         </h3>
-        <button type="button" className="py-1 text-sm font-medium text-[#0063fe] hover:underline"
+        <button type="button" className="hh-btn hh-btn-ghost hh-btn-sm"
           onClick={() => setEditing({ ...createEmptyMixedUseGroup(useClass), floors: [useClass === "retail" || !upper ? 0 : 1] })}>
-          + Ajouter un groupe
+          <UiIcon name="plus" /> Ajouter un groupe
         </button>
       </div>
       {!groups.length && <p className="text-sm text-slate-600">{description}</p>}
@@ -350,10 +350,10 @@ function MixedUseCategorySection({
               </div>
             </details>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 font-medium">
-              <button type="button" onClick={() => setEditing(group)} className="py-1 text-[#0063fe] hover:underline">Modifier</button>
-              <button type="button" onClick={() => duplicate(group)} className="py-1 text-slate-600 hover:underline">Dupliquer</button>
+              <button type="button" onClick={() => setEditing(group)} className="hh-btn hh-btn-ghost hh-btn-sm"><UiIcon name="pencil" /> Modifier</button>
+              <button type="button" onClick={() => duplicate(group)} className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"><UiIcon name="copy" /> Dupliquer</button>
               <button type="button" onClick={() => onChange(groups.filter(item => item.id !== group.id))}
-                className="ml-auto py-1 text-red-700 hover:underline">Supprimer</button>
+                className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive ml-auto"><UiIcon name="trash-2" /> Supprimer</button>
             </div>
           </article>
         );

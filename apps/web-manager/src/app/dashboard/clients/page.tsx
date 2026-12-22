@@ -1,3 +1,5 @@
+import EmptyState from "@/components/empty-state";
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import ClientsSummaryTable, {
   type ClientSummary
@@ -9,14 +11,6 @@ import { requirePermission } from "../../../api/organizations/permissions";
 import { createTeamFunctionsRepo } from "../../api/shared";
 import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
 import { redirect } from "next/navigation";
-
-function PlusIcon(): React.ReactElement {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" aria-hidden="true">
-      <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export default async function ClientsPage(): Promise<React.ReactElement> {
   const { session, access } = await requireDashboardSectionAccess("operations");
@@ -103,9 +97,9 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
   }
 
   return (
-    <div id="clients-container" className="space-y-6 p-8">
+    <div id="clients-container" className="workspace-page space-y-6">
       {loadError ? <DashboardPageLoadError message={loadError} /> : null}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Propriétaires</h1>
@@ -118,10 +112,9 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard/clients/add"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+              className="hh-btn hh-btn-primary"
             >
-              <PlusIcon />
-              Ajouter un propriétaire
+              <UiIcon name="plus" /> Ajouter un propriétaire
             </Link>
           </div>
         ) : null}
@@ -150,23 +143,18 @@ export default async function ClientsPage(): Promise<React.ReactElement> {
       </div>
 
       {summaries.length === 0 && !loadError ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold text-[#010a19]">Aucun propriétaire tiers enregistré</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Créez votre premier propriétaire pour rattacher proprement ses biens et centraliser son suivi.
-          </p>
+        <EmptyState title="Aucun propriétaire tiers enregistré" description="Ajoutez un propriétaire pour lui rattacher ses biens.">
           {access.operationsWritable ? (
             <Link
               href="/dashboard/clients/add"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+              className="hh-btn hh-btn-primary mt-5"
             >
-              <PlusIcon />
-              Ajouter un propriétaire
+              <UiIcon name="plus" /> Ajouter un propriétaire
             </Link>
           ) : null}
-        </div>
+        </EmptyState>
       ) : summaries.length > 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="hh-table-frame">
           <div className="border-b border-slate-200 px-6 py-4">
             <div className="flex flex-col gap-1">
               <h2 className="text-lg font-semibold text-[#010a19]">Biens des propriétaires</h2>

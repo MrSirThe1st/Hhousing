@@ -1,5 +1,7 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,7 +39,7 @@ export default function ClientPropertyAssignmentPanel({
 
     const result = await patchWithAuth<Property>(`/api/properties/${selectedPropertyId}/client`, {
       clientId
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -50,7 +52,7 @@ export default function ClientPropertyAssignmentPanel({
   }
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="hh-card">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-[#010a19]">Affecter un bien à ce client</h2>
@@ -73,14 +75,14 @@ export default function ClientPropertyAssignmentPanel({
               </option>
             ))}
           </select>
-          <button
+          <PendingButton pending={busy}
             type="button"
             onClick={() => { void handleAssign(); }}
             disabled={busy || selectedPropertyId.length === 0 || assignableProperties.length === 0}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            {busy ? "Affectation..." : "Affecter"}
-          </button>
+            Affecter
+          </PendingButton>
         </div>
       </div>
 

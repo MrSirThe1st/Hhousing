@@ -1,3 +1,4 @@
+import EmptyState from "@/components/empty-state";
 import { getOwnerPortalSession } from "@/lib/owner-portal/server-session";
 import { loadOwnerPortfolio } from "@/lib/owner-portal/owner-portfolio";
 import { buildOwnerPortfolioView } from "@/lib/owner-portal/owner-portfolio-view";
@@ -23,16 +24,16 @@ export default async function OwnerPortalPropertiesPage(): Promise<React.ReactEl
         </p>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-table-frame overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
+          <table className="hh-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
               <tr>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Bien</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Logements</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Baux actifs</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Encaisse</th>
-                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Dépenses</th>
+                <th className="hh-number px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Logements</th>
+                <th className="hh-number px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Baux actifs</th>
+                <th className="hh-number px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Encaisse</th>
+                <th className="hh-number px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Dépenses</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">Performance</th>
                 <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide">À suivre (ops)</th>
               </tr>
@@ -41,17 +42,17 @@ export default async function OwnerPortalPropertiesPage(): Promise<React.ReactEl
               {view.propertyRows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-8 text-center text-sm text-slate-500">
-                    Aucun bien dans votre périmètre pour le moment
+                    <EmptyState title="Aucun bien dans votre périmètre" />
                   </td>
                 </tr>
               ) : (
                 view.propertyRows.map((row) => (
                   <tr key={row.property.id}>
                     <td className="px-5 py-4 font-semibold">{row.property.name}</td>
-                    <td className="px-5 py-4">{row.occupiedUnits}/{row.units.length} occupée(s)</td>
-                    <td className="px-5 py-4">{row.activeLeases}</td>
-                    <td className="px-5 py-4">{formatCurrencySummary(row.paidTotals)}</td>
-                    <td className="px-5 py-4">{formatCurrencySummary(row.expenseTotals)}</td>
+                    <td className="hh-number px-5 py-4">{row.occupiedUnits}/{row.units.length} occupée(s)</td>
+                    <td className="hh-number px-5 py-4">{row.activeLeases}</td>
+                    <td className="hh-number px-5 py-4">{formatCurrencySummary(row.paidTotals)}</td>
+                    <td className="hh-number px-5 py-4">{formatCurrencySummary(row.expenseTotals)}</td>
                     <td className="px-5 py-4">{formatCurrencySummary(row.performanceTotals)}</td>
                     <td className="px-5 py-4">{formatCurrencySummary(row.pendingTotals)}</td>
                   </tr>

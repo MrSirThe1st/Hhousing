@@ -1,9 +1,5 @@
-import UniversalLoadingState from "../../../../components/universal-loading-state";
+import TableSkeleton from "@/components/table-skeleton";
 
-export default function AddTenantLoading(): React.ReactElement {
-  return (
-    <div className="p-8">
-      <UniversalLoadingState size="compact" />
-    </div>
-  );
+export default function Loading() {
+  return <TableSkeleton layout="form" />;
 }

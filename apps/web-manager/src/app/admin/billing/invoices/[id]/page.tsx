@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createPlatformBillingRepositoryFromEnv } from "@hhousing/data-access";
@@ -31,9 +32,9 @@ export default async function AdminBillingInvoiceDetailPage({
       <div>
         <Link
           href="/admin/billing/invoices"
-          className="text-sm text-slate-500 hover:underline dark:text-slate-400"
+          className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted"
         >
-          ← Factures
+          <UiIcon name="arrow-left" /> Factures
         </Link>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -54,7 +55,7 @@ export default async function AdminBillingInvoiceDetailPage({
         </div>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="text-xs text-slate-500">Montant</dt>

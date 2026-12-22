@@ -76,17 +76,17 @@ export default async function DashboardBillingInvoicesPage({
         })}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <div className="hh-table-frame overflow-hidden">
         {filtered.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">Aucune facture dans cette vue.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+            <table className="hh-table">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
                 <tr>
                   <th className="px-5 py-3 font-medium">Facture</th>
                   <th className="px-5 py-3 font-medium">Période</th>
-                  <th className="px-5 py-3 font-medium">Montant</th>
+                  <th className="hh-number px-5 py-3 font-medium">Montant</th>
                   <th className="px-5 py-3 font-medium">Échéance</th>
                   <th className="px-5 py-3 font-medium">Statut</th>
                 </tr>
@@ -107,7 +107,7 @@ export default async function DashboardBillingInvoicesPage({
                       <td className="px-5 py-3 capitalize text-slate-600 dark:text-slate-300">
                         {formatBillingPeriod(invoice.period)}
                       </td>
-                      <td className="px-5 py-3 text-[#010a19] dark:text-white">
+                      <td className="hh-number px-5 py-3 text-[#010a19] dark:text-white">
                         {formatBillingMoney(invoice.amountDue, invoice.currencyCode)}
                       </td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-300">

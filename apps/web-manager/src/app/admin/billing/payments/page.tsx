@@ -61,7 +61,7 @@ export default async function AdminBillingPaymentsPage({
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <div className="hh-table-frame overflow-hidden">
         {invoices.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">
             {view === "pending"
@@ -70,18 +70,18 @@ export default async function AdminBillingPaymentsPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+            <table className="hh-table">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
                 <tr>
                   <th className="px-4 py-3 font-medium">Facture</th>
                   <th className="px-4 py-3 font-medium">Org</th>
-                  <th className="px-4 py-3 font-medium">Montant</th>
+                  <th className="hh-number px-4 py-3 font-medium">Montant</th>
                   <th className="px-4 py-3 font-medium">Méthode</th>
                   <th className="px-4 py-3 font-medium">
                     {view === "pending" ? "Signalé le" : "Payée le"}
                   </th>
                   <th className="px-4 py-3 font-medium">Statut</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
+                  <th className="hh-row-actions px-4 py-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -105,7 +105,7 @@ export default async function AdminBillingPaymentsPage({
                           {invoice.organizationName}
                         </Link>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hh-number px-4 py-3">
                         {formatBillingMoney(invoice.amountDue, invoice.currencyCode)}
                       </td>
                       <td className="px-4 py-3">{paymentMethodLabel(invoice.paymentMethod)}</td>
@@ -117,7 +117,7 @@ export default async function AdminBillingPaymentsPage({
                       <td className="px-4 py-3">
                         <BillingStatusBadge status={status} />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hh-row-actions px-4 py-3">
                         {invoice.status === "issued" ? (
                           <AdminInvoiceActions invoiceId={invoice.id} status={invoice.status} compact />
                         ) : (

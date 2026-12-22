@@ -1,0 +1,87 @@
+/* Shared by the workspace shells, filter bars and controls rendered in dialogs.
+   Lucide ChevronDown and Search paths (see public/lucide-LICENSE.txt). */
+.hh-fields, .hh-calendar, .hh-filter-input, .hh-combobox, .hh-upload, .hh-date {
+  --field-line: var(--color-slate-300);
+  --field-bg: var(--color-white);
+  --field-text: var(--color-slate-900);
+  --field-muted: var(--color-slate-500);
+  --field-accent: var(--brand-primary, var(--color-primary));
+}
+.dark :is(.hh-fields, .hh-calendar, .hh-filter-input, .hh-combobox, .hh-upload, .hh-date) {
+  --field-line: var(--color-slate-600);
+  --field-bg: var(--color-slate-900);
+  --field-text: var(--color-slate-100);
+  --field-muted: var(--color-slate-400);
+}
+
+:is(.hh-fields, .hh-calendar) :is(
+  input:not([type]), input:is([type=text],[type=number],[type=email],[type=password],[type=tel],[type=url],[type=search],[type=date],[type=month],[type=datetime-local]),
+  select, textarea
+):not(.hh-bare, .hidden, .sr-only, .h-0, [hidden]),
+.hh-filter-input, .hh-combobox, .hh-date input:not([hidden]), .hh-upload-trigger, .hh-phone {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  height: 2.625rem;
+  border: 1px solid var(--field-line);
+  border-radius: .5rem;
+  padding: .625rem .75rem;
+  background-color: var(--field-bg);
+  color: var(--field-text);
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  box-shadow: none;
+  &:is(textarea, select[multiple], select[size]:not([size="1"])) { height: auto; min-height: 5rem; }
+  &::placeholder { color: var(--field-muted); opacity: 1; }
+  &:is(:focus, :focus-within) {
+    outline: 2px solid transparent;
+    border-color: var(--field-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-accent) 16%, transparent);
+  }
+  &:is([aria-invalid="true"], :user-invalid) {
+    border-color: var(--color-red-500);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-red-500) 15%, transparent);
+  }
+  &:disabled { cursor: not-allowed; background-color: color-mix(in srgb, var(--field-muted) 10%, var(--field-bg)); }
+  &:is(select:not([multiple],[size]),select[size="1"],.hh-combobox) {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .75rem center;
+    background-size: 1rem;
+  }
+  &[type=search] {
+    padding-left: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+    background-position: left .75rem center;
+    background-size: 1rem;
+    background-repeat: no-repeat;
+  }
+  &.hh-phone { padding: 0; }
+  &.hh-phone:has([aria-invalid=true]) { border-color: var(--color-amber-400); }
+  &.hh-calendar-input { padding-right: 2.75rem; width: 100%; }
+  @media (max-width: 40rem) { font-size: 1rem; }
+  @media (forced-colors: active) { &:is(select) { appearance: auto; background-image: none; } }
+}
+
+.hh-fields label:not(:has(input:is([type=checkbox],[type=radio]))):is(.block, .hh-filter-label),
+.hh-fields label > span.block:first-child {
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.hh-fields label > span.block:first-child:not(:only-child, .sr-only) { margin-bottom: .375rem; }
+.hh-fields :is(.hh-hint, .hh-error, form p[role=alert]) { font-size: .8125rem; line-height: 1.25rem; }
+.hh-fields .hh-hint { color: var(--field-muted); }
+.hh-error { color: var(--color-red-600); }
+.dark .hh-error { color: var(--color-red-400); }
+.hh-combobox > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hh-upload-trigger { display: flex; align-items: center; justify-content: center; gap: .5rem; position: relative; }
+.hh-upload-trigger:has(:disabled) { opacity: .6; }
+.hh-upload-trigger input::file-selector-button { cursor: pointer; }
+.hh-calendar { color: var(--field-text); background: var(--field-bg); }
+
+.hh-date { color: var(--field-text); }

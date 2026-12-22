@@ -1,6 +1,6 @@
 "use client";
 
-import UniversalLoadingState from "./universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -61,17 +61,15 @@ export default function AdminGenerateInvoicesButton(): React.ReactElement {
           className="mt-1 block w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
         />
       </label>
-      <button
+      <PendingButton pending={busy}
         type="button"
-        disabled={busy}
         onClick={() => void onGenerate()}
-        className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+        className="hh-btn hh-btn-primary hh-btn-admin"
       >
-        {busy && <UniversalLoadingState size="button" className="mr-2" />}
-        {busy ? "Génération…" : "Générer les factures"}
-      </button>
+        Générer les factures
+      </PendingButton>
       {message ? <p className="text-sm text-emerald-600 sm:self-center">{message}</p> : null}
-      {error ? <p className="text-sm text-red-600 sm:self-center">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-red-600 sm:self-center">{error}</p> : null}
     </div>
   );
 }

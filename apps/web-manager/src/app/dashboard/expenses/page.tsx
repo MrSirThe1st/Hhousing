@@ -24,8 +24,8 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps):
   return (
     <>
       {!access.financesWritable && <ReadOnlyBanner />}
-      <div id="expenses-container" className="space-y-6 p-8">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div id="expenses-container" className="workspace-page space-y-6">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Dépenses</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -90,7 +90,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps):
       />
 
       <section>
-        <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <article className="hh-card">
           <h2 className="text-lg font-semibold text-[#010a19]">Par propriété</h2>
           <p className="mt-1 text-sm text-gray-500">Vue agrégée des dépenses sur le portefeuille courant.</p>
 
@@ -114,7 +114,7 @@ export default async function ExpensesPage({ searchParams }: ExpensesPageProps):
         </article>
       </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section className="hh-card">
         <h2 className="text-lg font-semibold text-[#010a19]">Journal des dépenses</h2>
         <p className="mt-1 text-sm text-gray-500">
           Chaque dépense reflète une sortie d’argent déjà engagée.

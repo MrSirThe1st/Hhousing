@@ -112,7 +112,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const includeFinanceQuickLinks = individualFeatures.financeReportsWidgets;
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       <div className="space-y-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">{header.title}</h1>
@@ -120,7 +120,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
 
         {allowTasksCalendar ? (
-          <div id="dashboard-tabs" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-[#0d1526]">
+          <div id="dashboard-tabs" className="hh-tabs">
             {(["overview", "tasks", "calendar"] as DashboardTab[]).map((tabId) => {
               const label = tabId === "overview" ? "Vue d'ensemble" : tabId === "tasks" ? "Tâches" : "Calendrier";
               const showBadge = tabId === "tasks" && taskBadgeCount > 0;
@@ -128,21 +128,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 <Link
                   key={tabId}
                   href={getTabHref(tabId)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-4 sm:py-2 sm:text-sm ${
-                    activeTab === tabId
-                      ? "bg-[#0063fe] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                  }`}
+                  aria-current={activeTab === tabId ? "page" : undefined}
                 >
                   {label}
                   {showBadge ? (
                     <span
-                      className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-                        activeTab === tabId
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      }`}
-                    >
+                      className="inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {taskBadgeCount}
                     </span>
                   ) : null}
@@ -199,7 +190,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="mt-6 flex justify-center gap-3">
               <Link
                 href="/onboarding"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+                className="hh-btn hh-btn-primary"
               >
                 Continuer la configuration
               </Link>

@@ -1,10 +1,11 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServiceProviderCategoryWithCount } from "@hhousing/data-access";
 import AdminAddCategoryDialog from "./admin-add-category-dialog";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface AdminServiceProviderCategoriesPageClientProps {
   categories: ServiceProviderCategoryWithCount[];
@@ -73,7 +74,7 @@ export default function AdminServiceProviderCategoriesPageClient({
         <p className="text-sm text-slate-500">{categories.length} catégorie(s)</p>
         <AdminAddCategoryDialog
           onCreated={() => router.refresh()}
-          buttonClassName="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+          buttonClassName="hh-btn hh-btn-primary hh-btn-admin"
         />
       </div>
 
@@ -83,13 +84,13 @@ export default function AdminServiceProviderCategoriesPageClient({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Catégorie</th>
-              <th className="px-4 py-3">Artisans</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="hh-number px-4 py-3">Artisans</th>
+              <th className="hh-row-actions px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -113,24 +114,23 @@ export default function AdminServiceProviderCategoriesPageClient({
                       <p className="font-medium text-[#010a19] dark:text-white">{category.name}</p>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                  <td className="hh-number px-4 py-3 text-slate-600 dark:text-slate-300">
                     {category.providerCount}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="hh-row-actions px-4 py-3 text-right">
                     {editingId === category.id ? (
                       <div className="flex justify-end gap-3">
-                        <button
+                        <PendingButton pending={pending} shared
                           type="button"
-                          disabled={pending}
                           onClick={() => void onSaveEdit(category.id)}
-                          className="text-xs font-medium text-emerald-600 hover:underline"
+                          className="hh-btn hh-btn-sm hh-btn-primary hh-btn-admin"
                         >
                           Enregistrer
-                        </button>
+                        </PendingButton>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="text-xs font-medium text-slate-500 hover:underline"
+                          className="hh-btn hh-btn-sm hh-btn-secondary"
                         >
                           Annuler
                         </button>
@@ -143,18 +143,17 @@ export default function AdminServiceProviderCategoriesPageClient({
                             setEditingId(category.id);
                             setEditName(category.name);
                           }}
-                          className="text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
+                          className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-muted"
                         >
-                          Modifier
+                          <UiIcon name="pencil" /> Modifier
                         </button>
-                        <button
+                        <PendingButton pending={pending} shared
                           type="button"
-                          disabled={pending}
                           onClick={() => void onDelete(category.id, category.providerCount)}
-                          className="text-xs font-medium text-red-600 hover:underline disabled:opacity-60"
+                          className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive"
                         >
-                          Supprimer
-                        </button>
+                          <UiIcon name="trash-2" /> Supprimer
+                        </PendingButton>
                       </div>
                     )}
                   </td>
@@ -165,11 +164,6 @@ export default function AdminServiceProviderCategoriesPageClient({
         </table>
       </div>
 
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

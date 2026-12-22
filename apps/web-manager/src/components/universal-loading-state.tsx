@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactElement } from "react";
+import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactElement } from "react";
 import { useOptionalBrand } from "../contexts/brand-context";
 
 type UniversalLoadingStateProps = {
@@ -52,7 +52,7 @@ export default function UniversalLoadingState({
   }
 
   return (
-    <div className={`flex items-center justify-center ${minHeightClassName} ${className}`.trim()} role="status" aria-live="polite">
+    <div className={`flex items-center justify-center ${size === "compact" ? "hh-compact-wait" : ""} ${minHeightClassName} ${className}`.trim()} role="status" aria-live="polite">
       <svg aria-hidden="true" width={dimension} height={dimension} viewBox="0 0 40 40"
         fill="currentColor" className="shrink-0 text-primary"
         style={{ color: brand && !brand.isHarakaDirect ? brand.primaryColor : undefined }}>
@@ -63,5 +63,31 @@ export default function UniversalLoadingState({
       </svg>
       {label}
     </div>
+  );
+}
+
+/** For controls sharing one pending flag, only the initiating button spins. */
+export function PendingButton({
+  pending, shared = false, disabled, className = "", children, onClick, ...props
+}: ComponentPropsWithoutRef<"button"> & { pending: boolean; shared?: boolean }) {
+  const [initiated, setInitiated] = useState(false);
+  useEffect(() => {
+    if (initiated && !pending) setInitiated(false);
+  }, [initiated, pending]);
+  const working = pending && (!shared || initiated);
+  return (
+    <button
+      {...props}
+      className={`${className} hh-pending-button`}
+      disabled={disabled || pending}
+      aria-busy={working || undefined}
+      onClick={event => {
+        if (shared) setInitiated(true);
+        onClick?.(event);
+      }}
+    >
+      {working && <UniversalLoadingState size="button" className="hh-action-spinner" />}
+      {children}
+    </button>
   );
 }

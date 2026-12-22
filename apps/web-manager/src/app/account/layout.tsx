@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "../../lib/supabase/server";
@@ -36,15 +37,15 @@ export default async function AccountLayout({
   });
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-950">
+    <main className="hh-fields min-h-screen bg-slate-50 text-slate-950">
       <PublicSiteNavbar />
-      <div className="mx-auto max-w-6xl px-6 py-10 lg:px-10">
+      <div className="workspace-page workspace-settings">
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Catalogue</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900">Mon compte</h1>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
+        <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
           <nav className="flex flex-row gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
             {NAV.map((item) => (
               <Link
@@ -57,9 +58,9 @@ export default async function AccountLayout({
             ))}
             <Link
               href="/marketplace"
-              className="whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-500 transition hover:text-[#0063FE]"
+              className="hh-btn hh-btn-ghost hh-btn-back"
             >
-              ← Retour au catalogue
+              <UiIcon name="arrow-left" /> Retour au catalogue
             </Link>
           </nav>
           <div>{children}</div>

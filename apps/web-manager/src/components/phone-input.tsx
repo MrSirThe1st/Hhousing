@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   formatDrcNationalDisplay,
   extractDrcNationalNumber,
@@ -37,6 +38,7 @@ export default function PhoneInput({
   hint = "9 chiffres après +243 (ex. 990 000 000)",
   autoComplete = "tel-national"
 }: PhoneInputProps): React.ReactElement {
+  const hintId = useId();
   const national = nationalFromStoredPhone(value);
   const display = formatDrcNationalDisplay(national);
   const complete = isCompleteDrcNational(national);
@@ -49,7 +51,7 @@ export default function PhoneInput({
   return (
     <div className={className}>
       <div
-        className={`flex overflow-hidden rounded-lg border bg-white transition focus-within:border-[#0063fe] focus-within:ring-2 focus-within:ring-[#0063fe]/15 ${
+        className={`hh-phone flex overflow-hidden rounded-lg border bg-white transition focus-within:border-[#0063fe] focus-within:ring-2 focus-within:ring-[#0063fe]/15 ${
           complete || national.length === 0
             ? "border-gray-300"
             : "border-amber-300"
@@ -62,6 +64,8 @@ export default function PhoneInput({
           id={id}
           name={name}
           type="tel"
+          aria-describedby={hint ? hintId : undefined}
+          aria-invalid={!complete && national.length > 0}
           inputMode="numeric"
           autoComplete={autoComplete}
           value={display}
@@ -70,7 +74,7 @@ export default function PhoneInput({
           required={required}
           placeholder="990 000 000"
           aria-label="Numéro de téléphone national"
-          className={`min-w-0 flex-1 border-0 bg-transparent px-3 py-2.5 text-sm text-[#010a19] outline-none placeholder:text-slate-400 ${inputClassName}`}
+          className={`hh-bare min-w-0 flex-1 border-0 bg-transparent px-3 py-2.5 text-sm text-[#010a19] outline-none placeholder:text-slate-400 ${inputClassName}`}
         />
         {complete ? (
           <span className="inline-flex items-center pr-3 text-emerald-600" aria-hidden="true">
@@ -80,7 +84,7 @@ export default function PhoneInput({
           </span>
         ) : null}
       </div>
-      {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
+      {hint ? <p id={hintId} className="hh-hint mt-1 text-xs text-gray-500">{hint}</p> : null}
     </div>
   );
 }

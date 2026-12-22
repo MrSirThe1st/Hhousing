@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
 import ContextualDocumentPanel from "./contextual-document-panel";
 import ContextualDocumentUploadForm from "./contextual-document-upload-form";
@@ -19,7 +20,7 @@ export default function OwnerDocumentsSectionClient({ ownerId }: OwnerDocumentsS
         attachmentId={ownerId}
         title="Documents du propriétaire"
         description="Ajoutez les pièces d'identité, mandats, contrats ou autres documents liés à ce propriétaire."
-        addButtonLabel="+ Ajouter un document"
+        addButtonLabel="Ajouter un document"
         defaultDocumentType="other"
         showAddButton={true}
         onAddButtonClick={() => setDocumentModalOpen(true)}
@@ -46,9 +47,9 @@ export default function OwnerDocumentsSectionClient({ ownerId }: OwnerDocumentsS
               <button
                 type="button"
                 onClick={() => setDocumentModalOpen(false)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                className="hh-btn hh-btn-outline"
               >
-                Fermer
+                <UiIcon name="x" /> Fermer
               </button>
             </div>
 

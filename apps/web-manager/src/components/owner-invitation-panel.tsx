@@ -1,5 +1,7 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import type { CreateOwnerInvitationOutput } from "@hhousing/api-contracts";
 import { postWithAuth } from "../lib/api-client";
@@ -25,7 +27,7 @@ export default function OwnerInvitationPanel({ ownerId, ownerName, initialEmail 
 
     const result = await postWithAuth<CreateOwnerInvitationOutput>(`/api/owners/${ownerId}/invite`, {
       email: email.trim()
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -38,7 +40,7 @@ export default function OwnerInvitationPanel({ ownerId, ownerName, initialEmail 
   }
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="hh-card">
       <ActionToast
         message={message}
         tone="success"
@@ -67,13 +69,13 @@ export default function OwnerInvitationPanel({ ownerId, ownerName, initialEmail 
             required
           />
         </label>
-        <button
+        <PendingButton pending={busy}
           type="submit"
           disabled={busy || email.trim().length === 0}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+          className="hh-btn hh-btn-primary"
         >
-          {busy ? "Envoi..." : "Envoyer l'invitation"}
-        </button>
+          Envoyer l'invitation
+        </PendingButton>
       </form>
 
       {message ? (

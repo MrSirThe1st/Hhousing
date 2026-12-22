@@ -6,6 +6,7 @@
   /* Brand Colors */
   --color-brand-blue: #0063fe;
   --color-brand-night: #010a19;
+  --color-workspace-card: #0d1526;
   --color-brand-white: #ffffff;
 
   /* Convenience aliases */
@@ -240,6 +241,72 @@
 }
 
 @layer components {
+  /* Page gutters follow the shell toolbar. Nested content limits exclude gutters. */
+  .workspace-page {
+    --page-gutter: 1rem;
+    width: 100%;
+    min-width: 0;
+    padding: 1.5rem var(--page-gutter);
+  }
+
+  @media (min-width: 48rem) {
+    .workspace-page { --page-gutter: 1.5rem; }
+  }
+
+  .workspace-form { --content-limit: 900px; }
+  .workspace-settings,
+  .workspace-billing:has(> .workspace-settings) { --content-limit: 1100px; }
+  .workspace-workflow {
+    --content-limit: 1440px;
+    container: workflow / inline-size;
+  }
+
+  :is(.workspace-form, .workspace-settings, .workspace-workflow, .workspace-billing) {
+    margin-inline: auto;
+    max-width: var(--content-limit, none);
+    min-width: 0;
+  }
+
+  .workspace-page:is(.workspace-form, .workspace-settings, .workspace-workflow, .workspace-billing:has(> .workspace-settings)) {
+    max-width: calc(var(--content-limit) + 2 * var(--page-gutter));
+  }
+
+  .workspace-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .workspace-columns > *, .workspace-heading > * { min-width: 0; }
+
+  @container workflow (min-width: 880px) {
+    .workspace-columns {
+      grid-template-columns: minmax(0, var(--main-share, 2fr)) minmax(280px, 1fr);
+    }
+
+    .workspace-summary {
+      position: sticky;
+      top: 5rem;
+    }
+  }
+
+  .workspace-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  @media (max-width: 39.999rem) {
+    .workspace-heading {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
   /* Shared dashboard filter controls — keeps native select/date icons inset. */
   .hh-filter-label {
     margin-bottom: 0.5rem;
@@ -251,49 +318,7 @@
     white-space: nowrap;
   }
 
-  .hh-filter-input {
-    width: 100%;
-    border-radius: 0.5rem;
-    border: 1px solid #cbd5e1;
-    background-color: #ffffff;
-    padding: 0.625rem 0.75rem;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    color: #334155;
-    outline: none;
-    transition:
-      border-color 150ms ease,
-      box-shadow 150ms ease;
-  }
-
-  .hh-filter-input:focus {
-    border-color: #0063fe;
-    box-shadow: 0 0 0 2px rgb(0 99 254 / 0.15);
-  }
-
-  .hh-filter-select {
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75' d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-    background-position: right 0.75rem center;
-    background-repeat: no-repeat;
-    background-size: 1rem 1rem;
-    padding-right: 2.5rem;
-  }
-
-  .hh-filter-date {
-    padding-right: 0.75rem;
-  }
-
-  .hh-filter-date::-webkit-calendar-picker-indicator {
-    cursor: pointer;
-    margin-inline-end: 0.15rem;
-    opacity: 0.7;
-    padding: 0.15rem;
-  }
-
-  .hh-filter-date::-webkit-calendar-picker-indicator:hover {
-    opacity: 1;
-  }
+  .hh-filter-input { width: 100%; }
 
   .hh-filter-bar {
     display: flex;
@@ -326,16 +351,6 @@
 
   .dark .hh-filter-label {
     color: #f1f5f9;
-  }
-
-  .dark .hh-filter-input {
-    border-color: #1e293b;
-    background-color: #0a1120;
-    color: #e2e8f0;
-  }
-
-  .dark .hh-filter-select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75' d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   }
 
   .dark .hh-filter-bar {

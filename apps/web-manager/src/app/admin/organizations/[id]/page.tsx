@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -49,8 +50,8 @@ export default async function AdminOrganizationDetailPage({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/organizations" className="text-sm text-slate-500 hover:underline dark:text-slate-400">
-          ← Organisations
+        <Link href="/admin/organizations" className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted">
+          <UiIcon name="arrow-left" /> Organisations
         </Link>
         <h2 className="mt-2 flex items-center gap-2 text-2xl font-semibold text-[#010a19] dark:text-white">
           <span>{organization.name}</span>
@@ -65,7 +66,7 @@ export default async function AdminOrganizationDetailPage({
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Santé organisation</h3>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Compteurs opérationnels (pas d&apos;usage produit — voir PostHog)
@@ -100,8 +101,8 @@ export default async function AdminOrganizationDetailPage({
       />
 
       {officialOrganization ? null : (
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-        <div className="flex items-center justify-between gap-3">
+      <section className="hh-card">
+        <div className="hh-card-header flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Abonnement Haraka</h3>
           <Link href="/admin/billing" className="text-sm text-[#0063fe] hover:underline">
             Abonnement
@@ -150,7 +151,7 @@ export default async function AdminOrganizationDetailPage({
       </section>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Membres</h3>
         {organization.members.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">Aucun membre.</p>
@@ -176,7 +177,7 @@ export default async function AdminOrganizationDetailPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Audit organisation (récent)</h3>
         {organization.recentOrgAudit.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">Aucun événement d&apos;audit pour cette organisation.</p>

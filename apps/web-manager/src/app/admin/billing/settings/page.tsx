@@ -8,7 +8,7 @@ export default async function AdminBillingSettingsPage(): Promise<React.ReactEle
   const settings = await repo.getBillingSettings();
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-settings space-y-6">
       <div>
         <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">Paramètres</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -16,7 +16,7 @@ export default async function AdminBillingSettingsPage(): Promise<React.ReactEle
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h3 className="text-sm font-semibold text-[#010a19] dark:text-white">

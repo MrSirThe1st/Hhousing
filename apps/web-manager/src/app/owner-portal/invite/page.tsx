@@ -1,5 +1,6 @@
 "use client";
 
+import UniversalLoadingState, { PendingButton } from "@/components/universal-loading-state";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { OwnerInvitationPreview } from "@hhousing/api-contracts";
@@ -14,11 +15,7 @@ interface ApiResult<T> {
 }
 
 function LoadingPanel(): React.ReactElement {
-  return (
-    <div className="mt-6 rounded-3xl border border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-500">
-      Vérification de l'invitation...
-    </div>
-  );
+  return <UniversalLoadingState size="compact" minHeightClassName="min-h-28" />;
 }
 
 function OwnerInviteContent(): React.ReactElement {
@@ -68,7 +65,11 @@ function OwnerInviteContent(): React.ReactElement {
       setLoading(false);
     }
 
-    void loadPreview();
+    void loadPreview().catch(() => {
+      if (cancelled) return;
+      setLoading(false);
+      setError("Impossible de vérifier cette invitation.");
+    });
 
     return () => {
       cancelled = true;
@@ -86,42 +87,47 @@ function OwnerInviteContent(): React.ReactElement {
       return;
     }
 
-    setBusy(true);
-    setError(null);
+    try {
+      setBusy(true);
+      setError(null);
 
-    const response = await fetch("/api/owner-portal/auth/owner-invitations/accept", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        token,
-        fullName,
+      const response = await fetch("/api/owner-portal/auth/owner-invitations/accept", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          token,
+          fullName,
+          password
+        })
+      });
+      const payload = (await response.json()) as ApiResult<{ userId: string }>;
+
+      if (!payload.success) {
+        setError(payload.error ?? "Activation impossible.");
+        setBusy(false);
+        return;
+      }
+
+      const supabase = createSupabaseBrowserClient();
+      const signInResult = await supabase.auth.signInWithPassword({
+        email: invitation.email,
         password
-      })
-    });
-    const payload = (await response.json()) as ApiResult<{ userId: string }>;
+      });
 
-    if (!payload.success) {
-      setError(payload.error ?? "Activation impossible.");
+      if (signInResult.error) {
+        setError(signInResult.error.message);
+        setBusy(false);
+        return;
+      }
+
+      router.push("/owner-portal/dashboard");
+      router.refresh();
+    } catch {
+      setError("Connexion interrompue. Vérifiez votre accès avant de réessayer.");
       setBusy(false);
-      return;
     }
-
-    const supabase = createSupabaseBrowserClient();
-    const signInResult = await supabase.auth.signInWithPassword({
-      email: invitation.email,
-      password
-    });
-
-    if (signInResult.error) {
-      setError(signInResult.error.message);
-      setBusy(false);
-      return;
-    }
-
-    router.push("/owner-portal/dashboard");
-    router.refresh();
   }
 
   async function handleLoginAndAccept(event: React.FormEvent<HTMLFormElement>): Promise<void> {
@@ -130,38 +136,43 @@ function OwnerInviteContent(): React.ReactElement {
       return;
     }
 
-    setBusy(true);
-    setError(null);
+    try {
+      setBusy(true);
+      setError(null);
 
-    const supabase = createSupabaseBrowserClient();
-    const signInResult = await supabase.auth.signInWithPassword({
-      email: invitation.email,
-      password: existingPassword
-    });
+      const supabase = createSupabaseBrowserClient();
+      const signInResult = await supabase.auth.signInWithPassword({
+        email: invitation.email,
+        password: existingPassword
+      });
 
-    if (signInResult.error) {
-      setError("Connexion impossible. Vérifiez votre mot de passe.");
+      if (signInResult.error) {
+        setError("Connexion impossible. Vérifiez votre mot de passe.");
+        setBusy(false);
+        return;
+      }
+
+      const response = await fetch("/api/owner-portal/auth/owner-invitations/accept", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ token })
+      });
+      const payload = (await response.json()) as ApiResult<{ userId: string }>;
+
+      if (!payload.success) {
+        setError(payload.error ?? "Activation impossible.");
+        setBusy(false);
+        return;
+      }
+
+      router.push("/owner-portal/dashboard");
+      router.refresh();
+    } catch {
+      setError("Connexion interrompue. Vérifiez votre accès avant de réessayer.");
       setBusy(false);
-      return;
     }
-
-    const response = await fetch("/api/owner-portal/auth/owner-invitations/accept", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({ token })
-    });
-    const payload = (await response.json()) as ApiResult<{ userId: string }>;
-
-    if (!payload.success) {
-      setError(payload.error ?? "Activation impossible.");
-      setBusy(false);
-      return;
-    }
-
-    router.push("/owner-portal/dashboard");
-    router.refresh();
   }
 
   return (
@@ -301,13 +312,13 @@ function OwnerInviteContent(): React.ReactElement {
                       <p className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
                     ) : null}
 
-                    <button
+                    <PendingButton pending={busy}
                       type="submit"
                       disabled={busy || invitation.accountExists || fullName.trim().length === 0 || password.length < 8}
                       className="w-full rounded-full bg-[#0063fe] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
                     >
-                      {busy ? "Activation..." : "Créer mon compte et activer l'accès"}
-                    </button>
+                      Créer mon compte et activer l'accès
+                    </PendingButton>
                   </form>
                 ) : (
                   <form className="space-y-4" onSubmit={handleLoginAndAccept}>
@@ -351,13 +362,13 @@ function OwnerInviteContent(): React.ReactElement {
                       <p className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
                     ) : null}
 
-                    <button
+                    <PendingButton pending={busy}
                       type="submit"
                       disabled={busy || existingPassword.length < 8}
                       className="w-full rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
                     >
-                      {busy ? "Connexion..." : "Se connecter et activer mon accès"}
-                    </button>
+                      Se connecter et activer mon accès
+                    </PendingButton>
                   </form>
                 )}
               </div>

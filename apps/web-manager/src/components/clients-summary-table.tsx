@@ -83,6 +83,7 @@ export default function ClientsSummaryTable({
         },
         {
           header: "Biens",
+          className: "text-right",
           render: (summary) => {
             const ownerOccupancyRate =
               summary.unitCount > 0

@@ -30,7 +30,7 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-[#010a19] dark:text-white">Vue d&apos;ensemble</h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -43,7 +43,7 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
           <Link
             key={card.label}
             href={card.href}
-            className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-[#0d1526] dark:hover:border-slate-700"
+            className="hh-card hh-kpi transition"
           >
             <p className="text-sm text-slate-500 dark:text-slate-400">{card.label}</p>
             <p className="mt-2 text-3xl font-semibold text-[#010a19] dark:text-white">{card.value}</p>
@@ -51,8 +51,8 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
         ))}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <section className="hh-card">
+        <div className="hh-card-header mb-4 flex items-center justify-between gap-3">
           <h3 className="text-lg font-semibold text-[#010a19] dark:text-white">Activité récente</h3>
           <Link href="/admin/audit" className="text-sm font-medium text-slate-600 hover:underline dark:text-slate-300">
             Voir tout

@@ -23,25 +23,25 @@ export default function ClientPortfolioTable({
       <div className="flex justify-end">
         <Link
           href={`/dashboard/clients/${currentClientId}/assign`}
-          className="rounded-lg border border-[#0063fe] px-3 py-2 text-sm font-medium text-[#0063fe] hover:bg-[#0063fe]/5"
+          className="hh-btn hh-btn-outline"
         >
           Gerer les affectations
         </Link>
       </div>
 
       {properties.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500 shadow-sm">
+        <div className="hh-card text-sm text-gray-500">
           Aucun bien géré n&apos;est encore rattaché à ce client.
         </div>
       ) : (
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="hh-table-frame overflow-x-auto">
+          <table className="hh-table">
             <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-4 py-3">Propriété</th>
                 <th className="px-4 py-3">Ville</th>
-                <th className="px-4 py-3">Logements</th>
-                <th className="px-4 py-3">Occupées</th>
+                <th className="hh-number px-4 py-3">Logements</th>
+                <th className="hh-number px-4 py-3">Occupées</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -53,8 +53,8 @@ export default function ClientPortfolioTable({
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{item.property.city}</td>
-                  <td className="px-4 py-3 text-gray-600">{item.unitCount}</td>
-                  <td className="px-4 py-3 text-gray-600">{item.occupiedUnitCount}</td>
+                  <td className="hh-number px-4 py-3 text-gray-600">{item.unitCount}</td>
+                  <td className="hh-number px-4 py-3 text-gray-600">{item.occupiedUnitCount}</td>
                 </tr>
               ))}
             </tbody>

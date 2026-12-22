@@ -1,6 +1,6 @@
 "use client";
 
-import UniversalLoadingState from "./universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PlatformBillingSettings } from "@hhousing/domain";
@@ -91,16 +91,14 @@ export default function AdminBillingSettingsForm({
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Gratuit si nombre de biens &lt; seuil. Sinon : logements × prix unitaire.
       </p>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
       {success ? <p className="text-sm text-emerald-600">Paramètres enregistrés.</p> : null}
-      <button
+      <PendingButton pending={busy}
         type="submit"
-        disabled={busy}
-        className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+        className="hh-btn hh-btn-primary hh-btn-admin"
       >
-        {busy && <UniversalLoadingState size="button" className="mr-2" />}
-        {busy ? "Enregistrement…" : "Enregistrer"}
-      </button>
+        Enregistrer
+      </PendingButton>
     </form>
   );
 }

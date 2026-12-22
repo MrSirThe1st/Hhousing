@@ -37,7 +37,7 @@ export default async function DashboardBillingPaymentsPage(): Promise<React.Reac
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-sm font-semibold text-[#010a19] dark:text-white">
           {paymentConfig.pawapayEnabled ? "Payer en ligne" : "Payer par Mobile Money"}
         </h3>
@@ -47,7 +47,7 @@ export default async function DashboardBillingPaymentsPage(): Promise<React.Reac
             <button
               type="button"
               disabled
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white opacity-70"
+              className="hh-btn hh-btn-primary"
               title="Bientôt disponible"
             >
               Payer avec Mobile Money
@@ -128,7 +128,7 @@ export default async function DashboardBillingPaymentsPage(): Promise<React.Reac
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-sm font-semibold text-[#010a19] dark:text-white">Historique des paiements</h3>
         {paymentHistory.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">Aucun paiement signalé ou confirmé pour le moment.</p>

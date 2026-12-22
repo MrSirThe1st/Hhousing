@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import EmptyState from "@/components/empty-state";
+import React, { useEffect, useState, useMemo } from "react";
+import TableSkeleton from "./table-skeleton";
 import { useIsMobile } from "../hooks/use-is-mobile";
 
 export interface Column<T> {
@@ -30,11 +32,7 @@ export default function ResponsiveTable<T>({
   renderMobileCard,
   keyExtractor,
   onRowClick,
-  emptyState = (
-    <div className="px-4 py-8 text-center text-sm text-slate-400 dark:text-slate-500">
-      Aucune donnée disponible.
-    </div>
-  ),
+  emptyState = <EmptyState />,
   rowClassName = "",
   paginate = true,
   defaultPageSize = 10,
@@ -42,7 +40,7 @@ export default function ResponsiveTable<T>({
   framed = false,
 }: ResponsiveTableProps<T>): React.ReactElement {
   const { isMobile, isMounted } = useIsMobile();
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
 
   const isMobileView = mode === "cards" || (mode === "auto" && isMobile);
 
@@ -51,10 +49,11 @@ export default function ResponsiveTable<T>({
     return Math.max(1, Math.ceil(data.length / defaultPageSize));
   }, [data.length, paginate, defaultPageSize]);
 
-  // Reset page when data changes
-  useMemo(() => {
-    setCurrentPage(1);
-  }, [data.length]);
+  // Retain the current page across refreshes unless it no longer exists.
+  const currentPage = Math.min(requestedPage, totalPages);
+  useEffect(() => {
+    if (requestedPage > totalPages) setCurrentPage(totalPages);
+  }, [requestedPage, totalPages]);
 
   const paginatedData = useMemo(() => {
     if (!paginate) return data;
@@ -63,25 +62,12 @@ export default function ResponsiveTable<T>({
   }, [data, paginate, currentPage, defaultPageSize]);
 
   if (!isMounted) {
-    // Render desktop placeholder to avoid layout shifts/hydration mismatch
-    return (
-      <div className={`${framed ? "rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#0d1526]" : "bg-white dark:bg-[#0d1526]"} overflow-hidden animate-pulse`}>
-        <div className="bg-slate-50 px-4 py-4 flex gap-8 border-b border-slate-200 dark:bg-slate-900/40 dark:border-slate-800">
-          {columns.map((col, idx) => (
-            <div key={idx} className="h-4 bg-slate-200 rounded w-20 dark:bg-slate-700" />
-          ))}
-        </div>
-        <div className="p-4 space-y-4">
-          <div className="h-4 bg-slate-100 rounded w-3/4 dark:bg-slate-800" />
-          <div className="h-4 bg-slate-100 rounded w-1/2 dark:bg-slate-800" />
-        </div>
-      </div>
-    );
+    return <TableSkeleton layout="rows" />;
   }
 
   if (data.length === 0) {
     return (
-      <div className={`${framed ? "rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-[#0d1526]" : "overflow-hidden bg-white dark:bg-[#0d1526]"}`}>
+      <div className={`${framed ? "hh-table-frame overflow-hidden" : "overflow-hidden bg-white dark:bg-[#0d1526]"}`}>
         {emptyState}
       </div>
     );
@@ -99,16 +85,16 @@ export default function ResponsiveTable<T>({
     <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 sm:px-6 dark:border-slate-800 dark:bg-[#0d1526]">
       <div className="flex flex-1 justify-between sm:hidden">
         <button
-          onClick={handlePrevPage}
+          title="Page précédente" onClick={handlePrevPage}
           disabled={currentPage === 1}
-          className="relative inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] min-w-[44px] transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="hh-btn hh-btn-outline min-w-[44px]"
         >
           Précédent
         </button>
         <button
-          onClick={handleNextPage}
+          title="Page suivante" onClick={handleNextPage}
           disabled={currentPage === totalPages}
-          className="relative ml-3 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] min-w-[44px] transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="hh-btn hh-btn-outline ml-3 min-w-[44px]"
         >
           Suivant
         </button>
@@ -129,13 +115,13 @@ export default function ResponsiveTable<T>({
         </div>
         <div>
           <nav
-            className="isolate inline-flex -space-x-px rounded-md shadow-xs"
+            className="isolate inline-flex -space-x-px rounded-lg shadow-xs tabular-nums"
             aria-label="Pagination"
           >
             <button
-              onClick={handlePrevPage}
+              title="Page précédente" onClick={handlePrevPage}
               disabled={currentPage === 1}
-              className="relative inline-flex items-center rounded-l-md px-3 py-2 text-slate-400 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed min-h-[38px] transition-colors dark:text-slate-500 dark:ring-slate-700 dark:hover:bg-slate-800"
+              className="relative inline-flex items-center rounded-l-lg px-3 py-2 text-slate-600 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed min-h-[42px] transition-colors dark:text-slate-500 dark:ring-slate-700 dark:hover:bg-slate-800"
             >
               <span className="sr-only">Précédent</span>
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -146,9 +132,9 @@ export default function ResponsiveTable<T>({
               Page {currentPage} sur {totalPages}
             </span>
             <button
-              onClick={handleNextPage}
+              title="Page suivante" onClick={handleNextPage}
               disabled={currentPage === totalPages}
-              className="relative inline-flex items-center rounded-r-md px-3 py-2 text-slate-400 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed min-h-[38px] transition-colors dark:text-slate-500 dark:ring-slate-700 dark:hover:bg-slate-800"
+              className="relative inline-flex items-center rounded-r-lg px-3 py-2 text-slate-600 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50 disabled:cursor-not-allowed min-h-[42px] transition-colors dark:text-slate-500 dark:ring-slate-700 dark:hover:bg-slate-800"
             >
               <span className="sr-only">Suivant</span>
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -169,7 +155,7 @@ export default function ResponsiveTable<T>({
             <div
               key={keyExtractor(item)}
               onClick={() => onRowClick && onRowClick(item)}
-              className={`rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition duration-150 active:scale-[0.99] active:bg-slate-50 dark:border-slate-800 dark:bg-[#0d1526] dark:active:bg-slate-800 ${
+              className={`hh-card transition duration-150 active:scale-[0.99] active:bg-slate-50 dark:border-slate-800 dark:bg-[#0d1526] dark:active:bg-slate-800 ${
                 onRowClick ? "cursor-pointer" : ""
               } ${typeof rowClassName === "function" ? rowClassName(item) : rowClassName}`}
             >
@@ -183,13 +169,13 @@ export default function ResponsiveTable<T>({
   }
 
   return (
-    <div className={`${framed ? "rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#0d1526]" : "bg-white dark:bg-[#0d1526]"} overflow-hidden`}>
+    <div className={`${framed ? "hh-table-frame" : "bg-white dark:bg-[#0d1526]"} overflow-hidden`}>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 border-b border-slate-200 dark:bg-slate-900/40 dark:text-slate-400 dark:border-slate-800">
+        <table className="hh-table">
+          <thead>
             <tr>
               {columns.map((col, idx) => (
-                <th key={idx} className={`px-5 py-3 text-left ${col.className || ""}`}>
+                <th key={idx} scope="col" className={col.className}>
                   {col.header}
                 </th>
               ))}
@@ -205,7 +191,7 @@ export default function ResponsiveTable<T>({
                 } ${typeof rowClassName === "function" ? rowClassName(item) : rowClassName}`}
               >
                 {columns.map((col, idx) => (
-                  <td key={idx} className="px-5 py-4 align-middle">
+                  <td key={idx} className={col.className?.includes("text-right") ? "text-right tabular-nums" : undefined}>
                     {col.render(item)}
                   </td>
                 ))}

@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createRepositoryFromEnv } from "../../../../api/shared";
@@ -34,9 +35,9 @@ export default async function ClientEditPage(
   }
 
   return (
-    <div className="space-y-6 p-8">
-      <Link href={`/dashboard/clients/${client.id}`} className="inline-block text-sm text-[#0063fe] hover:underline">
-        ← Retour a la fiche client
+    <div className="workspace-page workspace-form space-y-6">
+      <Link href={`/dashboard/clients/${client.id}`} className="hh-btn hh-btn-ghost hh-btn-back">
+        <UiIcon name="arrow-left" /> Retour a la fiche client
       </Link>
 
       <OwnerClientEditForm organizationId={session.organizationId} client={client} />

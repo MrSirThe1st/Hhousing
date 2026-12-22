@@ -1,6 +1,7 @@
 "use client";
 
-import UniversalLoadingState from "../../../components/universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -73,20 +74,18 @@ export function CreatePackageForm(): React.ReactElement {
         <input
           value={description}
           onChange={(event) => setDescription(event.target.value)}
-          placeholder="Description (optionnel)"
+          placeholder="Description (facultative)"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
       </div>
-      <button
+      <PendingButton pending={pending}
         type="submit"
-        disabled={pending}
-        className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+        className="hh-btn hh-btn-primary hh-btn-admin"
       >
-        {pending && <UniversalLoadingState size="button" className="mr-2" />}
-        {pending ? "Création…" : "Créer l'offre"}
-      </button>
+        <UiIcon name="plus" /> Créer l'offre
+      </PendingButton>
       {message ? <p className="text-sm text-emerald-600">{message}</p> : null}
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
     </form>
   );
 }

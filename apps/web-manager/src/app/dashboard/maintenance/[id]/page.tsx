@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { Permission } from "@hhousing/api-contracts";
 import { notFound } from "next/navigation";
@@ -48,9 +49,9 @@ export default async function MaintenanceDetailPage({ params }: MaintenanceDetai
     : null;
 
   return (
-    <div className="space-y-4 p-8">
-      <Link href="/dashboard/maintenance" className="text-sm font-medium text-[#0063fe] hover:underline">
-        Retour aux demandes
+    <div className="workspace-page workspace-workflow space-y-6">
+      <Link href="/dashboard/maintenance" className="hh-btn hh-btn-ghost hh-btn-back">
+        <UiIcon name="arrow-left" /> Retour aux demandes
       </Link>
       <MaintenanceDetailPanel
         request={requestWithSignedPhotos}

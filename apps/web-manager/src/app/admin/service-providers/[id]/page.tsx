@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServiceProviderRepositoryFromEnv } from "@hhousing/data-access";
@@ -24,9 +25,9 @@ export default async function AdminServiceProviderDetailPage({
       <div>
         <Link
           href="/admin/service-providers"
-          className="text-sm font-medium text-slate-500 hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted"
         >
-          ← Artisans et services
+          <UiIcon name="arrow-left" /> Artisans et services
         </Link>
         <h2 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
           {provider.name}
@@ -34,7 +35,7 @@ export default async function AdminServiceProviderDetailPage({
         <p className="mt-1 text-sm text-slate-500">{provider.categoryName}</p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card text-sm">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Informations</h3>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
@@ -76,7 +77,7 @@ export default async function AdminServiceProviderDetailPage({
         </dl>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card text-sm">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Propriété</h3>
         <p className="mt-3 text-[#010a19] dark:text-white">
           {provider.organizationId === null ? (
@@ -92,7 +93,7 @@ export default async function AdminServiceProviderDetailPage({
         </p>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card text-sm">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Visibilité</h3>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>

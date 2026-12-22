@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -127,7 +128,7 @@ export default function OwnerPortalAccountMenu(): React.ReactElement {
 
           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-          <button
+          <PendingButton pending={busy}
             type="button"
             role="menuitem"
             onClick={() => {
@@ -151,9 +152,8 @@ export default function OwnerPortalAccountMenu(): React.ReactElement {
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-            </svg>
-            {busy ? "Déconnexion..." : "Se déconnecter"}
-          </button>
+            </svg> Se déconnecter
+          </PendingButton>
         </div>
       ) : null}
     </div>

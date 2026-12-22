@@ -1,5 +1,8 @@
 "use client";
 
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,12 +26,6 @@ function formatPropertyStatusLabel(value: string): string {
   return value === "active" ? "Actif" : "Archivé";
 }
 
-function formatPropertyStatusClassName(value: string): string {
-  return value === "active"
-    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
-    : "bg-slate-100 text-slate-600 ring-1 ring-slate-200";
-}
-
 function formatUnitStatusLabel(value: string): string {
   if (value === "occupied") {
     return "Occupée";
@@ -41,28 +38,8 @@ function formatUnitStatusLabel(value: string): string {
   return "Inactive";
 }
 
-function formatUnitStatusClassName(value: string): string {
-  if (value === "occupied") {
-    return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100";
-  }
-
-  if (value === "vacant") {
-    return "bg-blue-50 text-[#0063fe] ring-1 ring-blue-100";
-  }
-
-  return "bg-slate-100 text-slate-600 ring-1 ring-slate-200";
-}
-
 function formatCurrencyAmount(amount: number, currencyCode: string): string {
   return `${amount.toLocaleString("fr-FR")} ${currencyCode}`;
-}
-
-function PlusIcon(): React.ReactElement {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" aria-hidden="true">
-      <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 export default function PropertyManagementPanel({
@@ -162,9 +139,9 @@ export default function PropertyManagementPanel({
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
    
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="workspace-heading">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Mes biens</h1>
@@ -176,50 +153,34 @@ export default function PropertyManagementPanel({
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard/properties/add"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+              className="hh-btn hh-btn-primary"
             >
-              <PlusIcon />
-              Ajouter un bien
+              <UiIcon name="plus" /> Ajouter un bien
             </Link>
             <Link
               href="/dashboard/units/add"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="hh-btn hh-btn-outline"
             >
-              <PlusIcon />
-              Ajouter un logement
+              <UiIcon name="plus" /> Ajouter un logement
             </Link>
           </div>
         </div>
-  
 
-    
-        <div className="border-b border-slate-200 px-6 py-4">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-              <button
-                type="button"
-                onClick={() => setActiveTab("properties")}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  activeTab === "properties"
-                    ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-                    : "text-slate-600 hover:text-[#010a19]"
-                }`}
-              >
-                Biens
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("units")}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  activeTab === "units"
-                    ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-                    : "text-slate-600 hover:text-[#010a19]"
-                }`}
-              >
-                Logements
-              </button>
-            </div>
-          </div>
+        <div className="hh-tabs">
+          <button
+            type="button"
+            onClick={() => setActiveTab("properties")}
+            aria-pressed={activeTab === "properties"}
+          >
+            Biens
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("units")}
+            aria-pressed={activeTab === "units"}
+          >
+            Logements
+          </button>
         </div>
 
         <div className="space-y-6 p-6">
@@ -229,6 +190,7 @@ export default function PropertyManagementPanel({
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Rechercher un bien</label>
                   <input
+                    type="search" aria-label="Rechercher · Nom, adresse, ville ou propriétaire"
                     value={propertySearchTerm}
                     onChange={(event) => setPropertySearchTerm(event.target.value)}
                     placeholder="Nom, adresse, ville ou propriétaire"
@@ -277,22 +239,16 @@ export default function PropertyManagementPanel({
               </div>
 
               {items.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-                  <h2 className="text-lg font-semibold text-[#010a19]">Aucun bien disponible</h2>
-                  <p className="mt-2 text-sm text-slate-500">
-                    Commencez par créer le premier bien de votre portefeuille pour structurer votre exploitation.
-                  </p>
+                <EmptyState title="Aucun bien" description="Commencez par créer le premier bien de votre portefeuille pour structurer votre exploitation.">
                   <Link
                     href="/dashboard/properties/add"
-                    className="mt-5 inline-flex rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+                    className="hh-btn hh-btn-primary mt-5"
                   >
-                    Ajouter un bien
+                    <UiIcon name="plus" /> Ajouter un bien
                   </Link>
-                </div>
+                </EmptyState>
               ) : filteredProperties.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-6 py-10 text-center text-sm text-slate-500">
-                  Aucun bien ne correspond aux filtres sélectionnés.
-                </div>
+                <EmptyState kind="filtered" description="Modifiez les filtres pour élargir la recherche." />
               ) : (
                 <ResponsiveTable<PropertyWithUnitsView>
                   framed
@@ -321,6 +277,7 @@ export default function PropertyManagementPanel({
                     },
                     {
                       header: "Occupation",
+                      className: "text-right",
                       render: (item) => {
                         const occupiedUnits = item.units.filter((unit) => unit.status === "occupied").length;
                         return item.units.length === 0 ? (
@@ -336,9 +293,7 @@ export default function PropertyManagementPanel({
                     {
                       header: "Statut",
                       render: (item) => (
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${formatPropertyStatusClassName(item.property.status)}`}>
-                          {formatPropertyStatusLabel(item.property.status)}
-                        </span>
+                        <StatusBadge tone={item.property.status === "active" ? "positive" : "neutral"}>{formatPropertyStatusLabel(item.property.status)}</StatusBadge>
                       )
                     }
                   ]}
@@ -351,9 +306,7 @@ export default function PropertyManagementPanel({
                             <h3 className="font-semibold text-[#010a19]">{item.property.name}</h3>
                             <p className="text-xs text-slate-500">{item.property.address}, {item.property.city}</p>
                           </div>
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${formatPropertyStatusClassName(item.property.status)}`}>
-                            {formatPropertyStatusLabel(item.property.status)}
-                          </span>
+                          <StatusBadge tone={item.property.status === "active" ? "positive" : "neutral"}>{formatPropertyStatusLabel(item.property.status)}</StatusBadge>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
                           <div>Type: {formatPropertyTypeLabel(item.property.propertyType)}</div>
@@ -373,6 +326,7 @@ export default function PropertyManagementPanel({
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Rechercher une unité</label>
                   <input
+                    type="search" aria-label="Rechercher · Numéro, bien ou ville"
                     value={unitSearchTerm}
                     onChange={(event) => setUnitSearchTerm(event.target.value)}
                     placeholder="Numéro, bien ou ville"
@@ -411,22 +365,16 @@ export default function PropertyManagementPanel({
               </div>
 
               {unitRows.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-                  <h2 className="text-lg font-semibold text-[#010a19]">Aucune unité disponible</h2>
-                  <p className="mt-2 text-sm text-slate-500">
-                    Ajoutez une première unité à un bien existant pour démarrer le suivi locatif opérationnel.
-                  </p>
+                <EmptyState title="Aucune unité" description="Ajoutez une première unité à un bien existant pour démarrer le suivi locatif opérationnel.">
                   <Link
                     href="/dashboard/units/add"
-                    className="mt-5 inline-flex rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+                    className="hh-btn hh-btn-primary mt-5"
                   >
-                    Ajouter une unité
+                    <UiIcon name="plus" /> Ajouter une unité
                   </Link>
-                </div>
+                </EmptyState>
               ) : filteredUnitRows.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-6 py-10 text-center text-sm text-slate-500">
-                  Aucune unité ne correspond aux filtres sélectionnés.
-                </div>
+                <EmptyState kind="filtered" description="Modifiez les filtres pour élargir la recherche." />
               ) : (
                 <ResponsiveTable<{ property: any; unit: any }>
                   framed
@@ -456,14 +404,13 @@ export default function PropertyManagementPanel({
                     },
                     {
                       header: "Loyer",
+                      className: "text-right",
                       render: (item) => <span className="text-slate-600">{formatCurrencyAmount(item.unit.monthlyRentAmount, item.unit.currencyCode)}</span>
                     },
                     {
                       header: "Statut",
                       render: (item) => (
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${formatUnitStatusClassName(item.unit.status)}`}>
-                          {formatUnitStatusLabel(item.unit.status)}
-                        </span>
+                        <StatusBadge tone={item.unit.status === "occupied" ? "positive" : "neutral"}>{formatUnitStatusLabel(item.unit.status)}</StatusBadge>
                       )
                     }
                   ]}
@@ -474,9 +421,7 @@ export default function PropertyManagementPanel({
                           <h3 className="font-semibold text-[#010a19]">Logement {item.unit.unitNumber}</h3>
                           <p className="text-xs text-slate-500">{item.property.name}</p>
                         </div>
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${formatUnitStatusClassName(item.unit.status)}`}>
-                          {formatUnitStatusLabel(item.unit.status)}
-                        </span>
+                        <StatusBadge tone={item.unit.status === "occupied" ? "positive" : "neutral"}>{formatUnitStatusLabel(item.unit.status)}</StatusBadge>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
                         <div>Loyer: {formatCurrencyAmount(item.unit.monthlyRentAmount, item.unit.currencyCode)}</div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import UniversalLoadingState from "./universal-loading-state";
 
 type AuthorizedWorkspace = {
@@ -16,6 +16,7 @@ export default function WorkspacePicker({
   workspaces: AuthorizedWorkspace[];
 }): React.ReactElement {
   const router = useRouter();
+  const [switching, startSwitch] = useTransition();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,8 +34,10 @@ export default function WorkspacePicker({
         setError(payload.error ?? "Impossible d'ouvrir cet espace");
         return;
       }
-      router.push(payload.data?.href ?? workspace.href);
-      router.refresh();
+      startSwitch(() => {
+        router.push(payload.data?.href ?? workspace.href);
+        router.refresh();
+      });
     } catch {
       setError("Erreur réseau");
     } finally {
@@ -53,7 +56,7 @@ export default function WorkspacePicker({
         <button
           key={workspace.kind}
           type="button"
-          disabled={pending}
+          disabled={pending || switching}
           onClick={() => {
             void choose(workspace);
           }}
@@ -63,7 +66,7 @@ export default function WorkspacePicker({
           <span className="text-xs text-slate-400">Ouvrir</span>
         </button>
       ))}
-      {pending ? (
+      {pending || switching ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
           <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
         </div>

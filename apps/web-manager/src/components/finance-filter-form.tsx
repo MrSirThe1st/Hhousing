@@ -1,5 +1,7 @@
 "use client";
 
+import UniversalLoadingState, { PendingButton } from "./universal-loading-state";
+import DateInput from "./date-input";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { FinanceFilters, FinanceOwnerOption, FinancePropertyOption } from "../lib/finance-reporting.types";
@@ -13,7 +15,6 @@ import {
   FILTER_RESET_BUTTON_CLASS,
   FILTER_SELECT_CLASS
 } from "../lib/filter-field-classes";
-import UniversalLoadingState from "./universal-loading-state";
 
 const DATE_DEBOUNCE_MS = 350;
 
@@ -44,6 +45,7 @@ export default function FinanceFilterForm({
   ownerOptions = []
 }: FinanceFilterFormProps): React.ReactElement {
   const router = useRouter();
+  const [resetting, setResetting] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [propertyId, setPropertyId] = useState(filters.propertyId ?? "");
   const [ownerId, setOwnerId] = useState(filters.ownerId ?? "");
@@ -67,8 +69,9 @@ export default function FinanceFilterForm({
   }, []);
 
   function navigateTo(next: { propertyId: string; ownerId: string; from: string; to: string }): void {
+    setResetting(false);
     startTransition(() => {
-      router.push(buildFinanceHref(actionPath, next));
+      router.push(buildFinanceHref(actionPath, next), { scroll: false });
     });
   }
 
@@ -106,18 +109,14 @@ export default function FinanceFilterForm({
       clearTimeout(dateDebounceRef.current);
     }
     setPropertyId("");
+    setResetting(true);
     startTransition(() => {
-      router.push(actionPath);
+      router.push(actionPath, { scroll: false });
     });
   }
 
   return (
     <>
-      {isPending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
       <div className={FILTER_BAR_CLASS}>
         {ownerOptions.length > 0 ? (
           <div className={FILTER_FIELD_GROW_CLASS}>
@@ -164,9 +163,8 @@ export default function FinanceFilterForm({
           <label className={FILTER_LABEL_CLASS} htmlFor="finance-from">
             Du
           </label>
-          <input
+          <DateInput
             id="finance-from"
-            type="date"
             value={from}
             onChange={(event) => handleFromChange(event.target.value)}
             disabled={isPending}
@@ -178,9 +176,8 @@ export default function FinanceFilterForm({
           <label className={FILTER_LABEL_CLASS} htmlFor="finance-to">
             Au
           </label>
-          <input
+          <DateInput
             id="finance-to"
-            type="date"
             value={to}
             onChange={(event) => handleToChange(event.target.value)}
             disabled={isPending}
@@ -188,18 +185,19 @@ export default function FinanceFilterForm({
           />
         </div>
 
-        <div className={FILTER_FIELD_ACTION_CLASS}>
+        <div className={"relative " + FILTER_FIELD_ACTION_CLASS}>
           <label className={`${FILTER_LABEL_CLASS} invisible`} aria-hidden>
             Actions
           </label>
-          <button
+          <PendingButton pending={isPending && resetting}
             type="button"
             onClick={handleReset}
             disabled={isPending}
             className={`w-full ${FILTER_RESET_BUTTON_CLASS}`}
           >
             Réinitialiser
-          </button>
+          </PendingButton>
+          {isPending && !resetting && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute right-0 top-0 pointer-events-none" />}
         </div>
       </div>
     </>

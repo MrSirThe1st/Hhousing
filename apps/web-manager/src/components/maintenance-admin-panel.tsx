@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import type { PlatformMaintenanceSnapshot } from "@hhousing/domain";
 
@@ -76,7 +77,7 @@ export function MaintenanceAdminPanel({
         </p>
       ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-lg font-semibold text-[#010a19] dark:text-white">
           Maintenance globale
         </h3>
@@ -102,7 +103,7 @@ export function MaintenanceAdminPanel({
             placeholder="La plateforme est temporairement en maintenance…"
           />
         </label>
-        <button
+        <PendingButton pending={pending === "global"}
           type="button"
           disabled={pending !== null}
           onClick={() =>
@@ -115,10 +116,10 @@ export function MaintenanceAdminPanel({
               "global"
             )
           }
-          className="mt-4 rounded-lg bg-[#010a19] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin mt-4"
         >
-          {pending === "global" ? "Enregistrement…" : "Enregistrer le global"}
-        </button>
+          Enregistrer le global
+        </PendingButton>
         {snapshot.global.updatedAtIso ? (
           <p className="mt-2 text-xs text-slate-400">
             Dernière mise à jour :{" "}
@@ -139,7 +140,7 @@ export function MaintenanceAdminPanel({
           return (
             <div
               key={brand.brandId}
-              className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]"
+              className="hh-card"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -193,7 +194,7 @@ export function MaintenanceAdminPanel({
                   }
                 />
               </label>
-              <button
+              <PendingButton pending={pending === brand.brandId}
                 type="button"
                 disabled={pending !== null}
                 onClick={() =>
@@ -207,12 +208,10 @@ export function MaintenanceAdminPanel({
                     brand.brandId
                   )
                 }
-                className="mt-4 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-800 disabled:opacity-60 dark:border-slate-700 dark:text-slate-100"
+                className="hh-btn hh-btn-outline mt-4"
               >
-                {pending === brand.brandId
-                  ? "Enregistrement…"
-                  : "Enregistrer cette marque"}
-              </button>
+                Enregistrer cette marque
+              </PendingButton>
             </div>
           );
         })}

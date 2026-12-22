@@ -1,6 +1,6 @@
 "use client";
 
-import UniversalLoadingState from "../../../components/universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CORE_MODULE_KEYS, type CoreModuleKey, type PackageEntitlement } from "@hhousing/domain";
@@ -91,19 +91,17 @@ export function PackageEntitlementsForm({
           </label>
         ))}
       </div>
-      <button
+      <PendingButton pending={pending}
         type="button"
-        disabled={pending}
         onClick={() => {
           void onSave();
         }}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600"
+        className="hh-btn hh-btn-outline hh-btn-sm"
       >
-        {pending && <UniversalLoadingState size="button" className="mr-2" />}
-        {pending ? "Enregistrement…" : "Enregistrer les modules"}
-      </button>
+        Enregistrer les modules
+      </PendingButton>
       {message ? <p className="text-sm text-emerald-600">{message}</p> : null}
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
     </div>
   );
 }

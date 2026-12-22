@@ -1,3 +1,5 @@
+import EmptyState from "@/components/empty-state";
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createPlatformBillingRepositoryFromEnv } from "@hhousing/data-access";
 import BillingStatusBadge from "../../../components/billing-status-badge";
@@ -20,7 +22,7 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
     : null;
   if (isOfficialOrganizationKind(organization?.orgKind)) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-[#0d1526] dark:text-slate-300">
+      <div className="hh-card text-sm text-slate-600 dark:text-slate-300">
         Cette organisation interne officielle dispose de Core complet sans facturation d&apos;abonnement Haraka.
       </div>
     );
@@ -81,16 +83,16 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
                 {access.billingWritable ? (
                   <Link
                     href="/dashboard/billing/payments"
-                    className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
+                    className="hh-btn hh-btn-primary"
                   >
                     Payer maintenant
                   </Link>
                 ) : null}
                 <a
                   href={`/api/billing/invoices/${heroInvoice.id}/pdf`}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#010a19] dark:border-slate-700 dark:text-white"
+                  className="hh-btn hh-btn-outline"
                 >
-                  Télécharger
+                  <UiIcon name="download" /> Télécharger
                 </a>
                 <Link
                   href={`/dashboard/billing/invoices/${heroInvoice.id}`}
@@ -102,7 +104,7 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
             ) : (
               <Link
                 href="/dashboard/billing/invoices"
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium dark:border-slate-700"
+                className="hh-btn hh-btn-outline"
               >
                 Voir les factures
               </Link>
@@ -112,14 +114,14 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-          <div className="flex items-center justify-between gap-3">
+        <section className="hh-card">
+          <div className="hh-card-header flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">Utilisation</h2>
             <Link
               href="/dashboard/billing/settings"
-              className="text-xs font-medium text-[#0063fe] hover:underline"
+              className="hh-btn hh-btn-ghost hh-btn-sm"
             >
-              Détails
+              <UiIcon name="eye" /> Détails
             </Link>
           </div>
           {usageSource ? (
@@ -151,12 +153,12 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
               </p>
             </div>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">Données d&apos;utilisation indisponibles.</p>
+            <EmptyState kind="unavailable" title="Données d’utilisation indisponibles" />
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-          <div className="flex items-center justify-between gap-3">
+        <section className="hh-card">
+          <div className="hh-card-header flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">Facture en cours</h2>
             {heroInvoice ? (
               <Link
@@ -192,8 +194,8 @@ export default async function DashboardBillingPage(): Promise<React.ReactElement
         </section>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-        <div className="flex items-center justify-between gap-3">
+      <section className="hh-card">
+        <div className="hh-card-header flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">Activité récente</h2>
           <Link
             href="/dashboard/billing/invoices"

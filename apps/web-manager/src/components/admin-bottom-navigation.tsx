@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -90,7 +91,7 @@ export default function AdminBottomNavigation(): React.ReactElement {
           onClick={() => setIsDrawerOpen((prev) => !prev)}
           className="flex flex-col items-center justify-center flex-1 h-full min-h-[44px] min-w-[44px] active:scale-95 transition-transform"
           aria-expanded={isDrawerOpen}
-          aria-label="Ouvrir le menu de navigation"
+          aria-label="Ouvrir le menu de navigation" title="Ouvrir le menu de navigation"
         >
           <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden="true">
             <circle cx="5" cy="12" r="2" stroke="currentColor" strokeWidth="1.8" className={isDrawerOpen ? "text-[#0063fe]" : "text-slate-500 dark:text-slate-400"} />
@@ -130,10 +131,10 @@ export default function AdminBottomNavigation(): React.ReactElement {
           <button
             type="button"
             onClick={() => setIsDrawerOpen(false)}
-            className="p-2 rounded-full hover:bg-slate-100 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label="Fermer le menu"
+            className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon min-w-[44px]"
+            aria-label="Fermer le menu" title="Fermer le menu"
           >
-            ✕
+            <UiIcon name="x" />
           </button>
         </div>
 

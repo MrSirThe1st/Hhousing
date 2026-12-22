@@ -16,7 +16,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
   const ledgerPageSize = Math.max(4, Math.min(8, dataset.propertyRevenue.length || 6));
 
   return (
-    <div id="revenues-container" className="space-y-6 p-8">
+    <div id="revenues-container" className="workspace-page space-y-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Revenus</h1>
         <p className="mt-2 text-sm text-slate-500">

@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PlatformSaasPaymentMethod } from "@hhousing/domain";
@@ -72,14 +73,13 @@ export default function ReportSaasPaymentButton({
           <option value="other">Autre</option>
         </select>
       </label>
-      <button
+      <PendingButton pending={busy}
         type="button"
-        disabled={busy}
         onClick={() => void submit()}
-        className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+        className="hh-btn hh-btn-primary hh-btn-admin"
       >
-        {busy ? "Envoi…" : "J’ai effectué le paiement"}
-      </button>
+        J’ai effectué le paiement
+      </PendingButton>
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
     </div>
   );

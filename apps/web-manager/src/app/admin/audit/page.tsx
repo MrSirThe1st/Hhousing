@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createPlatformAdminRepositoryFromEnv } from "@hhousing/data-access";
 import {
@@ -59,14 +60,14 @@ export default async function AdminAuditPage({
         </select>
         <button
           type="submit"
-          className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
-          Filtrer
+          <UiIcon name="filter" /> Filtrer
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Action</th>

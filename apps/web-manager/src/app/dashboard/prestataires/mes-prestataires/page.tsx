@@ -1,3 +1,4 @@
+import TableSkeleton from "@/components/table-skeleton";
 import { Suspense } from "react";
 import PrestatairesMesPanel from "../../../../components/prestataires-mes-panel";
 import { loadPrestatairesPageData } from "../../../../lib/prestataires-page-data";
@@ -11,7 +12,7 @@ export default async function PrestatairesMesPage({
   const data = await loadPrestatairesPageData();
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TableSkeleton layout="rows" />}>
       <PrestatairesMesPanel
         categories={data.categories}
         orgProviders={data.orgProviders}

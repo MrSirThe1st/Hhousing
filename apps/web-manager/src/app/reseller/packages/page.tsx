@@ -1,3 +1,4 @@
+import EmptyState from "@/components/empty-state";
 import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import { getServerAuthSession } from "../../../lib/session";
 import { CreatePackageForm } from "./create-package-form";
@@ -19,7 +20,7 @@ export default async function ResellerPackagesPage(): Promise<React.ReactElement
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-[#010a19] dark:text-white">Offres</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -31,7 +32,7 @@ export default async function ResellerPackagesPage(): Promise<React.ReactElement
 
       <div className="space-y-4">
         {withEntitlements.filter(Boolean).length === 0 ? (
-          <p className="text-sm text-slate-500">Aucune offre pour le moment.</p>
+          <EmptyState title="Aucune offre pour le moment" />
         ) : (
           withEntitlements.map((item) => {
             if (!item) {
@@ -40,7 +41,7 @@ export default async function ResellerPackagesPage(): Promise<React.ReactElement
             return (
               <div
                 key={item.package.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0d1526]"
+                className="hh-card"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>

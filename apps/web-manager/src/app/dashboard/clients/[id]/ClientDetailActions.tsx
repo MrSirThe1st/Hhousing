@@ -1,5 +1,6 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import ActionMenu from "../../../../components/action-menu";
@@ -22,7 +23,7 @@ export default function ClientDetailActions({ clientId }: ClientDetailActionsPro
     setDeleting(true);
     setError(null);
 
-    const result = await deleteWithAuth(`/api/owners/${clientId}`);
+    const result = await deleteWithAuth(`/api/owners/${clientId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       alert(result.error || "Une erreur est survenue lors de la suppression.");
@@ -36,13 +37,13 @@ export default function ClientDetailActions({ clientId }: ClientDetailActionsPro
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <ActionMenu
+      <ActionMenu pending={deleting}
         triggerLabel="Actions"
         items={[
-          { label: "Modifier le client", href: `/dashboard/clients/${clientId}/edit` },
+          { icon: "pencil", label: "Modifier le client", href: `/dashboard/clients/${clientId}/edit` },
           { label: "Affecter un bien / Inviter", href: `/dashboard/clients/${clientId}/assign` },
           {
-            label: deleting ? "Suppression..." : "Supprimer le client",
+            icon: "trash-2", label: deleting ? "Suppression..." : "Supprimer le client",
             onSelect: handleDelete,
             tone: "danger",
             disabled: deleting

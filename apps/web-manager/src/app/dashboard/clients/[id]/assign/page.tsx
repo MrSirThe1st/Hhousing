@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createRepositoryFromEnv } from "../../../../api/shared";
@@ -69,12 +70,12 @@ export default async function ClientAssignmentPage(
     .sort((left, right) => left.name.localeCompare(right.name, "fr"));
 
   return (
-    <div className="space-y-6 p-8">
-      <Link href={`/dashboard/clients/${client.id}`} className="inline-block text-sm text-[#0063fe] hover:underline">
-        ← Retour a la fiche client
+    <div className="workspace-page workspace-form space-y-6">
+      <Link href={`/dashboard/clients/${client.id}`} className="hh-btn hh-btn-ghost hh-btn-back">
+        <UiIcon name="arrow-left" /> Retour a la fiche client
       </Link>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="hh-card">
         <h1 className="text-2xl font-semibold text-[#010a19]">Affectation et invitation</h1>
         <p className="mt-1 text-sm text-gray-500">
           Gerer les biens rattaches et envoyer l&apos;invitation proprietaire pour {client.name}.

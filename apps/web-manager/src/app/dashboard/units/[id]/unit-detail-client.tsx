@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { floorName } from "../../../../lib/mixed-use-unit-groups";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -9,7 +12,6 @@ import type { ReactElement, FormEvent } from "react";
 import type { Property, Unit } from "@hhousing/domain";
 import { deleteWithAuth, patchWithAuth } from "../../../../lib/api-client";
 import ActionMenu from "../../../../components/action-menu";
-import UniversalLoadingState from "../../../../components/universal-loading-state";
 import {
   UNIT_USE_CLASS_OPTIONS,
   readUnitUseClass,
@@ -133,7 +135,7 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
     event.preventDefault();
     setSaving(true);
     setError(null);
-    const result = await patchWithAuth<Unit>(`/api/units/${id}`, formData);
+    const result = await patchWithAuth<Unit>(`/api/units/${id}`, formData).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setSaving(false);
@@ -153,7 +155,7 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
     }
     setDeleting(true);
     setError(null);
-    const result = await deleteWithAuth(`/api/units/${id}`);
+    const result = await deleteWithAuth(`/api/units/${id}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setDeleting(false);
@@ -169,9 +171,9 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
   const propertyImageUrl = property?.photoUrls[0] ?? null;
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       <div>
-        <Link href={`/dashboard/properties/${unit.propertyId}`} className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">← Retour à la propriété</Link>
+        <Link href={`/dashboard/properties/${unit.propertyId}`} className="hh-btn hh-btn-ghost hh-btn-back mb-4"><UiIcon name="arrow-left" /> Retour à la propriété</Link>
       </div>
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {!editMode ? (
@@ -197,7 +199,7 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <ActionMenu items={[{ label: "Modifier l’unité", onSelect: () => setEditMode(true) }, { label: deleting ? "Suppression..." : "Supprimer l’unité", onSelect: () => { void handleDelete(); }, tone: "danger", disabled: deleting }]} />
+                <ActionMenu pending={deleting} items={[{ icon: "pencil", label: "Modifier l’unité", onSelect: () => setEditMode(true) }, { icon: "trash-2", label: deleting ? "Suppression..." : "Supprimer l’unité", onSelect: () => { void handleDelete(); }, tone: "danger", disabled: deleting }]} />
               </div>
             </div>
             <div className="mt-6 border-t border-slate-200 pt-5"><h2 className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500"><LayersIcon className="h-4 w-4" />Résumé</h2><div className="mt-3 grid gap-x-6 gap-y-4 md:grid-cols-3 xl:grid-cols-6"><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><MoneyIcon className="h-3.5 w-3.5" />Loyer</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencyAmount(unit.monthlyRentAmount, unit.currencyCode)}</p></div><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><MoneyIcon className="h-3.5 w-3.5" />Caution</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{formatCurrencyAmount(unit.depositAmount, unit.currencyCode)}</p></div><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><BedIcon className="h-3.5 w-3.5" />Chambres</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{formatOptionalNumber(unit.bedroomCount)}</p></div><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><BathIcon className="h-3.5 w-3.5" />Salles de bain</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{formatOptionalNumber(unit.bathroomCount)}</p></div><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><RulerIcon className="h-3.5 w-3.5" />Surface</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{formatOptionalNumber(unit.sizeSqm, "m²")}</p></div><div><p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><CalendarIcon className="h-3.5 w-3.5" />Créée le</p><p className="mt-1 text-sm font-semibold text-[#010a19]">{new Date(unit.createdAtIso).toLocaleDateString("fr-FR")}</p></div></div></div>
@@ -228,18 +230,13 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Devise</label><select value={formData.currencyCode} onChange={(event) => setFormData((previous) => ({ ...previous, currencyCode: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="CDF">CDF (Franc Congolais)</option><option value="USD">USD (Dollar Américain)</option></select></div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Statut</label><select value={formData.status} onChange={(event) => setFormData((previous) => ({ ...previous, status: event.target.value as "vacant" | "occupied" | "inactive" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="vacant">Libre</option><option value="occupied">Occupée</option><option value="inactive">Inactive</option></select></div>
             {error ? <p className="rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p> : null}
-            <div className="flex gap-2"><button type="submit" disabled={saving} className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60">{saving ? "Enregistrement..." : "Enregistrer"}</button><button type="button" onClick={() => { setEditMode(false); setFormData(unitFormFrom(unit, useClass)); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Annuler</button></div>
+            <div className="hh-form-actions"><button type="button" onClick={() => { setEditMode(false); setFormData(unitFormFrom(unit, useClass)); }} className="hh-btn hh-btn-outline">Annuler</button><PendingButton pending={saving} type="submit" disabled={saving} className="hh-btn hh-btn-primary">Enregistrer</PendingButton></div>
           </form>
         )}
       </div>
       <ContextualDocumentPanel attachmentType="unit" attachmentId={id} title="Documents de l'unité" description="Centralisez ici les plans, états des lieux, contrats techniques et tout document propre à cette unité." addButtonLabel="Ajouter un document" showAddButton={true} onAddButtonClick={() => setDocumentModalOpen(true)} refreshSignal={documentRefreshSignal} />
-      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document à l'unité"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à cette unité.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="unit" attachmentId={id} defaultDocumentType="other" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); }} /></div></div></div> : null}
+      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document à l'unité"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à cette unité.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="hh-btn hh-btn-outline"><UiIcon name="x" /> Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="unit" attachmentId={id} defaultDocumentType="other" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); }} /></div></div></div> : null}
 
-      {deleting ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

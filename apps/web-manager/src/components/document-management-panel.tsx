@@ -1,5 +1,10 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import EmptyState from "@/components/empty-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Document, DocumentType, DocumentAttachmentType } from "@hhousing/domain";
@@ -107,7 +112,8 @@ export default function DocumentManagementPanel({
     const supabase = createSupabaseBrowserClient();
     const filePath = `${organizationId}/${documentForm.attachmentType}/${documentForm.attachmentId}/${Date.now()}-${documentForm.file.name}`;
 
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, documentForm.file);
+    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, documentForm.file)
+      .catch(() => ({ error: { message: "Connexion interrompue pendant l’import." } }));
     if (uploadError) {
       if (uploadError.message.toLowerCase().includes("row-level security policy")) {
         setError(
@@ -129,7 +135,7 @@ export default function DocumentManagementPanel({
       documentType: documentForm.documentType,
       attachmentType: documentForm.attachmentType,
       attachmentId: documentForm.attachmentId.trim()
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -156,7 +162,7 @@ export default function DocumentManagementPanel({
     setDeleting(documentId);
     setError(null);
 
-    const result = await deleteWithAuth(`/api/documents/${documentId}`);
+    const result = await deleteWithAuth(`/api/documents/${documentId}`).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -176,14 +182,14 @@ export default function DocumentManagementPanel({
   }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="workspace-page space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-[#010a19]">Documents</h1>
         <button
           onClick={() => setShowUploadForm(!showUploadForm)}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0]"
+          className="hh-btn hh-btn-primary"
         >
-          {showUploadForm ? "Annuler" : "+ Télécharger"}
+          {!showUploadForm && <UiIcon name="upload" />} {showUploadForm ? "Annuler" : "Importer"}
         </button>
       </div>
 
@@ -208,17 +214,16 @@ export default function DocumentManagementPanel({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input
-              type="file"
+            <FileUpload
+              label="Document" selection={documentForm.file}
               onChange={handleFileChange}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               required
             />
             <input
               value={documentForm.fileName}
               onChange={(e) => setDocumentForm(prev => ({ ...prev, fileName: e.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="Nom du fichier (optionnel)"
+              placeholder="Nom du fichier (facultatif)"
             />
           </div>
 
@@ -258,22 +263,19 @@ export default function DocumentManagementPanel({
             />
           </div>
 
-          <button
+          <PendingButton pending={busy}
             type="submit"
-            disabled={busy}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            {busy ? "Téléchargement..." : "Télécharger le document"}
-          </button>
+            <UiIcon name="upload" /> Importer le document
+          </PendingButton>
         </form>
       )}
 
       {documents.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-6 text-sm text-gray-400">
-          Aucun document pour l&apos;instant.
-        </div>
+        <EmptyState title="Aucun document pour le moment" />
       ) : (
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+        <div className="hh-table-frame overflow-x-auto">
           <div className="border-b border-gray-200 bg-gray-50 px-4 py-3 flex gap-2 flex-wrap">
             <button
               onClick={() => setTypeFilter("all")}
@@ -300,15 +302,15 @@ export default function DocumentManagementPanel({
             ))}
           </div>
 
-          <table className="w-full text-sm">
+          <table className="hh-table">
             <thead className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide">
               <tr>
                 <th className="px-4 py-3 text-left">Nom du fichier</th>
                 <th className="px-4 py-3 text-left">Type</th>
                 <th className="px-4 py-3 text-left">Attaché à</th>
-                <th className="px-4 py-3 text-left">Taille</th>
+                <th className="hh-number px-4 py-3 text-left">Taille</th>
                 <th className="px-4 py-3 text-left">Date</th>
-                <th className="px-4 py-3 text-left">Actions</th>
+                <th className="hh-row-actions px-4 py-3 text-left">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -325,11 +327,11 @@ export default function DocumentManagementPanel({
                       ? `${ATTACHMENT_TYPE_LABELS[doc.attachmentType]} (${doc.attachmentId.substring(0, 12)}...)`
                       : "Bibliothèque générale"}
                   </td>
-                  <td className="px-4 py-3 text-gray-500">{formatFileSize(doc.fileSize)}</td>
+                  <td className="hh-number px-4 py-3 text-gray-500">{formatFileSize(doc.fileSize)}</td>
                   <td className="px-4 py-3 text-gray-500">
                     {new Date(doc.createdAtIso).toLocaleDateString("fr-FR")}
                   </td>
-                  <td className="px-4 py-3 space-x-3">
+                  <td className="hh-row-actions px-4 py-3 space-x-3">
                     <a
                       href={documentAuthenticatedFileHref(doc.id)}
                       target="_blank"
@@ -338,13 +340,13 @@ export default function DocumentManagementPanel({
                     >
                       Ouvrir
                     </a>
-                    <button
+                    <PendingButton pending={deleting === doc.id}
                       onClick={() => handleDeleteDocument(doc.id)}
                       disabled={deleting === doc.id}
-                      className="text-red-600 hover:underline text-sm font-medium disabled:opacity-60"
+                      className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive"
                     >
-                      {deleting === doc.id ? "..." : "Supprimer"}
-                    </button>
+                      <UiIcon name="trash-2" /> Supprimer
+                    </PendingButton>
                   </td>
                 </tr>
               ))}
@@ -352,9 +354,7 @@ export default function DocumentManagementPanel({
           </table>
 
           {filteredDocuments.length === 0 && (
-            <div className="px-4 py-8 text-center text-sm text-gray-400">
-              Aucun document dans cette catégorie.
-            </div>
+            <EmptyState kind="filtered" description="Modifiez les filtres pour élargir la recherche." />
           )}
         </div>
       )}

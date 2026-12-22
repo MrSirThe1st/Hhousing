@@ -1,5 +1,7 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import FileUpload from "./file-upload";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UpdateOrganizationOutput } from "@hhousing/api-contracts";
@@ -122,8 +124,8 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
   const isIndividual = isIndividualExperience(organization.platformExperience);
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-      <section className="h-fit space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+    <form onSubmit={handleSubmit} className="grid gap-6 @min-[880px]:grid-cols-[280px_minmax(0,1fr)]">
+      <section className="hh-card h-fit space-y-4">
         <div>
           <h2 className="text-base font-semibold text-[#010a19]">Logo</h2>
           <p className="mt-1 text-sm text-slate-500">Affiché dans votre espace gestion et dans les emails.</p>
@@ -135,16 +137,15 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
             <div className="flex h-40 items-center justify-center text-sm text-slate-400">Aucun logo ajouté</div>
           )}
         </div>
-        <input
-          type="file"
+        <FileUpload
+          label="Logo de l’organisation" selection={logoFile}
           accept="image/*"
           onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
           disabled={!canEdit || busy}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
         />
       </section>
 
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section className="hh-card space-y-4">
         <div>
           <h2 className="text-base font-semibold text-[#010a19]">
             {isIndividual ? "Détails de votre espace" : "Détails de l'organisation"}
@@ -157,7 +158,7 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
         </div>
 
         {message ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{message}</div> : null}
-        {error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+        {error ? <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
         {!canEdit ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
             Seul le créateur initial de l'organisation peut modifier ces informations.
@@ -256,9 +257,9 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
           </label>
         </div>
 
-        <button type="submit" disabled={!canEdit || busy} className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60">
-          {busy ? "Enregistrement..." : "Enregistrer"}
-        </button>
+        <PendingButton pending={busy} type="submit" disabled={!canEdit || busy} className="hh-btn hh-btn-primary">
+          Enregistrer
+        </PendingButton>
       </section>
     </form>
   );

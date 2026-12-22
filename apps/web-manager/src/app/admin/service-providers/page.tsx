@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createServiceProviderRepositoryFromEnv } from "@hhousing/data-access";
 import AdminServiceProviderRowActions from "../../../components/admin-service-provider-row-actions";
@@ -45,7 +46,7 @@ export default async function AdminServiceProvidersPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="workspace-heading">
         <div>
           <h2 className="text-2xl font-semibold text-[#010a19] dark:text-white">Artisans et services</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -55,22 +56,22 @@ export default async function AdminServiceProvidersPage({
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/service-providers/categories"
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="hh-btn hh-btn-outline"
           >
             Catégories
           </Link>
           <Link
             href="/admin/service-providers/new"
-            className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+            className="hh-btn hh-btn-primary hh-btn-admin"
           >
-            + Ajouter un prestataire
+            <UiIcon name="plus" /> Ajouter un prestataire
           </Link>
         </div>
       </div>
 
       <form className="flex flex-col gap-3 lg:flex-row" method="get">
         <input
-          type="search"
+          type="search" aria-label="Rechercher nom ou téléphone"
           name="search"
           defaultValue={search ?? ""}
           placeholder="Rechercher nom ou téléphone…"
@@ -100,14 +101,14 @@ export default async function AdminServiceProvidersPage({
         </select>
         <button
           type="submit"
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white dark:bg-slate-100 dark:text-slate-900"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
-          Filtrer
+          <UiIcon name="filter" /> Filtrer
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Prestataire</th>
@@ -115,7 +116,7 @@ export default async function AdminServiceProvidersPage({
               <th className="px-4 py-3">Téléphone</th>
               <th className="px-4 py-3">Source</th>
               <th className="px-4 py-3">Statut</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="hh-row-actions px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -164,7 +165,7 @@ export default async function AdminServiceProvidersPage({
                       {verificationLabel(provider.isVerified)}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="hh-row-actions px-4 py-3">
                     <AdminServiceProviderRowActions provider={provider} />
                   </td>
                 </tr>

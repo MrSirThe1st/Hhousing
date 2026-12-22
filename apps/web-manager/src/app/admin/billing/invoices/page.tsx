@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import {
   createPlatformBillingRepositoryFromEnv,
@@ -89,7 +90,7 @@ export default async function AdminBillingInvoicesPage({
       <form className="flex flex-col gap-3 sm:flex-row" method="get">
         <input type="hidden" name="view" value={view} />
         <input
-          type="search"
+          type="search" aria-label="Rechercher · Org, numéro de facture"
           name="search"
           defaultValue={search ?? ""}
           placeholder="Org, numéro de facture…"
@@ -118,27 +119,27 @@ export default async function AdminBillingInvoicesPage({
         ) : null}
         <button
           type="submit"
-          className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
-          Filtrer
+          <UiIcon name="filter" /> Filtrer
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <div className="hh-table-frame overflow-hidden">
         {invoices.length === 0 ? (
           <p className="p-5 text-sm text-slate-500">Aucune facture dans cette vue.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+            <table className="hh-table">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400 dark:border-slate-800">
                 <tr>
                   <th className="px-4 py-3 font-medium">Facture</th>
                   <th className="px-4 py-3 font-medium">Org</th>
-                  <th className="px-4 py-3 font-medium">Montant</th>
+                  <th className="hh-number px-4 py-3 font-medium">Montant</th>
                   <th className="px-4 py-3 font-medium">Statut</th>
                   <th className="px-4 py-3 font-medium">{view === "paid" ? "Payée" : "Échéance"}</th>
                   <th className="px-4 py-3 font-medium">Signal</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
+                  <th className="hh-row-actions px-4 py-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -164,7 +165,7 @@ export default async function AdminBillingInvoicesPage({
                           {invoice.organizationName}
                         </Link>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hh-number px-4 py-3">
                         {formatBillingMoney(invoice.amountDue, invoice.currencyCode)}
                       </td>
                       <td className="px-4 py-3">
@@ -187,7 +188,7 @@ export default async function AdminBillingInvoicesPage({
                           <span className="text-xs text-slate-400">Non</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hh-row-actions px-4 py-3">
                         {invoice.status === "issued" ? (
                           <AdminInvoiceActions invoiceId={invoice.id} status={invoice.status} compact />
                         ) : (

@@ -1,3 +1,5 @@
-import TableSkeleton from "../../components/table-skeleton";
+import UniversalLoadingState from "@/components/universal-loading-state";
 
-export default TableSkeleton;
+export default function Loading() {
+  return <UniversalLoadingState minHeightClassName="min-h-dvh" />;
+}

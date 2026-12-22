@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createPlatformAdminRepositoryFromEnv } from "@hhousing/data-access";
@@ -32,8 +33,8 @@ export default async function AdminUserDetailPage({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/users" className="text-sm text-slate-500 hover:underline dark:text-slate-400">
-          ← Utilisateurs
+        <Link href="/admin/users" className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted">
+          <UiIcon name="arrow-left" /> Utilisateurs
         </Link>
         <h2 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
           {user.email ?? "Utilisateur"}
@@ -69,7 +70,7 @@ export default async function AdminUserDetailPage({
         isSelf={user.userId === session.userId}
       />
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Appartenances</h3>
         {user.memberships.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">Aucune appartenance organisationnelle.</p>
@@ -95,7 +96,7 @@ export default async function AdminUserDetailPage({
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Accès portail propriétaire</h3>
         {user.ownerPortalAccesses.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">Aucun accès owner portal.</p>

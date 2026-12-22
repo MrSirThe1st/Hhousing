@@ -9,7 +9,7 @@ export default async function DashboardBillingSettingsPage(): Promise<React.Reac
   const estimate = await repo.estimateOrganizationBilling(session.organizationId);
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-settings space-y-6">
       <div>
         <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">Paramètres</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -17,7 +17,7 @@ export default async function DashboardBillingSettingsPage(): Promise<React.Reac
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-sm font-semibold text-[#010a19] dark:text-white">Offre &amp; tarification</h3>
         {estimate ? (
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export default async function DashboardBillingSettingsPage(): Promise<React.Reac
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <h3 className="text-sm font-semibold text-[#010a19] dark:text-white">Support</h3>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           Une question sur une facture ou un paiement&nbsp;? Contactez le support Haraka.

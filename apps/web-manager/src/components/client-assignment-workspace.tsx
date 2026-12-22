@@ -1,5 +1,7 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Property } from "@hhousing/domain";
@@ -37,7 +39,7 @@ export default function ClientAssignmentWorkspace({
 
     const result = await patchWithAuth<Property>(`/api/properties/${propertyId}/client`, {
       clientId
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -58,7 +60,7 @@ export default function ClientAssignmentWorkspace({
 
     const result = await patchWithAuth<Property>(`/api/properties/${propertyId}/client`, {
       clientId: null
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -84,7 +86,7 @@ export default function ClientAssignmentWorkspace({
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="hh-card">
         <h2 className="text-lg font-semibold text-[#010a19]">Affecter un bien a ce client</h2>
         {assignableProperties.length === 0 ? (
           <p className="mt-4 text-sm text-gray-500">Aucun bien disponible a affecter.</p>
@@ -107,7 +109,7 @@ export default function ClientAssignmentWorkspace({
               </select>
             </label>
 
-            <button
+            <PendingButton pending={busyPropertyId !== null} shared
               type="button"
               onClick={() => {
                 if (selectedPropertyId.length > 0) {
@@ -115,15 +117,15 @@ export default function ClientAssignmentWorkspace({
                 }
               }}
               disabled={selectedPropertyId.length === 0 || busyPropertyId !== null}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              {busyPropertyId !== null ? "Affectation..." : "Affecter"}
-            </button>
+              Affecter
+            </PendingButton>
           </div>
         )}
       </section>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="hh-card">
         <h2 className="text-lg font-semibold text-[#010a19]">Biens deja rattaches</h2>
         <p className="mt-1 text-sm text-gray-500">
           Retirez un bien si vous devez le repasser dans le portefeuille organisation.
@@ -133,13 +135,13 @@ export default function ClientAssignmentWorkspace({
           <p className="mt-4 text-sm text-gray-500">Ce proprietaire n&apos;a encore aucun bien rattache.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-sm">
+            <table className="hh-table">
               <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Bien</th>
                   <th className="px-4 py-3">Ville</th>
-                  <th className="px-4 py-3">Unites</th>
-                  <th className="px-4 py-3">Occupees</th>
+                  <th className="hh-number px-4 py-3">Unites</th>
+                  <th className="hh-number px-4 py-3">Occupees</th>
                   <th className="px-4 py-3">Action</th>
                 </tr>
               </thead>
@@ -148,19 +150,19 @@ export default function ClientAssignmentWorkspace({
                   <tr key={property.id}>
                     <td className="px-4 py-3 font-medium text-[#010a19]">{property.name}</td>
                     <td className="px-4 py-3 text-gray-600">{property.city}</td>
-                    <td className="px-4 py-3 text-gray-600">{property.unitCount}</td>
-                    <td className="px-4 py-3 text-gray-600">{property.occupiedUnitCount}</td>
+                    <td className="hh-number px-4 py-3 text-gray-600">{property.unitCount}</td>
+                    <td className="hh-number px-4 py-3 text-gray-600">{property.occupiedUnitCount}</td>
                     <td className="px-4 py-3">
-                      <button
+                      <PendingButton pending={busyPropertyId === property.id} shared
                         type="button"
                         onClick={() => {
                           void handleUnassign(property.id);
                         }}
                         disabled={busyPropertyId === property.id}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                        className="hh-btn hh-btn-outline"
                       >
-                        {busyPropertyId === property.id ? "Retrait..." : "Retirer"}
-                      </button>
+                        Retirer
+                      </PendingButton>
                     </td>
                   </tr>
                 ))}

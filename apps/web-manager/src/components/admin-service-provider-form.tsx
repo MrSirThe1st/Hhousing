@@ -1,12 +1,13 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServiceProviderCategory } from "@hhousing/domain";
 import AdminAddCategoryDialog from "./admin-add-category-dialog";
 import CitySelect from "./city-select";
 import CreateSuccessBanner from "./create-success-banner";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface AdminServiceProviderFormProps {
   mode: "create" | "edit";
@@ -105,7 +106,7 @@ export default function AdminServiceProviderForm({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="space-y-4">
       {message ? (
         <CreateSuccessBanner
           message={message}
@@ -218,29 +219,24 @@ export default function AdminServiceProviderForm({
           />
         </label>
 
-        <div className="flex gap-2 pt-2">
-          <button
-            type="submit"
-            disabled={pending || categories.length === 0}
-            className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
-          >
-            {mode === "create" ? "Créer" : "Enregistrer"}
-          </button>
+        <div className="hh-form-actions pt-2">
           <button
             type="button"
             onClick={() => router.back()}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            className="hh-btn hh-btn-outline"
           >
             Annuler
           </button>
+          <PendingButton pending={pending}
+            type="submit"
+            disabled={pending || categories.length === 0}
+            className="hh-btn hh-btn-primary hh-btn-admin"
+          >
+            {mode === "create" && <UiIcon name="plus" />} {mode === "create" ? "Créer" : "Enregistrer"}
+          </PendingButton>
         </div>
       </form>
 
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

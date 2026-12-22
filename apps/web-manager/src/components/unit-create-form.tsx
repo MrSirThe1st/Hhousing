@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -7,7 +10,6 @@ import type { CreateUnitOutput, PropertyWithUnitsView } from "@hhousing/api-cont
 import { postWithAuth } from "../lib/api-client";
 import { AMENITY_OPTIONS, FEATURE_OPTIONS, UNIT_USE_CLASS_OPTIONS } from "./property-form-options";
 import type { UnitFormState } from "./property-management.types";
-import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import posthog from "posthog-js";
 
@@ -252,7 +254,7 @@ export default function UnitCreateForm({
         features: unitForm.features
       };
 
-      const result = await postWithAuth<CreateUnitOutput>("/api/units", payload);
+      const result = await postWithAuth<CreateUnitOutput>("/api/units", payload).catch(requestFailed);
 
       if (!result.success) {
         setError(
@@ -286,16 +288,16 @@ export default function UnitCreateForm({
   }
 
   return (
-    <div className="p-8">
+    <div className="workspace-page workspace-form">
       <div className="mb-6">
-        <Link href="/dashboard/properties" className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour à mes biens
+        <Link href="/dashboard/properties" className="hh-btn hh-btn-ghost hh-btn-back mb-4">
+          <UiIcon name="arrow-left" /> Retour à mes biens
         </Link>
         <h1 className="text-2xl font-semibold text-[#010a19]">Ajouter un ou plusieurs logements</h1>
         <p className="mt-1 text-sm text-gray-500">Les unités seront ajoutées dans {currentScopeLabel.toLowerCase()}.</p>
       </div>
 
-      <form onSubmit={handleCreateUnit} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4 lg:max-w-5xl">
+      <form onSubmit={handleCreateUnit} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
         <div>
           <h2 className="text-base font-semibold text-[#010a19]">Configuration des unités</h2>
           <p className="mt-1 text-sm text-gray-500">
@@ -355,7 +357,7 @@ export default function UnitCreateForm({
           </p>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <label className="block text-sm font-medium text-gray-700 xl:col-span-2">
             <UnitFieldLabel icon="unit" label="Numéro ou préfixe d'unité" />
             <input
@@ -506,22 +508,19 @@ export default function UnitCreateForm({
           </div>
         ) : null}
 
-        <button
-          type="submit"
-          disabled={unitBusy || unitCreateOptions.length === 0}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
-        >
-          {selectedCreateProperty?.property.propertyType === "multi_unit" && Number(unitForm.unitCount || "1") > 1
-            ? "Créer les unités"
-            : "Créer l'unité"}
-        </button>
+        <div className="hh-form-actions">
+          <PendingButton pending={unitBusy}
+            type="submit"
+            disabled={unitBusy || unitCreateOptions.length === 0}
+            className="hh-btn hh-btn-primary"
+          >
+            <UiIcon name="plus" /> {selectedCreateProperty?.property.propertyType === "multi_unit" && Number(unitForm.unitCount || "1") > 1
+              ? "Créer les unités"
+              : "Créer l'unité"}
+          </PendingButton>
+        </div>
       </form>
 
-      {unitBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

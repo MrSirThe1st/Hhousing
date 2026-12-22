@@ -1,10 +1,13 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CreateOwnerOutput } from "@hhousing/api-contracts";
 import { postWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import CitySelect from "./city-select";
 import ProvinceSelect from "./province-select";
@@ -112,7 +115,7 @@ export default function OwnerClientCreatePanel({
       state: form.state.trim() || null,
       phoneNumber: form.phoneNumber.trim() || null,
       profilePictureUrl
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -130,7 +133,7 @@ export default function OwnerClientCreatePanel({
   }
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="hh-card">
       <div>
         <h2 className="text-base font-semibold text-[#010a19]">Ajouter un owner tiers</h2>
         <p className="mt-1 text-sm text-gray-500">
@@ -165,15 +168,14 @@ export default function OwnerClientCreatePanel({
             />
           </label>
 
-          <label className="block text-sm font-medium text-gray-700">
+          <div className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Photo de profil</span>
-            <input
-              type="file"
+            <FileUpload
+              label="Photo du propriétaire" selection={profilePicture} preview
               accept="image/*"
               onChange={(event) => setProfilePicture(event.target.files?.[0] ?? null)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             />
-          </label>
+          </div>
 
           <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-[#010a19]">
             <input
@@ -250,13 +252,13 @@ export default function OwnerClientCreatePanel({
         </p>
 
         <div className="flex items-center justify-end">
-          <button
+          <PendingButton pending={busy}
             type="submit"
             disabled={busy || form.fullName.trim().length === 0 || (form.isCompany && form.companyName.trim().length === 0)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            Ajouter
-          </button>
+            <UiIcon name="plus" /> Ajouter
+          </PendingButton>
         </div>
       </form>
 
@@ -288,11 +290,6 @@ export default function OwnerClientCreatePanel({
         </div>
       ) : null}
 
-      {busy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </section>
   );
 }

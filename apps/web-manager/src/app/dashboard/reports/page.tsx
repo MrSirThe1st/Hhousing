@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import CurrencyTotalStack from "../../../components/currency-total-stack";
 import FinanceFilterForm from "../../../components/finance-filter-form";
@@ -21,8 +22,8 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
   const pdfHref = `/reports/finance/print${exportQuery.length > 0 ? `?${exportQuery}` : ""}`;
 
   return (
-    <div id="reports-container" className="space-y-6 p-8">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div id="reports-container" className="workspace-page space-y-6">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Rapports</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -33,17 +34,17 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         <div className="flex flex-wrap items-center gap-3">
           <a
             href={csvHref}
-            className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="hh-btn hh-btn-outline"
           >
-            Exporter CSV
+            <UiIcon name="download" /> Exporter CSV
           </a>
           <Link
             href={pdfHref}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary"
           >
-            Exporter PDF
+            <UiIcon name="download" /> Exporter PDF
           </Link>
         </div>
       </div>
@@ -57,40 +58,40 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Revenus encaissés</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.revenueDataset.revenueTotals} /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Dépenses</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.expenseDataset.expenseTotals} /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Performance nette</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.netTotals} /></div>
           <p className="mt-1 text-xs text-slate-500">Encaissé moins dépenses. Ce n&apos;est pas un cash reversé.</p>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Créances de clôture</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.receivable.closing} /></div>
         </article>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Créances d&apos;ouverture</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.receivable.opening} size="sm" /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Cautions d&apos;ouverture</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.opening} size="sm" /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Cautions reçues / remboursées</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodCredits} size="sm" /></div>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodDebits} size="sm" tone="muted" /></div>
         </article>
-        <article className="rounded-xl border border-slate-200 bg-white p-4">
+        <article className="hh-card hh-kpi">
           <p className="text-xs uppercase tracking-wide text-slate-500">Cautions de clôture (passif)</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.closing} size="sm" /></div>
         </article>
@@ -114,7 +115,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         />
       </section>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section className="hh-card">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-[#010a19]">Lecture de vos biens</h2>

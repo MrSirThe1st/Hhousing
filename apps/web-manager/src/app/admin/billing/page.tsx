@@ -27,14 +27,14 @@ export default async function AdminBillingPage(): Promise<React.ReactElement> {
   return (
     <div className="space-y-6">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">MRR</p>
           <p className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
             {formatBillingMoney(dashboard.mrrAmount, currency)}
           </p>
           <p className="mt-1 text-xs text-slate-500">Période en cours</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Encours</p>
           <p className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
             {formatBillingMoney(dashboard.openReceivableAmount, currency)}
@@ -52,7 +52,7 @@ export default async function AdminBillingPage(): Promise<React.ReactElement> {
             {dashboard.overdueInvoiceCount} facture(s)
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0d1526]">
+        <div className="hh-card hh-kpi">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Collecté ce mois</p>
           <p className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
             {formatBillingMoney(dashboard.collectedMonthAmount, currency)}
@@ -89,8 +89,8 @@ export default async function AdminBillingPage(): Promise<React.ReactElement> {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-          <div className="flex items-center justify-between gap-3">
+        <section className="hh-card">
+          <div className="hh-card-header flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">
               Organisations à suivre
             </h2>
@@ -138,8 +138,8 @@ export default async function AdminBillingPage(): Promise<React.ReactElement> {
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
-          <div className="flex items-center justify-between gap-3">
+        <section className="hh-card">
+          <div className="hh-card-header flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">
               Factures ouvertes récentes
             </h2>

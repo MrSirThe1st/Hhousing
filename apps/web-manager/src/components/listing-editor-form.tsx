@@ -1,12 +1,15 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Listing } from "@hhousing/domain";
 import type { ManagerListingView } from "@hhousing/api-contracts";
 import { postWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface ListingEditorFormProps {
   organizationId: string;
@@ -319,7 +322,7 @@ export default function ListingEditorForm({
       showBathrooms: form.showBathrooms,
       showSizeSqm: form.showSizeSqm,
       showPostedBy: form.showPostedBy
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -467,16 +470,16 @@ export default function ListingEditorForm({
 
 return (
   <div className="min-h-screen bg-slate-50">
-    <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
+    <div className="workspace-page workspace-workflow space-y-6">
 
       {/* HEADER */}
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div>
           <Link
             href="/dashboard/listings?tab=listings"
-            className="text-sm font-medium text-blue-600 hover:underline"
+            className="hh-btn hh-btn-ghost hh-btn-back"
           >
-            ← Retour aux annonces
+            <UiIcon name="arrow-left" /> Retour aux annonces
           </Link>
 
           <h1 className="mt-3 text-2xl font-semibold text-slate-900">
@@ -517,28 +520,28 @@ return (
           </label>
         )}
         <div className="flex items-center gap-3">
-          <button
+          <PendingButton pending={busyAction === "draft"}
             type="button"
             onClick={() => {
               void saveListing("draft");
             }}
             disabled={isSubmitting}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            className="hh-btn hh-btn-outline"
           >
             Enregistrer
-          </button>
-          <button
+          </PendingButton>
+          <PendingButton pending={busyAction === "published" && !isBulkModalOpen}
             type="button"
             onClick={handlePublishClick}
             disabled={isSubmitting}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
             Publier l'annonce
-          </button>
+          </PendingButton>
         </div>
       </div>
 
-      <fieldset disabled={isSubmitting} className="grid xl:grid-cols-[1.2fr_0.8fr] gap-6">
+      <fieldset disabled={isSubmitting} className="workspace-columns [--main-share:1.5fr]">
 
         {/* LEFT */}
         <section className="space-y-6">
@@ -586,7 +589,7 @@ return (
                     <button
                       type="button"
                       onClick={useAllPropertyPhotos}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
+                      className="hh-btn hh-btn-outline hh-btn-sm"
                     >
                       Utiliser toutes
                     </button>
@@ -651,11 +654,10 @@ return (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-slate-600">Image de couverture</p>
 
-                  <input
-                    type="file"
+                  <FileUpload
+                    label="Image de couverture" selection={coverUpload?.file ?? null} externalGallery
                     accept="image/*"
                     onChange={handleCoverSelection}
-                    className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
 
                   {(coverUpload || form.coverImageUrl) && (
@@ -687,12 +689,11 @@ return (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-slate-600">Images de galerie</p>
 
-                  <input
-                    type="file"
+                  <FileUpload
+                    label="Images de galerie" selection={galleryUploads.map(upload => upload.file)} externalGallery
                     multiple
                     accept="image/*"
                     onChange={handleGallerySelection}
-                    className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   />
 
                   {(form.galleryImageUrls.length || galleryUploads.length) ? (
@@ -705,9 +706,9 @@ return (
                           />
                           <button
                             onClick={() => removeExistingGalleryImage(url)}
-                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-xs bg-white px-2 py-1 rounded shadow"
+                            className="absolute top-2 right-2 hh-btn hh-btn-outline hh-btn-destructive hh-btn-sm"
                           >
-                            Supprimer
+                            <UiIcon name="trash-2" /> Supprimer
                           </button>
                         </div>
                       ))}
@@ -720,9 +721,9 @@ return (
                           />
                           <button
                             onClick={() => removePendingGalleryImage(upload.id)}
-                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-xs bg-white px-2 py-1 rounded shadow"
+                            className="absolute top-2 right-2 hh-btn hh-btn-outline hh-btn-destructive hh-btn-sm"
                           >
-                            Supprimer
+                            <UiIcon name="trash-2" /> Supprimer
                           </button>
                         </div>
                       ))}
@@ -795,11 +796,6 @@ return (
 
       </fieldset>
 
-      {isSubmitting ? (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
 
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
@@ -861,19 +857,19 @@ return (
               <button
                 type="button"
                 onClick={() => setIsBulkModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler
               </button>
-              <button
+              <PendingButton pending={isSubmitting}
                 type="button"
                 onClick={() => {
                   void saveBatchListings();
                 }}
-                className="rounded-xl bg-[#0063FE] hover:bg-[#0052d4] px-5 py-2 text-sm font-semibold text-white transition cursor-pointer"
+                className="hh-btn hh-btn-primary"
               >
-                Appliquer et publier {selectedUnitIds.length + 1} annonces
-              </button>
+                Appliquer et publier  {selectedUnitIds.length + 1} annonces
+              </PendingButton>
             </div>
           </div>
         </div>

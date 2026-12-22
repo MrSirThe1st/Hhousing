@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import { useEffect } from "react";
 import Link from "next/link";
 
@@ -16,14 +17,14 @@ export default function ReportPrintTrigger({ backHref }: ReportPrintTriggerProps
     <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
       <Link
         href={backHref}
-        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+        className="hh-btn hh-btn-outline"
       >
-        Retour aux rapports
+        <UiIcon name="arrow-left" /> Retour aux rapports
       </Link>
       <button
         type="button"
         onClick={() => window.print()}
-        className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0]"
+        className="hh-btn hh-btn-primary"
       >
         Imprimer / Sauvegarder en PDF
       </button>

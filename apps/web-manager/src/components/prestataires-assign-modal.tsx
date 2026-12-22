@@ -1,10 +1,11 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
-import UniversalLoadingState from "./universal-loading-state";
 
 type AssignTab = "catalogue" | "mine";
 
@@ -99,12 +100,10 @@ export default function PrestatairesAssignModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
-            aria-label="Fermer"
+            className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
+            aria-label="Fermer" title="Fermer"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <UiIcon name="x" />
           </button>
         </div>
 
@@ -191,26 +190,21 @@ export default function PrestatairesAssignModal({
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="hh-btn hh-btn-outline"
           >
             Annuler
           </button>
-          <button
+          <PendingButton pending={pending}
             type="button"
             onClick={() => void onConfirm()}
             disabled={pending || !selectedId}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
             Confirmer
-          </button>
+          </PendingButton>
         </div>
       </div>
 
-      {pending ? (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

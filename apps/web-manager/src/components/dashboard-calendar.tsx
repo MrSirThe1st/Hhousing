@@ -1,11 +1,13 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import type { DashboardCalendarEntry, DashboardWorkflowRelatedOption } from "../lib/dashboard-workflow.types";
 import type { DashboardCalendarEventTone, DashboardCalendarProps } from "./dashboard-calendar.types";
-import UniversalLoadingState from "./universal-loading-state";
 
 const WEEKDAY_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
@@ -173,7 +175,6 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
     }
     return relatedOptions.filter((option) => option.type === formState.relatedType);
   }, [formState.relatedType, relatedOptions]);
-  const isActionBusy = formBusy || editFormBusy || busyEntryId !== null;
 
   for (const event of monthEntries) {
     const dateKey = getDateKey(new Date(event.startAtIso));
@@ -203,7 +204,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
       status: "scheduled",
       assignedUserId: currentUserId,
       ...relatedPayload
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -253,7 +254,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
       endAtIso: editFormState.endAt ? new Date(editFormState.endAt).toISOString() : null,
       eventType: editFormState.eventType,
       ...relatedPayload
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -273,7 +274,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
     setError(null);
     setMessage(null);
 
-    const result = await deleteWithAuth(`/api/calendar-events/${eventId}`);
+    const result = await deleteWithAuth(`/api/calendar-events/${eventId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusyEntryId(null);
@@ -298,9 +299,10 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
               <button
                 type="button"
                 onClick={() => setViewMonth(startOfMonth(addDays(viewMonth, -1)))}
-                className="rounded px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-[#010a19]"
+                aria-label="Mois précédent" title="Mois précédent"
+                className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
               >
-                ←
+                <UiIcon name="arrow-left" />
               </button>
               <button
                 type="button"
@@ -312,17 +314,18 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
               <button
                 type="button"
                 onClick={() => setViewMonth(startOfMonth(addDays(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1), 0)))}
-                className="rounded px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-[#010a19]"
+                aria-label="Mois suivant" title="Mois suivant"
+                className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
               >
-                →
+                <UiIcon name="arrow-right" />
               </button>
             </div>
             <button
               type="button"
               onClick={() => setShowCreateForm((currentValue) => !currentValue)}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+              className="hh-btn hh-btn-primary"
             >
-              {showCreateForm ? "Fermer" : "+ Nouvel événement"}
+              <UiIcon name={showCreateForm ? "x" : "plus"} /> {showCreateForm ? "Fermer" : "Nouvel événement"}
             </button>
           </div>
         </div>
@@ -428,17 +431,17 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="hh-btn hh-btn-outline"
             >
               Annuler
             </button>
-            <button
+            <PendingButton pending={formBusy}
               type="submit"
               disabled={formBusy || formState.title.trim().length === 0}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:cursor-not-allowed disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              Créer l'événement
-            </button>
+              <UiIcon name="plus" /> Créer l'événement
+            </PendingButton>
           </div>
         </form>
       ) : null}
@@ -506,11 +509,10 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                 <button
                   type="button"
                   onClick={() => { setSelectedEntryId(null); setShowEditForm(false); }}
-                  className="text-slate-400 transition hover:text-slate-700"
+                  aria-label="Fermer" title="Fermer"
+                  className="hh-btn hh-btn-ghost hh-btn-muted hh-btn-icon"
                 >
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <UiIcon name="x" />
                 </button>
               </div>
 
@@ -558,18 +560,18 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                           });
                           setShowEditForm(true);
                         }}
-                        className="flex-1 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className="hh-btn hh-btn-outline flex-1"
                       >
-                        Modifier
+                        <UiIcon name="pencil" /> Modifier
                       </button>
-                      <button
+                      <PendingButton pending={busyEntryId === selectedEntry.id}
                         type="button"
                         onClick={() => void handleDeleteEvent(selectedEntry.id)}
                         disabled={busyEntryId === selectedEntry.id}
-                        className="flex-1 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                        className="hh-btn hh-btn-outline hh-btn-destructive flex-1"
                       >
-                        Supprimer
-                      </button>
+                        <UiIcon name="trash-2" /> Supprimer
+                      </PendingButton>
                     </div>
                   ) : (
                     <form onSubmit={(e) => void handleEditEvent(e)} className="mt-5 space-y-3 border-t border-slate-100 pt-4">
@@ -652,17 +654,17 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                       ) : null}
                       {error ? <p className="text-xs text-rose-700">{error}</p> : null}
                       <div className="flex gap-2 pt-2">
-                        <button
+                        <PendingButton pending={editFormBusy}
                           type="submit"
                           disabled={editFormBusy || editFormState.title.trim().length === 0}
-                          className="flex-1 rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60"
+                          className="hh-btn hh-btn-primary flex-1"
                         >
                           Sauvegarder
-                        </button>
+                        </PendingButton>
                         <button
                           type="button"
                           onClick={() => setShowEditForm(false)}
-                          className="flex-1 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                          className="hh-btn hh-btn-outline flex-1"
                         >
                           Annuler
                         </button>
@@ -719,11 +721,6 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
         </aside>
       </div>
 
-      {isActionBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

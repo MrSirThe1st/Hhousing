@@ -1,5 +1,7 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MaintenancePriority } from "@hhousing/domain";
@@ -73,9 +75,9 @@ export default function MaintenanceCreateForm({ units }: MaintenanceCreateFormPr
       <button
         type="button"
         onClick={() => { setOpen(true); }}
-        className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4]"
+        className="hh-btn hh-btn-primary"
       >
-        Nouvelle demande
+        <UiIcon name="plus" /> Nouvelle demande
       </button>
     );
   }
@@ -137,17 +139,17 @@ export default function MaintenanceCreateForm({ units }: MaintenanceCreateFormPr
       </div>
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
       <div className="flex gap-2">
-        <button
+        <PendingButton pending={busy}
           type="submit"
           disabled={busy || units.length === 0}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+          className="hh-btn hh-btn-primary"
         >
-          {busy ? "Enregistrement..." : "Créer"}
-        </button>
+          Créer
+        </PendingButton>
         <button
           type="button"
           onClick={() => { setOpen(false); }}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+          className="hh-btn hh-btn-outline"
         >
           Annuler
         </button>

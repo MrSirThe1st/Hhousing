@@ -1,3 +1,4 @@
+import TableSkeleton from "@/components/table-skeleton";
 import { Suspense } from "react";
 import PrestatairesCataloguePanel from "../../../../components/prestataires-catalogue-panel";
 import { loadPrestatairesPageData } from "../../../../lib/prestataires-page-data";
@@ -11,7 +12,7 @@ export default async function PrestatairesCataloguePage({
   const data = await loadPrestatairesPageData();
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TableSkeleton layout="rows" />}>
       <PrestatairesCataloguePanel
         platformProviders={data.platformProviders}
         assignments={data.assignments}

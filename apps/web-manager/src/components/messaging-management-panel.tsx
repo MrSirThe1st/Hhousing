@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import TableSkeleton from "./table-skeleton";
+import { PendingButton } from "@/components/universal-loading-state";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   GetManagerConversationDetailOutput,
   ManagerConversationListItem
 } from "@hhousing/api-contracts";
-import UniversalLoadingState from "./universal-loading-state";
+
 
 interface PropertyOption {
   id: string;
@@ -45,7 +47,7 @@ export default function MessagingManagementPanel({
   );
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [listLoading, setListLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<GetManagerConversationDetailOutput | null>(null);
@@ -60,69 +62,82 @@ export default function MessagingManagementPanel({
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
+  const listRequest = useRef(0);
+  const detailRequest = useRef(0);
+
   async function loadConversations(): Promise<void> {
-    setListLoading(true);
-    setListError(null);
+    const request = ++listRequest.current;
+    try {
+      setListLoading(true);
+      setListError(null);
 
-    const params = new URLSearchParams();
-    if (selectedPropertyId) params.set("propertyId", selectedPropertyId);
-    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      const params = new URLSearchParams();
+      if (selectedPropertyId) params.set("propertyId", selectedPropertyId);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
 
-    const response = await fetch(`/api/messages/conversations?${params.toString()}`, {
-      credentials: "include"
-    });
+      const response = await fetch(`/api/messages/conversations?${params.toString()}`, {
+        credentials: "include"
+      });
 
-    const json = (await response.json()) as {
-      success: boolean;
-      error?: string;
-      data?: { conversations: ManagerConversationListItem[] };
-    };
+      const json = (await response.json()) as {
+        success: boolean;
+        error?: string;
+        data?: { conversations: ManagerConversationListItem[] };
+      };
 
-    if (!json.success || !json.data) {
-      setListError(json.error ?? "Impossible de charger les conversations");
-      setListLoading(false);
-      return;
+      if (request !== listRequest.current) return;
+      if (!json.success || !json.data) {
+        setListError(json.error ?? "Impossible de charger les conversations");
+        return;
+      }
+
+      setConversations(json.data.conversations);
+
+      if (
+        selectedConversationId &&
+        !json.data.conversations.some((item) => item.conversationId === selectedConversationId)
+      ) {
+        setSelectedConversationId(json.data.conversations[0]?.conversationId ?? null);
+      }
+
+      if (!selectedConversationId && json.data.conversations[0]) {
+        setSelectedConversationId(json.data.conversations[0].conversationId);
+      }
+    } catch {
+      if (request === listRequest.current) setListError("Connexion interrompue. Vérifiez le résultat avant de réessayer.");
+    } finally {
+      if (request === listRequest.current) setListLoading(false);
     }
-
-    setConversations(json.data.conversations);
-
-    if (
-      selectedConversationId &&
-      !json.data.conversations.some((item) => item.conversationId === selectedConversationId)
-    ) {
-      setSelectedConversationId(json.data.conversations[0]?.conversationId ?? null);
-    }
-
-    if (!selectedConversationId && json.data.conversations[0]) {
-      setSelectedConversationId(json.data.conversations[0].conversationId);
-    }
-
-    setListLoading(false);
   }
 
   async function loadDetail(conversationId: string): Promise<void> {
-    setDetailLoading(true);
-    setDetailError(null);
+    const request = ++detailRequest.current;
+    try {
+      setDetailLoading(true);
+      setDetailError(null);
 
-    const response = await fetch(`/api/messages/conversations/${conversationId}`, {
-      credentials: "include"
-    });
+      const response = await fetch(`/api/messages/conversations/${conversationId}`, {
+        credentials: "include"
+      });
 
-    const json = (await response.json()) as {
-      success: boolean;
-      error?: string;
-      data?: GetManagerConversationDetailOutput;
-    };
+      const json = (await response.json()) as {
+        success: boolean;
+        error?: string;
+        data?: GetManagerConversationDetailOutput;
+      };
 
-    if (!json.success || !json.data) {
-      setDetail(null);
-      setDetailError(json.error ?? "Impossible de charger la conversation");
-      setDetailLoading(false);
-      return;
+      if (request !== detailRequest.current) return;
+      if (!json.success || !json.data) {
+        setDetailError(json.error ?? "Impossible de charger la conversation");
+        return;
+      }
+
+      setDetail(json.data);
+    } catch {
+      if (request === detailRequest.current) setDetailError("Connexion interrompue. Vérifiez le résultat avant de réessayer.");
+    } finally {
+      if (request === detailRequest.current) setDetailLoading(false);
     }
-
-    setDetail(json.data);
-    setDetailLoading(false);
   }
 
   useEffect(() => {
@@ -132,6 +147,8 @@ export default function MessagingManagementPanel({
 
   useEffect(() => {
     if (!selectedConversationId) {
+      detailRequest.current++;
+      setDetailLoading(false);
       setDetail(null);
       return;
     }
@@ -143,30 +160,34 @@ export default function MessagingManagementPanel({
       return;
     }
 
-    setSending(true);
-    setDetailError(null);
+    try {
+      setSending(true);
+      setDetailError(null);
 
-    const response = await fetch(`/api/messages/conversations/${selectedConversationId}/messages`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body: newMessageBody.trim() })
-    });
+      const response = await fetch(`/api/messages/conversations/${selectedConversationId}/messages`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ body: newMessageBody.trim() })
+      });
 
-    const json = (await response.json()) as {
-      success: boolean;
-      error?: string;
-    };
+      const json = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
 
-    if (!json.success) {
-      setDetailError(json.error ?? "Impossible d'envoyer le message");
+      if (!json.success) {
+        setDetailError(json.error ?? "Impossible d'envoyer le message");
+        return;
+      }
+
+      setNewMessageBody("");
+      await Promise.all([loadDetail(selectedConversationId), loadConversations()]);
+    } catch {
+      setDetailError("Connexion interrompue. Vérifiez le résultat avant de réessayer.");
+    } finally {
       setSending(false);
-      return;
     }
-
-    setNewMessageBody("");
-    await Promise.all([loadDetail(selectedConversationId), loadConversations()]);
-    setSending(false);
   }
 
   async function handleStartConversation(): Promise<void> {
@@ -174,36 +195,40 @@ export default function MessagingManagementPanel({
       return;
     }
 
-    setStarting(true);
-    setStartError(null);
+    try {
+      setStarting(true);
+      setStartError(null);
 
-    const response = await fetch("/api/messages/conversations", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        organizationId: "unused",
-        tenantId: startTenantId,
-        body: startBody.trim()
-      })
-    });
+      const response = await fetch("/api/messages/conversations", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          organizationId: "unused",
+          tenantId: startTenantId,
+          body: startBody.trim()
+        })
+      });
 
-    const json = (await response.json()) as {
-      success: boolean;
-      error?: string;
-      data?: { conversationId: string };
-    };
+      const json = (await response.json()) as {
+        success: boolean;
+        error?: string;
+        data?: { conversationId: string };
+      };
 
-    if (!json.success || !json.data) {
-      setStartError(json.error ?? "Impossible de démarrer la conversation");
+      if (!json.success || !json.data) {
+        setStartError(json.error ?? "Impossible de démarrer la conversation");
+        return;
+      }
+
+      setStartBody("");
+      await loadConversations();
+      setSelectedConversationId(json.data.conversationId);
+    } catch {
+      setStartError("Connexion interrompue. Vérifiez le résultat avant de réessayer.");
+    } finally {
       setStarting(false);
-      return;
     }
-
-    setStartBody("");
-    await loadConversations();
-    setSelectedConversationId(json.data.conversationId);
-    setStarting(false);
   }
 
   const selectedSummary = useMemo(
@@ -212,14 +237,15 @@ export default function MessagingManagementPanel({
   );
 
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="workspace-page space-y-6">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Messagerie locataires</h1>
           <p className="mt-2 text-sm text-slate-500">{conversations.length} conversation(s).</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input
+            type="search" aria-label="Rechercher locataire, unité, propriété"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Rechercher locataire, unité, propriété..."
@@ -244,13 +270,12 @@ export default function MessagingManagementPanel({
             <p className="text-xs text-gray-500">Conversations triées par activité récente</p>
           </div>
 
-import UniversalLoadingState from "./universal-loading-state";
-          <div className="max-h-[70vh] overflow-y-auto divide-y divide-gray-100">
-            {listLoading ? (
-              <UniversalLoadingState minHeightClassName="min-h-56" size="compact" />
-            ) : listError ? (
-              <p className="p-4 text-sm text-red-600">{listError}</p>
-            ) : conversations.length === 0 ? (
+
+          <div aria-busy={listLoading} className="max-h-[70vh] overflow-y-auto divide-y divide-gray-100">
+            {listError && <p role="alert" className="p-4 text-sm text-red-600">{listError}</p>}
+            {listLoading && !conversations.length ? (
+              <TableSkeleton layout="rows" />
+            ) : listError && !conversations.length ? null : conversations.length === 0 ? (
               <p className="p-4 text-sm text-gray-500">Aucune conversation.</p>
             ) : (
               conversations.map((item) => {
@@ -285,6 +310,7 @@ import UniversalLoadingState from "./universal-loading-state";
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+          {detailError && selectedConversationId && <p role="alert" className="p-5 text-sm text-red-600">{detailError}</p>}
           {!selectedConversationId ? (
             <div className="p-5 space-y-4">
               <h2 className="text-lg font-semibold text-[#010a19]">Nouveau message</h2>
@@ -317,22 +343,20 @@ import UniversalLoadingState from "./universal-loading-state";
 
               {startError ? <p className="text-sm text-red-600">{startError}</p> : null}
 
-              <button
+              <PendingButton pending={starting}
                 onClick={() => {
                   void handleStartConversation();
                 }}
                 disabled={starting}
-                className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="hh-btn hh-btn-primary"
               >
-                {starting ? "Création..." : "Démarrer conversation"}
-              </button>
+                Démarrer conversation
+              </PendingButton>
             </div>
-          ) : detailLoading ? (
-            <UniversalLoadingState minHeightClassName="min-h-[70vh]" size="compact" />
-          ) : detailError ? (
-            <p className="p-5 text-sm text-red-600">{detailError}</p>
-          ) : detail ? (
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-[70vh]">
+          ) : !detailError && detail?.conversation.conversationId !== selectedConversationId ? (
+            <TableSkeleton layout="panel" />
+          ) : detail?.conversation.conversationId === selectedConversationId ? (
+            <div aria-busy={detailLoading} className="grid grid-cols-1 xl:grid-cols-[1fr_300px] min-h-[70vh]">
               <div className="border-r border-gray-200 p-4 flex flex-col">
                 <div className="mb-3 border-b border-gray-100 pb-3">
                   <p className="text-sm font-semibold text-[#010a19]">
@@ -369,15 +393,15 @@ import UniversalLoadingState from "./universal-loading-state";
                     className="min-h-20 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
                     placeholder="Répondre..."
                   />
-                  <button
+                  <PendingButton pending={sending}
                     onClick={() => {
                       void handleSendInConversation();
                     }}
                     disabled={sending}
-                    className="h-fit rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                    className="hh-btn hh-btn-primary"
                   >
                     Envoyer
-                  </button>
+                  </PendingButton>
                 </div>
               </div>
 

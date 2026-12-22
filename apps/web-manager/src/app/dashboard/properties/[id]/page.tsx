@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createRepositoryFromEnv } from "../../../api/shared";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
@@ -28,8 +29,8 @@ export default async function PropertyDetailPage({ params }: PageProps): Promise
     return (
       <div className="p-8">
         <p className="text-gray-600">Propriété introuvable</p>
-        <Link href="/dashboard/properties" className="mt-4 inline-block text-[#0063fe] hover:underline">
-          Retour à mes biens
+        <Link href="/dashboard/properties" className="hh-btn hh-btn-ghost hh-btn-back mt-4">
+          <UiIcon name="arrow-left" /> Retour à mes biens
         </Link>
       </div>
     );

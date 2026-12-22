@@ -1,12 +1,13 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesAssignModal from "./prestataires-assign-modal";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
 import CreateSuccessBanner from "./create-success-banner";
-import UniversalLoadingState from "./universal-loading-state";
 import {
   assignedIdsForProperty,
   type PrestatairesAssignment,
@@ -137,9 +138,9 @@ export default function PrestatairesParBienPanel({
             type="button"
             disabled={pending}
             onClick={() => setAssignOpen(true)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            + Ajouter un prestataire
+            <UiIcon name="plus" /> Ajouter un prestataire
           </button>
         ) : null}
       </div>
@@ -149,8 +150,8 @@ export default function PrestatairesParBienPanel({
         {assignedProviders.length === 1 ? "" : "s"}
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
             <tr>
               <th className="px-4 py-3">Prestataire</th>
@@ -168,9 +169,9 @@ export default function PrestatairesParBienPanel({
                     <button
                       type="button"
                       onClick={() => setAssignOpen(true)}
-                      className="mt-3 text-sm font-medium text-[#0063fe] hover:underline"
+                      className="hh-btn hh-btn-ghost hh-btn-sm mt-3"
                     >
-                      Ajouter
+                      <UiIcon name="plus" /> Ajouter
                     </button>
                   ) : null}
                 </td>
@@ -186,14 +187,13 @@ export default function PrestatairesParBienPanel({
                   <td className="px-4 py-3">{provider.phone}</td>
                   <td className="px-4 py-3 text-right">
                     {writable ? (
-                      <button
+                      <PendingButton pending={pending} shared
                         type="button"
-                        disabled={pending}
                         onClick={() => void onUnassign(provider.id)}
                         className="text-xs font-medium text-red-600 hover:underline disabled:opacity-60"
                       >
                         Retirer
-                      </button>
+                      </PendingButton>
                     ) : null}
                   </td>
                 </tr>
@@ -213,11 +213,6 @@ export default function PrestatairesParBienPanel({
         assignedIds={assignedIds}
       />
 
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

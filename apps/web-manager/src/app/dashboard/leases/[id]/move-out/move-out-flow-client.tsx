@@ -1,5 +1,9 @@
 "use client";
 
+import TableSkeleton from "@/components/table-skeleton";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "@/components/date-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -160,16 +164,16 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
   }
 
   if (loading) {
-    return <div className="p-8 text-sm text-slate-500">Chargement…</div>;
+    return <TableSkeleton layout="form" />;
   }
 
   const depositContext = context?.depositContext;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-8">
+    <div className="workspace-page workspace-form space-y-6">
       <div>
-        <Link href={`/dashboard/leases/${id}`} className="text-sm text-[#0063fe] hover:underline">
-          ← Retour au bail
+        <Link href={`/dashboard/leases/${id}`} className="hh-btn hh-btn-ghost hh-btn-back">
+          <UiIcon name="arrow-left" /> Retour au bail
         </Link>
         <h1 className="mt-3 text-2xl font-semibold text-[#010a19]">Fin de location</h1>
         <p className="mt-2 text-sm text-slate-600">
@@ -192,13 +196,12 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
       ) : null}
 
       {step === "departure" ? (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="hh-card space-y-4">
           <div>
             <label className="text-sm font-semibold text-[#010a19]">Quand le locataire quitte-t-il le logement ?</label>
             <p className="mt-1 text-xs text-slate-500">Date de départ effective — le logement devient vacant à cette date.</p>
-            <input
-              type="date"
-              value={departureEffectiveDate}
+            <DateInput
+              aria-label="Date de départ" value={departureEffectiveDate}
               onChange={(event) => {
                 setDepartureEffectiveDate(event.target.value);
                 if (!showLeaseEndDate) setLeaseEndDate(event.target.value);
@@ -218,9 +221,8 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           ) : (
             <div>
               <label className="text-sm font-semibold text-[#010a19]">Le bail se termine le</label>
-              <input
-                type="date"
-                value={leaseEndDate}
+              <DateInput
+                aria-label="Date de fin du bail" value={leaseEndDate}
                 onChange={(event) => setLeaseEndDate(event.target.value)}
                 className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
               />
@@ -251,7 +253,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           </div>
 
           <div>
-            <label className="text-sm font-semibold text-[#010a19]">Motif (optionnel)</label>
+            <label className="text-sm font-semibold text-[#010a19]">Motif (facultatif)</label>
             <select
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value as MoveOutReasonCode | "")}
@@ -277,7 +279,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           <button
             type="button"
             onClick={goNextFromDeparture}
-            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary"
           >
             Continuer
           </button>
@@ -285,7 +287,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
       ) : null}
 
       {step === "deposit" ? (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="hh-card space-y-4">
           <h2 className="text-lg font-semibold text-[#010a19]">Caution</h2>
 
           {depositContext ? (
@@ -378,7 +380,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
                 </select>
               </div>
               <div>
-                <label className="text-sm font-semibold text-[#010a19]">Note (optionnel)</label>
+                <label className="text-sm font-semibold text-[#010a19]">Note (facultative)</label>
                 <input
                   value={retentionNote}
                   onChange={(event) => setRetentionNote(event.target.value)}
@@ -396,10 +398,10 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           </div>
 
           <div className="flex gap-3">
-            <button type="button" onClick={() => setStep("departure")} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">
-              Retour
+            <button type="button" onClick={() => setStep("departure")} className="hh-btn hh-btn-outline">
+              <UiIcon name="arrow-left" /> Retour
             </button>
-            <button type="button" onClick={goNextFromDeposit} className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0052d4]">
+            <button type="button" onClick={goNextFromDeposit} className="hh-btn hh-btn-primary">
               Continuer
             </button>
           </div>
@@ -407,7 +409,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
       ) : null}
 
       {step === "summary" ? (
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="hh-card space-y-4">
           <h2 className="text-lg font-semibold text-[#010a19]">Résumé</h2>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between gap-4"><dt className="text-slate-500">Locataire</dt><dd className="font-medium">{initialLease.tenantFullName}</dd></div>
@@ -421,17 +423,16 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           </dl>
 
           <div className="flex gap-3">
-            <button type="button" onClick={() => setStep("deposit")} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">
-              Retour
+            <button type="button" onClick={() => setStep("deposit")} className="hh-btn hh-btn-outline">
+              <UiIcon name="arrow-left" /> Retour
             </button>
-            <button
+            <PendingButton pending={submitting}
               type="button"
-              disabled={submitting}
               onClick={() => void submit()}
-              className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              {submitting ? "Enregistrement…" : "Terminer la location"}
-            </button>
+              Terminer la location
+            </PendingButton>
           </div>
         </section>
       ) : null}

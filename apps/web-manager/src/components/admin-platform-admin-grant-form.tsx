@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -54,8 +55,8 @@ export default function AdminPlatformAdminGrantForm({
           ? "Cet utilisateur a accès à la console /admin."
           : "Cet utilisateur n’a pas d’accès admin plateforme."}
       </p>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <button
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
+      <PendingButton pending={pending}
         type="button"
         disabled={pending || (isPlatformAdmin && isSelf)}
         onClick={() => void onToggle()}
@@ -63,12 +64,10 @@ export default function AdminPlatformAdminGrantForm({
           isPlatformAdmin ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
         }`}
       >
-        {pending
-          ? "En cours…"
-          : isPlatformAdmin
+        {isPlatformAdmin
             ? "Révoquer l’accès admin"
             : "Accorder l’accès admin"}
-      </button>
+      </PendingButton>
     </div>
   );
 }

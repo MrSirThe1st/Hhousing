@@ -47,7 +47,7 @@ export default async function AccountHomePage(): Promise<React.ReactElement> {
         </p>
         <Link
           href="/marketplace"
-          className="mt-4 inline-flex rounded-xl bg-[#0063FE] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0052d4]"
+          className="hh-btn hh-btn-primary mt-4"
         >
           Parcourir le catalogue
         </Link>

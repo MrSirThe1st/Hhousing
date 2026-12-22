@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
 import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access";
@@ -18,8 +19,8 @@ export default async function UnitDetailPage({ params }: PageProps): Promise<Rea
     return (
       <div className="p-8">
         <p className="text-gray-600">Logement introuvable</p>
-        <Link href="/dashboard/properties" className="mt-4 inline-block text-[#0063fe] hover:underline">
-          Retour à mes biens
+        <Link href="/dashboard/properties" className="hh-btn hh-btn-ghost hh-btn-back mt-4">
+          <UiIcon name="arrow-left" /> Retour à mes biens
         </Link>
       </div>
     );

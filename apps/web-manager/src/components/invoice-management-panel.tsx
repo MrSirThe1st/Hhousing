@@ -1,11 +1,17 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { GetInvoiceDetailOutput, LeaseWithTenantView } from "@hhousing/api-contracts";
 import type { Invoice, LeaseCreditBalance, Organization } from "@hhousing/domain";
 import { getWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
-import UniversalLoadingState from "./universal-loading-state";
+import TableSkeleton from "./table-skeleton";
 import ActionMenu from "./action-menu";
 import { buildInvoiceDocumentContext, buildInvoiceDocumentHtml } from "../lib/invoices/invoice-document";
 import {
@@ -30,12 +36,6 @@ type InvoiceManagementPanelProps = {
   brandPrimaryColor?: string | null;
 };
 
-const STATUS_STYLES: Record<Invoice["status"], string> = {
-  issued: "bg-yellow-100 text-yellow-700",
-  partial: "bg-orange-100 text-orange-700",
-  paid: "bg-green-100 text-green-700",
-  void: "bg-gray-100 text-gray-600"
-};
 
 const STATUS_LABELS: Record<Invoice["status"], string> = {
   issued: "Émise",
@@ -44,12 +44,6 @@ const STATUS_LABELS: Record<Invoice["status"], string> = {
   void: "Annulée"
 };
 
-const EMAIL_STYLES: Record<Invoice["emailStatus"], string> = {
-  not_sent: "bg-gray-100 text-gray-600",
-  queued: "bg-blue-100 text-blue-700",
-  sent: "bg-green-100 text-green-700",
-  failed: "bg-red-100 text-red-700"
-};
 
 const EMAIL_LABELS: Record<Invoice["emailStatus"], string> = {
   not_sent: "Non envoyé",
@@ -204,7 +198,7 @@ export default function InvoiceManagementPanel({
   async function loadInvoiceDetail(invoiceId: string): Promise<void> {
     setSelectedInvoiceId(invoiceId);
     setDetailLoading(true);
-    const result = await getWithAuth<GetInvoiceDetailOutput>(`/api/invoices/${invoiceId}`);
+    const result = await getWithAuth<GetInvoiceDetailOutput>(`/api/invoices/${invoiceId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setDetail(null);
@@ -240,7 +234,7 @@ export default function InvoiceManagementPanel({
       organizationId,
       leaseId: issueLeaseId,
       period: issuePeriod
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -277,7 +271,7 @@ export default function InvoiceManagementPanel({
     const result = await patchWithAuth<{ invoice: Invoice; creditAdjustedAmount: number }>(`/api/invoices/${invoiceId}`, {
       action: "void",
       reason
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -297,14 +291,9 @@ export default function InvoiceManagementPanel({
   }
 
   return (
-    <div className="space-y-6 p-8">
-      {busyInvoiceId || issueBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
+    <div className="workspace-page space-y-6">
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="workspace-heading">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Reçus</h1>
           <p className="text-sm text-slate-500">Reçus de loyer par bail et période. Indépendants de la saisie des paiements.</p>
@@ -334,16 +323,16 @@ export default function InvoiceManagementPanel({
               className={FILTER_DATE_CLASS}
             />
           </div>
-          <button
+          <PendingButton pending={issueBusy}
             type="button"
             onClick={() => {
               void handleIssueInvoice();
             }}
             disabled={issueBusy || !issueLeaseId}
-            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            {issueBusy ? "Émission…" : "Émettre"}
-          </button>
+            Émettre
+          </PendingButton>
         </div>
       </div>
 
@@ -351,6 +340,7 @@ export default function InvoiceManagementPanel({
         <div className={FILTER_FIELD_GROW_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Rechercher</label>
           <input
+            type="search" aria-label="Rechercher · Numéro, locataire, période ou bail"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="Numéro, locataire, période ou bail"
@@ -403,20 +393,18 @@ export default function InvoiceManagementPanel({
           </select>
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Du</label>
-          <input
-            value={dueDateFrom}
+          <label className={FILTER_LABEL_CLASS} htmlFor="invoice-dueDateFrom">Du</label>
+          <DateInput
+            id="invoice-dueDateFrom" value={dueDateFrom}
             onChange={(event) => setDueDateFrom(event.target.value)}
-            type="date"
             className={FILTER_DATE_CLASS}
           />
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Au</label>
-          <input
-            value={dueDateTo}
+          <label className={FILTER_LABEL_CLASS} htmlFor="invoice-dueDateTo">Au</label>
+          <DateInput
+            id="invoice-dueDateTo" value={dueDateTo}
             onChange={(event) => setDueDateTo(event.target.value)}
-            type="date"
             className={FILTER_DATE_CLASS}
           />
         </div>
@@ -436,7 +424,7 @@ export default function InvoiceManagementPanel({
         <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{message}</div>
       ) : null}
       {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-8 border-b border-slate-200 pb-3">
@@ -473,25 +461,23 @@ export default function InvoiceManagementPanel({
         </div>
 
         {filteredInvoices.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
-            Aucune facture pour les filtres actifs.
-          </div>
+          <EmptyState kind={invoices.length ? "filtered" : "empty"} title={invoices.length ? "Aucun résultat" : "Aucune facture"} />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="hh-table-frame overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="hh-table">
                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="px-5 py-3 text-left">N°</th>
                     <th className="px-5 py-3 text-left">Locataire</th>
                     <th className="px-5 py-3 text-left">Période</th>
                     <th className="px-5 py-3 text-left">Échéance</th>
-                    <th className="px-5 py-3 text-right">Total</th>
+                    <th className="hh-number px-5 py-3 text-right">Total</th>
                     <th className="px-5 py-3 text-right">Payé</th>
-                    <th className="px-5 py-3 text-right">Solde</th>
+                    <th className="hh-number px-5 py-3 text-right">Solde</th>
                     <th className="px-5 py-3 text-left">Statut</th>
                     <th className="px-5 py-3 text-left">Email</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="hh-row-actions px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -518,31 +504,27 @@ export default function InvoiceManagementPanel({
                         <td className="px-5 py-4 text-slate-600">{lease?.tenantFullName ?? "—"}</td>
                         <td className="px-5 py-4 text-slate-600">{invoice.period ?? "Ponctuelle"}</td>
                         <td className="px-5 py-4 text-slate-600">{formatDate(invoice.dueDate)}</td>
-                        <td className="px-5 py-4 text-right font-medium text-[#010a19]">
+                        <td className="hh-number px-5 py-4 text-right font-medium text-[#010a19]">
                           {invoice.totalAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
                         </td>
                         <td className="px-5 py-4 text-right text-slate-700">
                           {invoice.amountPaid.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
                         </td>
-                        <td className="px-5 py-4 text-right text-slate-700">
+                        <td className="hh-number px-5 py-4 text-right text-slate-700">
                           {remaining.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
                         </td>
                         <td className="px-5 py-4">
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[invoice.status]}`}>
-                            {STATUS_LABELS[invoice.status]}
-                          </span>
+                          <StatusBadge tone={invoice.status === "paid" ? "positive" : invoice.status === "void" ? "neutral" : "pending"}>{STATUS_LABELS[invoice.status]}</StatusBadge>
                         </td>
                         <td className="px-5 py-4">
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${EMAIL_STYLES[invoice.emailStatus]}`}>
-                            {EMAIL_LABELS[invoice.emailStatus]}
-                          </span>
+                          <StatusBadge tone={invoice.emailStatus === "sent" ? "positive" : invoice.emailStatus === "failed" ? "negative" : invoice.emailStatus === "queued" ? "pending" : "neutral"}>{EMAIL_LABELS[invoice.emailStatus]}</StatusBadge>
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td className="hh-row-actions px-5 py-4 text-right">
                           <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
-                            <ActionMenu
+                            <ActionMenu pending={busyInvoiceId === invoice.id && !selectedInvoiceId}
                               items={[
                                 {
-                                  label: "Télécharger",
+                                  icon: "download", label: "Télécharger",
                                   onSelect: () => {
                                     downloadInvoiceDocument(invoice);
                                   }
@@ -586,14 +568,14 @@ export default function InvoiceManagementPanel({
                   setSelectedInvoiceId(null);
                   setDetail(null);
                 }}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline hh-btn-sm"
               >
-                Fermer
+                <UiIcon name="x" /> Fermer
               </button>
             </div>
 
-            {detailLoading ? (
-              <UniversalLoadingState minHeightClassName="min-h-56" size="compact" />
+            {detailLoading && detail?.invoice.id !== selectedInvoiceId ? (
+              <TableSkeleton layout="panel" />
             ) : detail ? (
               <div className="space-y-6">
                 <section className="rounded-xl border border-gray-300 bg-[#f4f5f7] p-4">
@@ -689,10 +671,10 @@ export default function InvoiceManagementPanel({
                     </div>
                   </article>
                   <div className="mt-4 flex justify-end" onClick={(event) => event.stopPropagation()}>
-                    <ActionMenu
+                    <ActionMenu pending={busyInvoiceId === detail.invoice.id}
                       items={[
                         {
-                          label: "Télécharger",
+                          icon: "download", label: "Télécharger",
                           onSelect: () => {
                             downloadInvoiceDocument(detail.invoice, detail.applications);
                           }
@@ -713,7 +695,7 @@ export default function InvoiceManagementPanel({
                   </div>
                 </section>
 
-                <section className="rounded-xl border border-gray-200 bg-white p-4">
+                <section className="hh-card">
                   <h3 className="text-base font-semibold text-[#010a19]">Paiements appliqués</h3>
                   {detail.applications.length === 0 ? (
                     <p className="mt-2 text-sm text-gray-500">Aucune application.</p>
@@ -743,7 +725,7 @@ export default function InvoiceManagementPanel({
 
               </div>
             ) : (
-              <p className="text-sm text-gray-500">Chargement du détail...</p>
+              <p role="alert" className="text-sm text-red-600">{error || "Détail indisponible."}</p>
             )}
           </div>
         </div>

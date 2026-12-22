@@ -1,3 +1,5 @@
+import UiIcon from "@/components/ui-icon";
+import DateInput from "@/components/date-input";
 import { createAuditLogRepo } from "../../api/shared";
 import { requireDashboardSectionAccess } from "../../../lib/dashboard-access";
 
@@ -129,7 +131,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps): Promi
   );
 
   return (
-    <div id="audit-container" className="space-y-6 p-8">
+    <div id="audit-container" className="workspace-page space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Audit</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -140,8 +142,7 @@ export default async function AuditPage({ searchParams }: AuditPageProps): Promi
       <form method="get" className="rounded-lg border border-slate-200 bg-white p-4">
         <label className="block max-w-xs">
           <span className="text-sm font-semibold text-slate-700">Jour</span>
-          <input
-            type="date"
+          <DateInput
             name="day"
             defaultValue={selectedDay}
             className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -149,9 +150,9 @@ export default async function AuditPage({ searchParams }: AuditPageProps): Promi
         </label>
         <button
           type="submit"
-          className="mt-3 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+          className="hh-btn hh-btn-primary mt-3"
         >
-          Filtrer
+          <UiIcon name="filter" /> Filtrer
         </button>
       </form>
 

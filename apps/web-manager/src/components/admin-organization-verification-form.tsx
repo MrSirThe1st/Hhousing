@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -39,20 +40,19 @@ export default function AdminOrganizationVerificationForm({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+    <section className="hh-card">
       <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Vérification</h3>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
         La vérification est contrôlée par la plateforme. Elle n&apos;accorde aucun droit, entitlement ou privilège d&apos;administration.
       </p>
       <form className="mt-4" onSubmit={(event) => void onSubmit(event)}>
-        <button
+        <PendingButton pending={pending}
           type="submit"
-          disabled={pending}
-          className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
           {nextStatus === "verified" ? "Marquer comme vérifiée" : "Retirer la vérification"}
-        </button>
-        {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+        </PendingButton>
+        {error ? <p role="alert" className="mt-2 text-sm text-red-600">{error}</p> : null}
       </form>
     </section>
   );

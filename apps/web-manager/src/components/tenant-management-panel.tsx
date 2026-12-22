@@ -1,5 +1,8 @@
 "use client";
 
+import EmptyState from "@/components/empty-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,8 +49,8 @@ export default function TenantManagementPanel({
   );
 
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="workspace-page space-y-6">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Locataires</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -57,9 +60,9 @@ export default function TenantManagementPanel({
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/dashboard/tenants/add"
-            className="inline-flex items-center rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary"
           >
-            Ajouter un locataire
+            <UiIcon name="plus" /> Ajouter un locataire
           </Link>
         </div>
       </div>
@@ -144,21 +147,16 @@ export default function TenantManagementPanel({
       ) : null}
 
       {tenants.length === 0 ? (
-        <div className="border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold text-[#010a19]">Aucun locataire pour l&apos;instant</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">Ajoutez un premier locataire pour préparer les affectations, centraliser les coordonnées et démarrer les futurs baux dans un cadre propre.</p>
+        <EmptyState title="Aucun locataire" description="Ajoutez un locataire pour gérer ses coordonnées et préparer son bail.">
           <Link
             href="/dashboard/tenants/add"
-            className="mt-5 inline-flex items-center rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary mt-5"
           >
-            Ajouter un locataire
+            <UiIcon name="plus" /> Ajouter un locataire
           </Link>
-        </div>
+        </EmptyState>
       ) : filteredTenants.length === 0 ? (
-        <div className="border border-slate-200 bg-slate-50 px-6 py-10 text-center">
-          <h2 className="text-base font-semibold text-[#010a19]">Aucun résultat</h2>
-          <p className="mt-2 text-sm text-slate-500">Aucun locataire ne correspond au filtre sélectionné. Ajustez le statut de bail pour réélargir la vue.</p>
-        </div>
+        <EmptyState kind="filtered" description="Modifiez les filtres pour afficher d’autres locataires." />
       ) : (
         <ResponsiveTable<TenantListItem>
           framed
@@ -257,12 +255,8 @@ export default function TenantManagementPanel({
 
 function LeaseStatusBadge({ hasLease }: { hasLease: boolean }): React.ReactElement {
   return (
-    <span
-      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-        hasLease ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100" : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-      }`}
-    >
+    <StatusBadge tone={hasLease ? "positive" : "neutral"}>
       {hasLease ? "Avec bail" : "Sans bail"}
-    </span>
+    </StatusBadge>
   );
 }

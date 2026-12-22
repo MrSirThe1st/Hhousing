@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { floorName, highestAssignedFloor } from "../../../../lib/mixed-use-unit-groups";
 import { useState } from "react";
 import dynamic from "next/dynamic";
@@ -9,7 +12,6 @@ import type { OwnerClient, Property, Unit } from "@hhousing/domain";
 import { patchWithAuth, deleteWithAuth } from "../../../../lib/api-client";
 import ActionMenu from "../../../../components/action-menu";
 import CitySelect from "../../../../components/city-select";
-import UniversalLoadingState from "../../../../components/universal-loading-state";
 import {
   PROPERTY_USE_CLASS_OPTIONS,
   propertyUseClassLabel,
@@ -59,14 +61,6 @@ interface PropertyDetailClientProps {
   showManagedPropertyMode: boolean;
 }
 
-function PlusIcon(): React.ReactElement {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" aria-hidden="true">
-      <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function formatCurrencyAmount(amount: number, currencyCode: string): string {
   return `${amount.toLocaleString("fr-FR")} ${currencyCode}`;
 }
@@ -106,7 +100,7 @@ export default function PropertyDetailClient({
     setSaving(true);
     setError(null);
 
-    const result = await patchWithAuth<Property>(`/api/properties/${id}`, formData);
+    const result = await patchWithAuth<Property>(`/api/properties/${id}`, formData).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -130,7 +124,7 @@ export default function PropertyDetailClient({
     setDeleting(true);
     setError(null);
 
-    const result = await deleteWithAuth(`/api/properties/${id}`);
+    const result = await deleteWithAuth(`/api/properties/${id}`).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -162,10 +156,10 @@ export default function PropertyDetailClient({
     }, {} as Record<string, number>);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       <div>
-        <Link href="/dashboard/properties" className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour à mes biens
+        <Link href="/dashboard/properties" className="hh-btn hh-btn-ghost hh-btn-back mb-4">
+          <UiIcon name="arrow-left" /> Retour à mes biens
         </Link>
       </div>
 
@@ -203,16 +197,15 @@ export default function PropertyDetailClient({
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
                     href="/dashboard/units/add"
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+                    className="hh-btn hh-btn-primary"
                   >
-                    <PlusIcon />
-                    Ajouter une unité
+                    <UiIcon name="plus" /> Ajouter une unité
                   </Link>
-                  <ActionMenu
+                  <ActionMenu pending={deleting}
                     items={[
-                      { label: "Modifier la propriété", onSelect: () => setEditMode(true) },
+                      { icon: "pencil", label: "Modifier la propriété", onSelect: () => setEditMode(true) },
                       {
-                        label: deleting ? "Suppression..." : "Supprimer la propriété",
+                        icon: "trash-2", label: deleting ? "Suppression..." : "Supprimer la propriété",
                         onSelect: () => {
                           void handleDelete();
                         },
@@ -328,24 +321,23 @@ export default function PropertyDetailClient({
               </p>
             ) : null}
 
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
-              >
-                {saving ? "Enregistrement..." : "Enregistrer"}
-              </button>
+            <div className="hh-form-actions">
               <button
                 type="button"
                 onClick={() => {
                   setEditMode(false);
                   setFormData(propertyFormFrom(property, useClass));
                 }}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler
               </button>
+              <PendingButton pending={saving}
+                type="submit"
+                className="hh-btn hh-btn-primary"
+              >
+                Enregistrer
+              </PendingButton>
             </div>
           </form>
         )}
@@ -375,11 +367,11 @@ export default function PropertyDetailClient({
           <div className="px-6 py-10 text-center text-sm text-slate-500">Aucune unité pour cette propriété.</div>
         ) : (
           <div>
-            <table className="w-full text-sm">
+            <table className="hh-table">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="px-6 py-3 text-left">Unité</th>
-                  <th className="px-6 py-3 text-left">Loyer</th>
+                  <th className="hh-number px-6 py-3 text-left">Loyer</th>
                   <th className="px-6 py-3 text-left">Statut</th>
                 </tr>
               </thead>
@@ -418,7 +410,7 @@ export default function PropertyDetailClient({
                         {unit.unitNumber}
                       </Link>
                     </td>
-                    <td className="px-6 py-4 text-slate-600">{formatCurrencyAmount(unit.monthlyRentAmount, unit.currencyCode)}/mois</td>
+                    <td className="hh-number px-6 py-4 text-slate-600">{formatCurrencyAmount(unit.monthlyRentAmount, unit.currencyCode)}/mois</td>
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
                         unit.status === "occupied"
@@ -470,9 +462,9 @@ export default function PropertyDetailClient({
               <button
                 type="button"
                 onClick={() => setDocumentModalOpen(false)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                className="hh-btn hh-btn-outline"
               >
-                Fermer
+                <UiIcon name="x" /> Fermer
               </button>
             </div>
 
@@ -490,11 +482,6 @@ export default function PropertyDetailClient({
         </div>
       ) : null}
 
-      {deleting ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

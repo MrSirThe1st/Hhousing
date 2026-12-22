@@ -1,3 +1,4 @@
+import EmptyState from "@/components/empty-state";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { MembershipAuthSession } from "@hhousing/api-contracts";
@@ -170,13 +171,11 @@ export default function DashboardOverviewView({
         </div>
 
         {watchlist.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 px-5 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-            Rien d&apos;urgent pour le moment.
-          </div>
+          <EmptyState title="Rien d’urgent pour le moment" />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-[#0d1526]">
+          <div className="hh-table-frame overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="hh-table">
                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3 text-left">Élément</th>

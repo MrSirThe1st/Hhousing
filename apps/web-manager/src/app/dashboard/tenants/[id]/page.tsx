@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createTenantLeaseRepo } from "../../../api/shared";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
@@ -27,7 +28,7 @@ export default async function TenantDetailPage({ params }: PageProps): Promise<R
   const tenant = await repository.getTenantById(id, session.organizationId);
 
   if (!tenant) {
-    return <div className="p-8"><p className="text-gray-600">Locataire introuvable</p><Link href="/dashboard/tenants" className="mt-4 inline-block text-[#0063fe] hover:underline">Retour aux locataires</Link></div>;
+    return <div className="p-8"><p className="text-gray-600">Locataire introuvable</p><Link href="/dashboard/tenants" className="hh-btn hh-btn-ghost hh-btn-back mt-4"><UiIcon name="arrow-left" /> Retour aux locataires</Link></div>;
   }
 
   const scoped = await getScopedPortfolioData(session);
@@ -37,7 +38,7 @@ export default async function TenantDetailPage({ params }: PageProps): Promise<R
   const canInviteMobile = Boolean(tenant.email) && !tenant.authUserId && hasActiveLease;
 
   if (!canAccessTenantInCurrentScope(id, scoped.tenantIds, organizationLeases)) {
-    return <div className="p-8"><p className="text-gray-600">Locataire introuvable</p><Link href="/dashboard/tenants" className="mt-4 inline-block text-[#0063fe] hover:underline">Retour aux locataires</Link></div>;
+    return <div className="p-8"><p className="text-gray-600">Locataire introuvable</p><Link href="/dashboard/tenants" className="hh-btn hh-btn-ghost hh-btn-back mt-4"><UiIcon name="arrow-left" /> Retour aux locataires</Link></div>;
   }
 
   return (

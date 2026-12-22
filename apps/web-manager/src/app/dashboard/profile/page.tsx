@@ -1,3 +1,4 @@
+import TableSkeleton from "@/components/table-skeleton";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import ProfileSettingsView from "../../../components/profile-settings-view";
@@ -42,8 +43,8 @@ export default async function DashboardProfilePage({
   const canEditOrganization = await isAccountOwner(session);
 
   return (
-    <div className="p-8">
-      <Suspense fallback={<div className="text-sm text-slate-500">Chargement des paramètres…</div>}>
+    <div className="workspace-page workspace-settings @container">
+      <Suspense fallback={<TableSkeleton layout="form" inset />}>
         <ProfileSettingsView
           role={session.role}
           organization={organization}

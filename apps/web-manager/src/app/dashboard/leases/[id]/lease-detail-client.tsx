@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import StatusBadge from "@/components/status-badge";
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -7,7 +11,6 @@ import Link from "next/link";
 import type { GetLeaseMoveOutOutput, LeaseWithTenantView } from "@hhousing/api-contracts";
 import type { Document, MoveOut, Property, Tenant, Unit } from "@hhousing/domain";
 import { getWithAuth, postWithAuth } from "../../../../lib/api-client";
-import UniversalLoadingState from "../../../../components/universal-loading-state";
 import ActionMenu from "../../../../components/action-menu";
 
 const ContextualDocumentPanel = dynamic(
@@ -21,7 +24,6 @@ const ContextualDocumentUploadForm = dynamic(
 );
 
 const STATUS_LABELS: Record<string, string> = { active: "Actif", ended: "Terminé", pending: "En attente" };
-const STATUS_STYLES: Record<string, string> = { active: "bg-green-100 text-green-700", ended: "bg-gray-100 text-gray-500", pending: "bg-yellow-100 text-yellow-700" };
 const PAYMENT_FREQUENCY_LABELS: Record<string, string> = {
   monthly: "Mensuel",
   quarterly: "Trimestriel",
@@ -85,7 +87,7 @@ export default function LeaseDetailClient({
     setBusyMoveOut(true);
     setError(null);
     setMessage(null);
-    const result = await postWithAuth(`/api/leases/${id}/move-out/confirm-departure`, {});
+    const result = await postWithAuth(`/api/leases/${id}/move-out/confirm-departure`, {}).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusyMoveOut(false);
@@ -100,7 +102,7 @@ export default function LeaseDetailClient({
     setBusyMoveOut(true);
     setError(null);
     setMessage(null);
-    const result = await postWithAuth(`/api/leases/${id}/move-out/cancel`, {});
+    const result = await postWithAuth(`/api/leases/${id}/move-out/cancel`, {}).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setBusyMoveOut(false);
@@ -117,10 +119,10 @@ export default function LeaseDetailClient({
   const canUseDraftEmailWorkspaceAction = lease.status === "active";
 
   return (
-    <div className="p-8">
+    <div className="workspace-page">
       <div className="mb-6">
-        <Link href="/dashboard/leases" className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour aux baux
+        <Link href="/dashboard/leases" className="hh-btn hh-btn-ghost hh-btn-back mb-4">
+          <UiIcon name="arrow-left" /> Retour aux baux
         </Link>
       </div>
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
@@ -130,9 +132,7 @@ export default function LeaseDetailClient({
             <p className="mt-1 text-gray-600">{lease.tenantEmail ?? "Aucun e-mail"}</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLES[lease.status] ?? "bg-gray-100 text-gray-500"}`}>
-              {STATUS_LABELS[lease.status] ?? lease.status}
-            </span>
+            <StatusBadge tone={lease.status === "active" ? "positive" : lease.status === "pending" ? "pending" : "neutral"}>{STATUS_LABELS[lease.status] ?? lease.status}</StatusBadge>
             {plannedMoveOut ? (
               <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
                 Fin prévue · {plannedMoveOut.departureEffectiveDate}
@@ -168,22 +168,20 @@ export default function LeaseDetailClient({
                 : null}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
+              <PendingButton pending={busyMoveOut} shared
                 type="button"
-                disabled={busyMoveOut}
                 onClick={() => void handleConfirmDeparture()}
-                className="rounded-lg bg-[#0063fe] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+                className="hh-btn hh-btn-primary"
               >
                 Confirmer le départ maintenant
-              </button>
-              <button
+              </PendingButton>
+              <PendingButton pending={busyMoveOut} shared
                 type="button"
-                disabled={busyMoveOut}
                 onClick={() => void handleCancelMoveOut()}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler la fin de location
-              </button>
+              </PendingButton>
             </div>
           </div>
         ) : null}
@@ -253,16 +251,11 @@ export default function LeaseDetailClient({
         {error ? <p className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
       </div>
 
-      {busyMoveOut ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
 
       <div id="lease-documents-panel">
-        <ContextualDocumentPanel attachmentType="lease" attachmentId={id} title="Documents du bail" description="Importez ici le bail signé, les annexes, et les pièces remises au locataire pour cette entrée en location." addButtonLabel="+ Ajouter un document" defaultDocumentType="lease_agreement" preferredDocumentType="lease_agreement" preferredDocumentEmptyMessage="Aucun bail signé n'est encore importé pour cette entrée en location." preferredDocumentReadyMessage="Un bail signé est déjà attaché à cette entrée en location." showAddButton={canUseAddDocumentAction} onAddButtonClick={() => setDocumentModalOpen(true)} refreshSignal={documentRefreshSignal} />
+        <ContextualDocumentPanel attachmentType="lease" attachmentId={id} title="Documents du bail" description="Importez ici le bail signé, les annexes, et les pièces remises au locataire pour cette entrée en location." addButtonLabel="Ajouter un document" defaultDocumentType="lease_agreement" preferredDocumentType="lease_agreement" preferredDocumentEmptyMessage="Aucun bail signé n'est encore importé pour cette entrée en location." preferredDocumentReadyMessage="Un bail signé est déjà attaché à cette entrée en location." showAddButton={canUseAddDocumentAction} onAddButtonClick={() => setDocumentModalOpen(true)} refreshSignal={documentRefreshSignal} />
       </div>
-      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document au bail"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à ce bail.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="lease" attachmentId={id} defaultDocumentType="lease_agreement" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); }} /></div></div></div> : null}
+      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document au bail"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à ce bail.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="hh-btn hh-btn-outline"><UiIcon name="x" /> Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="lease" attachmentId={id} defaultDocumentType="lease_agreement" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); }} /></div></div></div> : null}
     </div>
   );
 }

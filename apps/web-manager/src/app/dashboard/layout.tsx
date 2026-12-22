@@ -105,7 +105,7 @@ export default async function DashboardLayout({
           enabledCoreModules == null ? null : Array.from(enabledCoreModules)
         }
       />
-      <main className="flex-1 overflow-y-auto pb-32 md:pb-0 min-w-0 max-w-full overflow-x-hidden">
+      <main className="hh-fields flex-1 overflow-y-auto pb-32 md:pb-0 min-w-0 max-w-full overflow-x-hidden">
         <div className="sticky top-0 z-10 flex h-14 items-center border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-[#0d1526]">
           <div className="flex w-full items-center justify-between gap-4">
             <div className="min-w-0">

@@ -1,6 +1,8 @@
 "use client";
 
-import UniversalLoadingState from "../../../components/universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
+import StatusBadge from "@/components/status-badge";
+import EmptyState from "@/components/empty-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ResellerCustomerInvitation } from "@hhousing/domain";
@@ -54,7 +56,7 @@ export function InvitationList({
       return null;
     }
     return (
-      <table className="min-w-full text-left text-sm">
+      <table className="hh-table">
         <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
           <tr>
             <th className="px-4 py-3">Organisation</th>
@@ -72,7 +74,7 @@ export function InvitationList({
               </td>
               <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.contactEmail}</td>
               <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                {statusLabel(row.status)}
+                <StatusBadge tone={row.status === "accepted" ? "positive" : row.status === "pending" ? "pending" : "neutral"}>{statusLabel(row.status)}</StatusBadge>
               </td>
               <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                 {new Date(row.expiresAtIso).toLocaleString("fr-FR")}
@@ -80,7 +82,7 @@ export function InvitationList({
               {showRevoke ? (
                 <td className="px-4 py-3 text-right">
                   {row.status === "pending" ? (
-                    <button
+                    <PendingButton pending={busyId === row.id}
                       type="button"
                       disabled={busyId === row.id}
                       onClick={() => {
@@ -88,9 +90,8 @@ export function InvitationList({
                       }}
                       className="text-sm text-red-600 hover:underline disabled:opacity-50"
                     >
-                      {busyId === row.id && <UniversalLoadingState size="button" className="mr-2" />}
                       Révoquer
-                    </button>
+                    </PendingButton>
                   ) : null}
                 </td>
               ) : null}
@@ -103,28 +104,28 @@ export function InvitationList({
 
   return (
     <div className="space-y-6">
-      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-table-frame overflow-x-auto">
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">En attente</h2>
         </div>
         {pending.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-slate-500">Aucune invitation en attente.</p>
+          <EmptyState title="Aucune invitation en attente." />
         ) : (
           renderTable(pending, true)
         )}
       </section>
-      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-table-frame overflow-x-auto">
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">Acceptées</h2>
         </div>
         {accepted.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-slate-500">Aucune invitation acceptée.</p>
+          <EmptyState title="Aucune invitation acceptée." />
         ) : (
           renderTable(accepted, false)
         )}
       </section>
       {other.length > 0 ? (
-        <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
+        <section className="hh-table-frame overflow-x-auto">
           <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <h2 className="text-sm font-semibold text-[#010a19] dark:text-white">Autres</h2>
           </div>

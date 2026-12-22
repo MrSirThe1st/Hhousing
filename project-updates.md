@@ -1934,3 +1934,43 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Replaced the web dot loader with branded animated squares and shared circular button spinners. Removed unused wave JSON and CSS.
 - Impact: Web-manager, platform and reseller administration, and inherited desktop UI. Preserved skeletons and mobile loaders.
 - Tests: Web-manager typecheck, 9 request-brand tests and diff checks passed. Isolated Chromium verified 40/24/16 px sizes, brand and button colours, unique clip IDs, timing and reduced motion.
+
+---
+
+## 2026-12-21
+- Type: Frontend
+- Description: Shared responsive page gutters, centered forms and settings, container-based workflow columns and full-width management headers across web-manager workspaces.
+- Impact: Operator, platform admin, reseller, owner and account layouts. Preserved dedicated print, authentication, public and modal layouts. TSX changes limited to class names.
+- Tests: Web-manager typecheck and diff checks passed. Isolated Chromium checks used the property wizard and layout fixtures at 390, 1120 and 1920 px with simulated sidebar widths. No live workflow submissions.
+
+---
+
+## 2026-12-21
+- Type: Frontend
+- Description: Standardized workspace form controls, Lucide select/search icons, French calendar dates and file selection. Documented conventions in docs/context/web-ui-consistency.md.
+- Impact: Operator, platform admin, reseller, owner dashboard and account shells. DateInput keeps ISO values and FileUpload reuses existing handlers. Specialized month, date-time and avatar controls retained.
+- Tests: Web-manager typecheck, diff checks, 10 targeted tenant, mixed-use and reporting tests passed. Isolated Chromium at 390 and 820 px checked French entry, ISO values, date constraints, native selection sizing and removal of synthetic files. No storage writes.
+
+---
+
+## 2026-12-22
+- Type: Frontend
+- Description: Shared button and action-link variants, reusable Lucide icons, menu and icon-only labels, and consistent form footers. Updated the web UI reference.
+- Impact: Operator, platform admin, reseller and owner workspaces. Preserved specialized navigation and selection controls, confirmation handlers and loading conditions.
+- Tests: Web-manager typecheck and scoped diff checks passed. Isolated Chromium previews at 390 and 820 px checked action sizing, menu opening, disabled actions and horizontal fit. No live submissions.
+
+---
+
+## 2026-12-22
+- Type: Frontend
+- Description: Standardized web cards, table frames, numeric alignment, tabs, French date display, status badges and empty states. Documented the conventions in docs/context/web-ui-consistency.md.
+- Impact: Operator, platform admin, reseller and owner portal views. Preserved report calculations, specialized print layouts, loading branches and access checks.
+- Tests: Web-manager typecheck and four targeted finance-reporting and owner-portfolio-view tests passed. Isolated Chromium checks at 390 and 820 px verified responsive rendering, alignment, badges and pagination with synthetic records. No live submissions.
+
+---
+
+## 2026-12-22
+- Type: Frontend
+- Description: Standardized route and section skeletons, localized pending buttons and menu feedback across operator, admin, reseller and owner screens. Updated docs/context/web-ui-consistency.md to supersede the former default mutation overlay convention.
+- Impact: Kept the existing loading SVGs, reserved full-screen feedback for initialization and workspace changes, retained valid table pages on refresh and added recovery for rejected UI requests. Native download and print navigation remains browser-managed.
+- Tests: pnpm -C apps/web-manager typecheck and scoped diff checks passed. Targeted Vitest runs passed 10 mixed-use, finance reporting and owner portfolio tests. Isolated Chromium checks at 390 and 820 px used synthetic requests to check duplicate clicks, dimensions, branding, motion preferences, error recovery and pagination on refresh. No live submissions or full regression run.

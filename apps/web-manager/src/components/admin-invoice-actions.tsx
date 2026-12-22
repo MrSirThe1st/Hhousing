@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -47,29 +48,25 @@ export default function AdminInvoiceActions({
     }
   }
 
-  const buttonClass = compact
-    ? "rounded-md px-2 py-1 text-xs font-medium disabled:opacity-60"
-    : "rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-60";
+  const buttonClass = compact ? "hh-btn hh-btn-sm" : "hh-btn";
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${compact ? "" : ""}`}>
-      <button
+      <PendingButton pending={busy} shared
         type="button"
-        disabled={busy}
         onClick={() => void run("confirm_paid")}
-        className={`${buttonClass} bg-emerald-600 text-white`}
+        className={`${buttonClass} hh-btn-primary hh-btn-success`}
       >
         Confirmer
-      </button>
-      <button
+      </PendingButton>
+      <PendingButton pending={busy} shared
         type="button"
-        disabled={busy}
         onClick={() => void run("void")}
-        className={`${buttonClass} border border-slate-200 dark:border-slate-700`}
+        className={`${buttonClass} hh-btn-outline`}
       >
         Annuler
-      </button>
-      {error ? <span className="text-xs text-red-600">{error}</span> : null}
+      </PendingButton>
+      {error ? <span role="alert" className="text-xs text-red-600">{error}</span> : null}
     </div>
   );
 }

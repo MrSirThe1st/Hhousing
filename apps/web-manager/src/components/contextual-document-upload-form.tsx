@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useEffect, useState } from "react";
 import type { DocumentAttachmentType, DocumentType } from "@hhousing/domain";
 import { createSupabaseBrowserClient } from "../lib/supabase/browser";
@@ -61,7 +65,8 @@ export default function ContextualDocumentUploadForm({
 
     const supabase = createSupabaseBrowserClient();
     const filePath = `${sessionInfo.organizationId}/${attachmentType}/${attachmentId}/${Date.now()}-${file.name}`;
-    const uploadResult = await supabase.storage.from("documents").upload(filePath, file);
+    const uploadResult = await supabase.storage.from("documents").upload(filePath, file)
+      .catch(() => ({ error: { message: "Connexion interrompue pendant l’import." } }));
 
     if (uploadResult.error) {
       if (uploadResult.error.message.toLowerCase().includes("row-level security policy")) {
@@ -82,7 +87,7 @@ export default function ContextualDocumentUploadForm({
       documentType,
       attachmentType,
       attachmentId
-    });
+    }).catch(requestFailed);
 
     if (!saveResult.success) {
       setError(saveResult.error);
@@ -100,14 +105,13 @@ export default function ContextualDocumentUploadForm({
   return (
     <div className="space-y-4">
       {message ? <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-700">{message}</div> : null}
-      {error ? <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div> : null}
 
       <form onSubmit={(event) => { void handleSubmit(event); }} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <input
-            type="file"
+          <FileUpload
+            label="Document" selection={file}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs"
             required
           />
           <select
@@ -123,13 +127,13 @@ export default function ContextualDocumentUploadForm({
             <option value="contract">Contrat</option>
           </select>
         </div>
-        <button
+        <PendingButton pending={busy}
           type="submit"
           disabled={busy || !file || !sessionInfo}
-          className="rounded-lg bg-[#0063fe] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0050d0] disabled:opacity-60"
+          className="hh-btn hh-btn-primary hh-btn-sm"
         >
-          {busy ? "Téléchargement..." : "Télécharger"}
-        </button>
+          <UiIcon name="upload" /> Importer
+        </PendingButton>
       </form>
     </div>
   );

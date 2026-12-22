@@ -1,5 +1,10 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
+import FileUpload from "./file-upload";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +13,6 @@ import { postWithAuth } from "../lib/api-client";
 import { validateDrcPhoneInput } from "../lib/phone-input";
 import type { TenantFormState } from "./tenant-management.types";
 import PhoneInput from "./phone-input";
-import UniversalLoadingState from "./universal-loading-state";
 import CreateSuccessBanner from "./create-success-banner";
 import posthog from "posthog-js";
 
@@ -87,7 +91,7 @@ export default function TenantCreateForm({
       jobTitle: tenantForm.jobTitle.trim() || null,
       monthlyIncome: tenantForm.monthlyIncome.trim() ? Number(tenantForm.monthlyIncome) : null,
       numberOfOccupants: tenantForm.numberOfOccupants.trim() ? Number(tenantForm.numberOfOccupants) : null
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -117,13 +121,13 @@ export default function TenantCreateForm({
   }
 
   return (
-    <div className="p-8">
+    <div className="workspace-page workspace-form">
       <div className="mb-6">
         <Link
           href={fromOnboarding ? "/onboarding" : "/dashboard/tenants"}
-          className="mb-4 inline-block text-sm text-[#0063fe] hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back mb-4"
         >
-          {fromOnboarding ? "← Retour à la configuration" : "← Retour aux locataires"}
+          <UiIcon name="arrow-left" /> {fromOnboarding ? "Retour à la configuration" : "Retour aux locataires"}
         </Link>
         <h1 className="text-2xl font-semibold text-[#010a19]">
           {fromOnboarding ? "Premier locataire" : "Ajouter un locataire"}
@@ -157,7 +161,7 @@ export default function TenantCreateForm({
         ) : null}
       </div>
 
-      <form onSubmit={handleCreateTenant} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4 lg:max-w-3xl">
+      <form onSubmit={handleCreateTenant} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <label className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Nom complet</span>
@@ -171,8 +175,7 @@ export default function TenantCreateForm({
           </label>
           <label className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Date de naissance</span>
-            <input
-              type="date"
+            <DateInput
               value={tenantForm.dateOfBirth}
               onChange={(event) => setTenantForm((previous) => ({ ...previous, dateOfBirth: event.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -197,15 +200,14 @@ export default function TenantCreateForm({
               hint="Requis pour WhatsApp. Format Congo : +243 puis 9 chiffres."
             />
           </label>
-          <label className="block text-sm font-medium text-gray-700 md:col-span-2">
+          <div className="block text-sm font-medium text-gray-700 md:col-span-2">
             <span className="mb-1.5 block">Photo du locataire</span>
-            <input
-              type="file"
+            <FileUpload
+              label="Photo du locataire" selection={photo} preview
               accept="image/*"
               onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             />
-          </label>
+          </div>
           <label className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Statut professionnel</span>
             <select
@@ -231,7 +233,7 @@ export default function TenantCreateForm({
             />
           </label>
           <label className="block text-sm font-medium text-gray-700">
-            <span className="mb-1.5 block">Revenu mensuel <span className="font-normal text-gray-400">(optionnel)</span></span>
+            <span className="mb-1.5 block">Revenu mensuel <span className="font-normal text-gray-400">(facultatif)</span></span>
             <input
               inputMode="decimal"
               value={tenantForm.monthlyIncome}
@@ -254,23 +256,19 @@ export default function TenantCreateForm({
         </div>
 
         {error ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
         ) : null}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
-        >
-          Créer le locataire
-        </button>
+        <div className="hh-form-actions">
+          <PendingButton pending={busy}
+            type="submit"
+            className="hh-btn hh-btn-primary"
+          >
+            <UiIcon name="plus" /> Créer le locataire
+          </PendingButton>
+        </div>
       </form>
 
-      {busy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

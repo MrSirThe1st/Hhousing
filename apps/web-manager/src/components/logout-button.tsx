@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "./universal-loading-state";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -35,7 +36,7 @@ export default function LogoutButton({ compact = false }: LogoutButtonProps): Re
 
   return (
     <div className={compact ? "" : "flex flex-col items-start gap-2 xl:items-end"}>
-      <button
+      <PendingButton pending={busy}
         type="button"
         onClick={handleLogout}
         disabled={busy}
@@ -49,8 +50,8 @@ export default function LogoutButton({ compact = false }: LogoutButtonProps): Re
           <path d="M9 20.5H6.5A2.5 2.5 0 0 1 4 18V6a2.5 2.5 0 0 1 2.5-2.5H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           <path d="M16.5 15.5 21 12l-4.5-3.5M21 12H10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {!compact ? (busy ? "Déconnexion..." : "Se déconnecter") : null}
-      </button>
+        {!compact ? "Se déconnecter" : null}
+      </PendingButton>
     </div>
   );
 }

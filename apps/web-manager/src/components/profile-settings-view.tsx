@@ -57,7 +57,7 @@ export default function ProfileSettingsView({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Paramètres</h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -67,26 +67,18 @@ export default function ProfileSettingsView({
         </p>
       </div>
 
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+      <div className="hh-tabs">
         <button
           type="button"
           onClick={() => selectTab("organisation")}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "organisation"
-              ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-              : "text-slate-600 hover:text-[#010a19]"
-          }`}
+          aria-pressed={activeTab === "organisation"}
         >
           {companyLabel}
         </button>
         <button
           type="button"
           onClick={() => selectTab("compte")}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "compte"
-              ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-              : "text-slate-600 hover:text-[#010a19]"
-          }`}
+          aria-pressed={activeTab === "compte"}
         >
           Compte
         </button>

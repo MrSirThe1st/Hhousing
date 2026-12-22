@@ -15,7 +15,7 @@ export default function DashboardBillingSubnav(): React.ReactElement {
 
   return (
     <nav
-      className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800"
+      className="hh-tabs"
       aria-label="Sections abonnement Haraka"
     >
       {TABS.map((tab) => {
@@ -26,11 +26,7 @@ export default function DashboardBillingSubnav(): React.ReactElement {
           <Link
             key={tab.href}
             href={tab.href}
-            className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
-              active
-                ? "border-[#0063fe] text-[#0063fe]"
-                : "border-transparent text-slate-500 hover:text-[#010a19] dark:text-slate-400 dark:hover:text-white"
-            }`}
+            aria-current={active ? "page" : undefined}
           >
             {tab.label}
           </Link>

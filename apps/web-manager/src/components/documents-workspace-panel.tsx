@@ -1,5 +1,10 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import EmptyState from "@/components/empty-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useEffect, useMemo, useState } from "react";
 import type {
   EmailTemplateScenario,
@@ -10,7 +15,7 @@ import type {
   Tenant,
   Unit
 } from "@hhousing/domain";
-import UniversalLoadingState from "./universal-loading-state";
+import TableSkeleton from "./table-skeleton";
 import type {
   CreateEmailTemplateOutput,
   EmailTemplateView,
@@ -139,12 +144,14 @@ export default function DocumentsWorkspacePanel({
     try {
       const response = await fetch("/api/email-templates", { credentials: "include" });
       if (!response.ok) {
-        setTemplates(BUILTIN_EMAIL_TEMPLATES);
-        return;
+        throw new Error();
       }
 
       const result = await response.json() as { success: boolean; data?: { templates: EmailTemplateView[] } };
-      setTemplates(result.success && result.data ? result.data.templates : BUILTIN_EMAIL_TEMPLATES);
+      if (!result.success || !result.data) throw new Error();
+      setTemplates(result.data.templates);
+    } catch {
+      setError("Impossible de charger les modèles.");
     } finally {
       setTemplatesLoading(false);
     }
@@ -253,12 +260,6 @@ export default function DocumentsWorkspacePanel({
     () => templates.filter((template) => template.source === "custom"),
     [templates]
   );
-  const sideOperationBusy =
-    uploadBusy ||
-    templateBusy ||
-    sendBusy ||
-    deletingDocumentId !== null ||
-    deletingTemplateId !== null;
 
   async function handleUploadDocument(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -274,7 +275,8 @@ export default function DocumentsWorkspacePanel({
 
     const supabase = createSupabaseBrowserClient();
     const filePath = `${organizationId}/library/${Date.now()}-${documentForm.file.name}`;
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, documentForm.file);
+    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, documentForm.file)
+      .catch(() => ({ error: { message: "Connexion interrompue pendant l’import." } }));
 
     if (uploadError) {
       setError(uploadError.message.toLowerCase().includes("row-level security policy")
@@ -291,7 +293,7 @@ export default function DocumentsWorkspacePanel({
       fileSize: documentForm.file.size,
       mimeType: documentForm.file.type || "application/octet-stream",
       documentType: documentForm.documentType
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -314,7 +316,7 @@ export default function DocumentsWorkspacePanel({
     setError(null);
     setMessage(null);
 
-    const result = await deleteWithAuth(`/api/documents/${documentId}`);
+    const result = await deleteWithAuth(`/api/documents/${documentId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setDeletingDocumentId(null);
@@ -341,8 +343,8 @@ export default function DocumentsWorkspacePanel({
     };
 
     const result = editingTemplateId
-      ? await patchWithAuth<UpdateEmailTemplateOutput>(`/api/email-templates/${editingTemplateId}`, payload)
-      : await postWithAuth<CreateEmailTemplateOutput>("/api/email-templates", payload);
+      ? await patchWithAuth<UpdateEmailTemplateOutput>(`/api/email-templates/${editingTemplateId}`, payload).catch(requestFailed)
+      : await postWithAuth<CreateEmailTemplateOutput>("/api/email-templates", payload).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -366,7 +368,7 @@ export default function DocumentsWorkspacePanel({
     setError(null);
     setMessage(null);
 
-    const result = await deleteWithAuth(`/api/email-templates/${templateId}`);
+    const result = await deleteWithAuth(`/api/email-templates/${templateId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setDeletingTemplateId(null);
@@ -395,7 +397,7 @@ export default function DocumentsWorkspacePanel({
       documentIds: selectedDocumentIds,
       tenantId: selectedTenantId || undefined,
       leaseId: selectedLeaseId || undefined
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -408,8 +410,8 @@ export default function DocumentsWorkspacePanel({
   }
 
   return (
-    <div className="space-y-6 p-8">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="workspace-page space-y-6">
+      <div className="workspace-heading">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Documents et communications</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -419,7 +421,7 @@ export default function DocumentsWorkspacePanel({
         </div>
       </div>
 
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+      <div className="hh-tabs">
         {[
           { id: "documents", label: `Documents (${documents.length})` },
           ...(showEmailTemplates ? [{ id: "templates", label: `Templates (${templates.length})` }] : []),
@@ -429,11 +431,7 @@ export default function DocumentsWorkspacePanel({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id as WorkspaceTab)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === tab.id
-                ? "bg-white text-[#0063fe] shadow-sm ring-1 ring-slate-200"
-                : "text-slate-600 hover:text-[#010a19]"
-            }`}
+            aria-pressed={activeTab === tab.id}
           >
             {tab.label}
           </button>
@@ -441,7 +439,7 @@ export default function DocumentsWorkspacePanel({
       </div>
 
       {message ? <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{message}</div> : null}
-      {error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
       {activeTab === "documents" ? (
         <section className="space-y-4">
@@ -453,19 +451,19 @@ export default function DocumentsWorkspacePanel({
             <button
               type="button"
               onClick={() => setShowUploadForm((previous) => !previous)}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0]"
+              className="hh-btn hh-btn-primary"
             >
-              {showUploadForm ? "Annuler" : "+ Télécharger"}
+              {!showUploadForm && <UiIcon name="upload" />} {showUploadForm ? "Annuler" : "Importer"}
             </button>
           </div>
 
           {showUploadForm ? (
             <form onSubmit={handleUploadDocument} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <label className="block text-sm font-medium text-gray-700">
+                <div className="block text-sm font-medium text-gray-700">
                   <span className="mb-1.5 block">Fichier</span>
-                  <input
-                    type="file"
+                  <FileUpload
+                    label="Document" selection={documentForm.file}
                     onChange={(event) => {
                       const file = event.target.files?.[0] ?? null;
                       setDocumentForm((previous) => ({
@@ -474,10 +472,9 @@ export default function DocumentsWorkspacePanel({
                         fileName: previous.fileName || file?.name || ""
                       }));
                     }}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                     required
                   />
-                </label>
+                </div>
                 <label className="block text-sm font-medium text-gray-700">
                   <span className="mb-1.5 block">Libellé du document</span>
                   <input
@@ -506,13 +503,13 @@ export default function DocumentsWorkspacePanel({
                 Le document sera stocké dans la bibliothèque et pourra être choisi plus tard dans les brouillons ou autres envois.
               </div>
 
-              <button type="submit" disabled={uploadBusy} className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60">
-                Télécharger le document
-              </button>
+              <PendingButton pending={uploadBusy} type="submit" disabled={uploadBusy} className="hh-btn hh-btn-primary">
+                <UiIcon name="upload" /> Importer le document
+              </PendingButton>
             </form>
           ) : null}
 
-          <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
+          <div className="hh-table-frame overflow-x-auto">
             <div className="border-b border-gray-200 bg-gray-50 px-4 py-3 flex gap-2 flex-wrap">
               <button type="button" onClick={() => setTypeFilter("all")} className={`px-3 py-1.5 text-xs font-medium rounded-lg ${typeFilter === "all" ? "bg-[#0063fe] text-white" : "bg-white text-gray-600 hover:bg-gray-100"}`}>
                 Tous les types ({documents.length})
@@ -534,17 +531,17 @@ export default function DocumentsWorkspacePanel({
               ))}
             </div>
             {filteredDocuments.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm text-gray-400">Aucun document dans cette vue.</div>
+              <EmptyState kind={documents.length ? "filtered" : "empty"} title={documents.length ? "Aucun résultat" : "Aucun document"} />
             ) : (
-              <table className="w-full text-sm">
+              <table className="hh-table">
                 <thead className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide">
                   <tr>
                     <th className="px-4 py-3 text-left">Libellé</th>
                     <th className="px-4 py-3 text-left">Type</th>
                     <th className="px-4 py-3 text-left">Cible</th>
-                    <th className="px-4 py-3 text-left">Taille</th>
+                    <th className="hh-number px-4 py-3 text-left">Taille</th>
                     <th className="px-4 py-3 text-left">Date</th>
-                    <th className="px-4 py-3 text-left">Actions</th>
+                    <th className="hh-row-actions px-4 py-3 text-left">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -553,13 +550,13 @@ export default function DocumentsWorkspacePanel({
                       <td className="px-4 py-3 font-medium text-[#010a19]">{document.fileName}</td>
                       <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${DOCUMENT_TYPE_STYLES[document.documentType]}`}>{DOCUMENT_TYPE_LABELS[document.documentType]}</span></td>
                       <td className="px-4 py-3 text-gray-600">{getDocumentLocationLabel(document, properties, leases, tenants)}</td>
-                      <td className="px-4 py-3 text-gray-500">{formatFileSize(document.fileSize)}</td>
+                      <td className="hh-number px-4 py-3 text-gray-500">{formatFileSize(document.fileSize)}</td>
                       <td className="px-4 py-3 text-gray-500">{new Date(document.createdAtIso).toLocaleDateString("fr-FR")}</td>
-                      <td className="px-4 py-3 space-x-3">
+                      <td className="hh-row-actions px-4 py-3 space-x-3">
                         <a href={documentAuthenticatedFileHref(document.id)} target="_blank" rel="noopener noreferrer" className="text-[#0063fe] hover:underline text-sm font-medium">Ouvrir</a>
-                        <button type="button" onClick={() => handleDeleteDocument(document.id)} disabled={deletingDocumentId === document.id} className="text-red-600 hover:underline text-sm font-medium disabled:opacity-60">
-                          Supprimer
-                        </button>
+                        <PendingButton pending={deletingDocumentId === document.id} type="button" onClick={() => handleDeleteDocument(document.id)} disabled={deletingDocumentId === document.id} className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive">
+                          <UiIcon name="trash-2" /> Supprimer
+                        </PendingButton>
                       </td>
                     </tr>
                   ))}
@@ -592,10 +589,10 @@ export default function DocumentsWorkspacePanel({
             <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-base font-semibold text-[#010a19]">Templates personnalisés</h2>
               <p className="mt-1 text-sm text-gray-500">Créez vos propres modèles d'envoi, puis réutilisez-les dans l'onglet Envoi.</p>
-              {templatesLoading ? (
-                <UniversalLoadingState minHeightClassName="min-h-28" size="compact" className="mt-4" />
-              ) : customTemplates.length === 0 ? (
-                <p className="mt-4 text-sm text-gray-400">Aucun template personnalisé enregistré.</p>
+              {templatesLoading && !customTemplates.length ? (
+                <TableSkeleton layout="rows" />
+              ) : error && !customTemplates.length ? null : customTemplates.length === 0 ? (
+                <EmptyState title="Aucun modèle personnalisé" />
               ) : (
                 <div className="mt-4 space-y-3">
                   {customTemplates.map((template) => (
@@ -617,12 +614,12 @@ export default function DocumentsWorkspacePanel({
                               subject: template.subject,
                               body: template.body
                             });
-                          }} className="text-sm font-medium text-[#0063fe] hover:underline">
-                            Modifier
+                          }} className="hh-btn hh-btn-ghost hh-btn-sm">
+                            <UiIcon name="pencil" /> Modifier
                           </button>
-                          <button type="button" onClick={() => void handleDeleteTemplate(template.id)} disabled={deletingTemplateId === template.id} className="text-sm font-medium text-red-600 hover:underline disabled:opacity-60">
-                            Supprimer
-                          </button>
+                          <PendingButton pending={deletingTemplateId === template.id} type="button" onClick={() => void handleDeleteTemplate(template.id)} disabled={deletingTemplateId === template.id} className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive">
+                            <UiIcon name="trash-2" /> Supprimer
+                          </PendingButton>
                         </div>
                       </div>
                     </div>
@@ -661,11 +658,11 @@ export default function DocumentsWorkspacePanel({
               {"Placeholders disponibles: {{today}}, {{tenant_name}}, {{tenant_email}}, {{property_name}}, {{property_address}}, {{property_city}}, {{unit_number}}, {{lease_start_date}}, {{lease_end_date}}, {{monthly_rent}}, {{currency}}, {{organization_name}}, {{organization_contact_email}}, {{organization_contact_phone}}, {{organization_whatsapp}}, {{organization_website}}, {{organization_address}}, {{organization_email_signature}}, {{organization_logo_url}}"}
             </div>
             <div className="flex gap-3">
-              <button type="submit" disabled={templateBusy} className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60">
-                {editingTemplateId ? "Mettre à jour" : "Créer le template"}
-              </button>
+              <PendingButton pending={templateBusy} type="submit" disabled={templateBusy} className="hh-btn hh-btn-primary">
+                {!editingTemplateId && <UiIcon name="plus" />} {editingTemplateId ? "Mettre à jour" : "Créer le template"}
+              </PendingButton>
               {editingTemplateId ? (
-                <button type="button" onClick={() => { setEditingTemplateId(null); setTemplateForm(INITIAL_TEMPLATE_FORM); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <button type="button" onClick={() => { setEditingTemplateId(null); setTemplateForm(INITIAL_TEMPLATE_FORM); }} className="hh-btn hh-btn-outline">
                   Annuler
                 </button>
               ) : null}
@@ -677,7 +674,7 @@ export default function DocumentsWorkspacePanel({
       {activeTab === "send" ? (
         <form onSubmit={handleSendEmail} className="grid grid-cols-1 gap-5 xl:grid-cols-[0.9fr_1.1fr]">
           <div className="space-y-5">
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+            <section className="hh-card space-y-4">
               <div>
                 <h2 className="text-base font-semibold text-[#010a19]">Contexte d'envoi</h2>
                 <p className="mt-1 text-sm text-gray-500">Choisissez le template et le locataire. Le message part par email (avec pièces jointes) et par WhatsApp (lien sécurisé) si un numéro est enregistré.</p>
@@ -723,7 +720,7 @@ export default function DocumentsWorkspacePanel({
               </label>
             </section>
 
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+            <section className="hh-card space-y-4">
               <div>
                 <h2 className="text-base font-semibold text-[#010a19]">Pièces jointes</h2>
                 <p className="mt-1 text-sm text-gray-500">Les documents du bail sélectionné sont pré-cochés automatiquement. Vous pouvez ajuster la sélection.</p>
@@ -751,7 +748,7 @@ export default function DocumentsWorkspacePanel({
             </section>
           </div>
 
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4 h-fit">
+          <section className="hh-card space-y-4 h-fit">
             <div>
               <h2 className="text-base font-semibold text-[#010a19]">Contenu du message</h2>
               <p className="mt-1 text-sm text-gray-500">Le contenu est pré-rempli à partir du template, puis reste modifiable avant envoi.</p>
@@ -764,18 +761,13 @@ export default function DocumentsWorkspacePanel({
               <span className="mb-1.5 block">Message</span>
               <textarea value={emailBody} onChange={(event) => setEmailBody(event.target.value)} className="min-h-80 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" required />
             </label>
-            <button type="submit" disabled={sendBusy} className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60">
+            <PendingButton pending={sendBusy} type="submit" disabled={sendBusy} className="hh-btn hh-btn-primary">
               Envoyer
-            </button>
+            </PendingButton>
           </section>
         </form>
       ) : null}
 
-      {sideOperationBusy ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-white/75 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import UniversalLoadingState from "../../../components/universal-loading-state";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -107,7 +108,7 @@ export function CreateInvitationForm({
         <input
           value={contactName}
           onChange={(event) => setContactName(event.target.value)}
-          placeholder="Nom du contact (optionnel)"
+          placeholder="Nom du contact (facultatif)"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
         <select
@@ -120,7 +121,7 @@ export function CreateInvitationForm({
           <option value="operator">Opérateur</option>
         </select>
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
       {activationLink ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-100">
           <p className="font-medium">Lien d&apos;activation</p>
@@ -132,14 +133,13 @@ export function CreateInvitationForm({
           ) : null}
         </div>
       ) : null}
-      <button
+      <PendingButton pending={pending}
         type="submit"
         disabled={pending || packages.length === 0}
-        className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+        className="hh-btn hh-btn-primary"
       >
-        {pending && <UniversalLoadingState size="button" className="mr-2" />}
-        {pending ? "Envoi..." : "Créer l'invitation"}
-      </button>
+        <UiIcon name="plus" /> Créer l'invitation
+      </PendingButton>
     </form>
   );
 }

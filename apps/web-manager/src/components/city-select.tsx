@@ -96,21 +96,12 @@ export default function CitySelect({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm text-[#010a19] shadow-sm outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15 disabled:bg-slate-100 disabled:text-slate-500"
+        aria-expanded={isOpen}
+        className="hh-combobox flex w-full items-center text-left disabled:opacity-60"
       >
         <span className={value ? "text-slate-900" : "text-slate-400"}>
           {value || placeholder}
         </span>
-        <svg
-          className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
-            isOpen ? "rotate-180" : ""
-          }`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
       </button>
 
       {/* Hidden input for HTML5 form validation */}
@@ -129,19 +120,9 @@ export default function CitySelect({
         <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150">
           {/* Search Input */}
           <div className="relative mb-2">
-            <span className="absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400">
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </span>
             <input
               ref={searchInputRef}
-              type="text"
+              type="search" aria-label="Rechercher une ville"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher une ville..."

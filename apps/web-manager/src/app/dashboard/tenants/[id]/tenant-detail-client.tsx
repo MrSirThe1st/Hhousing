@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "@/components/date-input";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -186,7 +190,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
       jobTitle: formData.jobTitle.trim() || null,
       monthlyIncome: formData.monthlyIncome.trim() ? Number(formData.monthlyIncome) : null,
       numberOfOccupants: formData.numberOfOccupants.trim() ? Number(formData.numberOfOccupants) : null
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -224,7 +228,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
     setDeleting(true);
     setError(null);
 
-    const result = await deleteWithAuth(`/api/tenants/${id}`);
+    const result = await deleteWithAuth(`/api/tenants/${id}`).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -236,7 +240,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       <ActionToast
         message={successMessage}
         tone="success"
@@ -249,8 +253,8 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
       />
 
       <div>
-        <Link href="/dashboard/tenants" className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour aux locataires
+        <Link href="/dashboard/tenants" className="hh-btn hh-btn-ghost hh-btn-back mb-4">
+          <UiIcon name="arrow-left" /> Retour aux locataires
         </Link>
       </div>
 
@@ -301,9 +305,9 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <ActionMenu
+                <ActionMenu pending={deleting}
                   items={[
-                    { label: "Modifier le locataire", onSelect: () => setEditMode(true) },
+                    { icon: "pencil", label: "Modifier le locataire", onSelect: () => setEditMode(true) },
                     ...(canInviteMobile ? [{
                       label: inviting ? "Envoi de l'invitation..." : "Inviter l'accès mobile",
                       onSelect: () => {
@@ -312,7 +316,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                       disabled: inviting
                     }] : []),
                     {
-                      label: deleting ? "Suppression..." : "Supprimer le locataire",
+                      icon: "trash-2", label: deleting ? "Suppression..." : "Supprimer le locataire",
                       onSelect: () => {
                         void handleDelete();
                       },
@@ -380,7 +384,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Nom complet</label><input type="text" required value={formData.fullName} onChange={(e) => setFormData((prev) => ({ ...prev, fullName: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
-              <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Date de naissance</label><input type="date" value={formData.dateOfBirth} onChange={(e) => setFormData((prev) => ({ ...prev, dateOfBirth: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
+              <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Date de naissance</label><DateInput aria-label="Date de naissance" value={formData.dateOfBirth} onChange={(e) => setFormData((prev) => ({ ...prev, dateOfBirth: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
               <div><label className="mb-1.5 block text-sm font-medium text-gray-700">E-mail</label><input type="email" value={formData.email} onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">Téléphone</label>
@@ -406,8 +410,8 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
               <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Nombre d'occupants</label><input type="number" min="1" value={formData.numberOfOccupants} onChange={(e) => setFormData((prev) => ({ ...prev, numberOfOccupants: e.target.value }))} placeholder="1" className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
             </div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Photo (URL)</label><input type="url" value={formData.photoUrl} onChange={(e) => setFormData((prev) => ({ ...prev, photoUrl: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
-            {error ? <p className="rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p> : null}
-            <div className="flex gap-2"><button type="submit" disabled={saving} className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60">{saving ? "Enregistrement..." : "Enregistrer"}</button><button type="button" onClick={() => { setEditMode(false); resetFormData(); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Annuler</button></div>
+            {error ? <p role="alert" className="rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p> : null}
+            <div className="hh-form-actions"><button type="button" onClick={() => { setEditMode(false); resetFormData(); }} className="hh-btn hh-btn-outline">Annuler</button><PendingButton pending={saving} type="submit" disabled={saving} className="hh-btn hh-btn-primary">Enregistrer</PendingButton></div>
           </form>
         )}
       </div>
@@ -443,9 +447,9 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
               <button
                 type="button"
                 onClick={() => setDocumentModalOpen(false)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                className="hh-btn hh-btn-outline"
               >
-                Fermer
+                <UiIcon name="x" /> Fermer
               </button>
             </div>
 

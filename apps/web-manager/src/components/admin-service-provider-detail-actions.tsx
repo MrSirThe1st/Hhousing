@@ -1,10 +1,11 @@
 "use client";
 
+import UniversalLoadingState, { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServiceProviderAdminListItem } from "@hhousing/data-access";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface AdminServiceProviderDetailActionsProps {
   provider: ServiceProviderAdminListItem;
@@ -14,6 +15,7 @@ export default function AdminServiceProviderDetailActions({
   provider
 }: AdminServiceProviderDetailActionsProps): React.ReactElement {
   const router = useRouter();
+  const [switchPending, setSwitchPending] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isVerified, setIsVerified] = useState(provider.isVerified);
@@ -93,7 +95,8 @@ export default function AdminServiceProviderDetailActions({
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card relative">
+        {switchPending && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute right-4 top-4" />}
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Statut</h3>
         <div className="mt-4 space-y-4">
           <label className="flex items-center justify-between gap-3 text-sm">
@@ -102,7 +105,10 @@ export default function AdminServiceProviderDetailActions({
               type="checkbox"
               checked={isVerified}
               disabled={pending}
-              onChange={(event) => void patchVerified(event.target.checked)}
+              onChange={event => {
+                setSwitchPending(true);
+                void patchVerified(event.target.checked).finally(() => setSwitchPending(false));
+              }}
             />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
@@ -113,55 +119,50 @@ export default function AdminServiceProviderDetailActions({
               type="checkbox"
               checked={status === "active"}
               disabled={pending}
-              onChange={(event) => void patchStatus(event.target.checked ? "active" : "suspended")}
+              onChange={event => {
+                setSwitchPending(true);
+                void patchStatus(event.target.checked ? "active" : "suspended").finally(() => setSwitchPending(false));
+              }}
             />
           </label>
         </div>
       </section>
 
-      <section className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card flex flex-wrap gap-2">
         <Link
           href={`/admin/service-providers/${provider.id}/edit`}
-          className="rounded-lg bg-[#010a19] px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-[#010a19]"
+          className="hh-btn hh-btn-primary hh-btn-admin"
         >
-          Modifier
+          <UiIcon name="pencil" /> Modifier
         </Link>
         {provider.organizationId !== null ? (
-          <button
+          <PendingButton pending={pending} shared
             type="button"
-            disabled={pending}
             onClick={() => void onPromote()}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
             Promouvoir vers plateforme
-          </button>
+          </PendingButton>
         ) : null}
         {status === "active" ? (
-          <button
+          <PendingButton pending={pending} shared
             type="button"
-            disabled={pending}
             onClick={() => void patchStatus("suspended")}
-            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="hh-btn hh-btn-primary hh-btn-danger"
           >
             Suspendre
-          </button>
+          </PendingButton>
         ) : (
-          <button
+          <PendingButton pending={pending} shared
             type="button"
-            disabled={pending}
             onClick={() => void patchStatus("active")}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="hh-btn hh-btn-primary hh-btn-success"
           >
             Réactiver
-          </button>
+          </PendingButton>
         )}
       </section>
 
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

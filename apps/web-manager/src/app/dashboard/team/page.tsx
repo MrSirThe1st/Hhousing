@@ -243,7 +243,7 @@ export default async function TeamPage(): Promise<React.ReactElement> {
       memberHasPermission(currentMember.functions, Permission.MANAGE_ORG));
 
   return (
-    <div id="team-container" className="p-8">
+    <div id="team-container" className="workspace-page">
       <TeamManagementPanel
         members={members}
         invitations={invitations}

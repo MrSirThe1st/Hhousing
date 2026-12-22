@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useEffect, useState } from "react";
 
 type ProfileData = {
@@ -79,7 +80,7 @@ export default function AccountProfilePage(): React.ReactElement {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-lg space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div>
         <h2 className="text-xl font-black text-slate-900">Mon profil</h2>
         <p className="mt-1 text-sm text-slate-600">Informations utilisées pour vos candidatures et contacts.</p>
@@ -131,13 +132,12 @@ export default function AccountProfilePage(): React.ReactElement {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
 
-      <button
+      <PendingButton pending={saving}
         type="submit"
-        disabled={saving}
-        className="rounded-xl bg-[#0063FE] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+        className="hh-btn hh-btn-primary"
       >
-        {saving ? "Enregistrement…" : "Enregistrer"}
-      </button>
+        Enregistrer
+      </PendingButton>
     </form>
   );
 }

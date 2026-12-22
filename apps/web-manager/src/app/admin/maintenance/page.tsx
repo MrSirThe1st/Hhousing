@@ -17,7 +17,7 @@ export default async function AdminMaintenancePage(): Promise<React.ReactElement
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-settings space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-[#010a19] dark:text-white">
           Mode maintenance

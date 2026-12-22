@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createFinanceLedgerRepo, createRepositoryFromEnv, createTeamFunctionsRepo, createTenantLeaseRepo } from "../../../api/shared";
@@ -130,14 +131,14 @@ export default async function ClientDetailPage(
   const location = formatOwnerLocation(client.city, client.state, client.country);
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="workspace-page space-y-6">
       <div>
-        <Link href="/dashboard/clients" className="mb-4 inline-block text-sm text-[#0063fe] hover:underline">
-          ← Retour aux propriétaires
+        <Link href="/dashboard/clients" className="hh-btn hh-btn-ghost hh-btn-back mb-4">
+          <UiIcon name="arrow-left" /> Retour aux propriétaires
         </Link>
       </div>
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="hh-card">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
             {client.profilePictureUrl ? (
@@ -180,23 +181,23 @@ export default async function ClientDetailPage(
       </section>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="hh-card hh-kpi">
           <p className="text-sm text-gray-500">Biens gérés</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{properties.length}</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="hh-card hh-kpi">
           <p className="text-sm text-gray-500">Logements</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{unitCount}</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="hh-card hh-kpi">
           <p className="text-sm text-gray-500">Taux d'occupation</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{occupancyRate}%</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="hh-card hh-kpi">
           <p className="text-sm text-gray-500">Baux actifs</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{activeLeases.length}</p>
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="hh-card hh-kpi">
           <p className="text-sm text-gray-500">Locataires actifs</p>
           <p className="mt-1 text-3xl font-semibold text-[#010a19]">{activeTenantIds.size}</p>
         </div>
@@ -223,7 +224,7 @@ export default async function ClientDetailPage(
         properties={propertyRows}
       />
 
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="hh-card">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">Locataires du portefeuille</h2>

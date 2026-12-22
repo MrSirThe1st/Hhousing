@@ -1,12 +1,13 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ServiceProviderCategory, ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesCreateModal from "./prestataires-create-modal";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
 import CreateSuccessBanner from "./create-success-banner";
-import UniversalLoadingState from "./universal-loading-state";
 import {
   assignedIdsForProperty,
   type PrestatairesAssignment,
@@ -143,9 +144,9 @@ export default function PrestatairesMesPanel({
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary"
           >
-            + Ajouter un prestataire
+            <UiIcon name="plus" /> Ajouter un prestataire
           </button>
         ) : null}
       </div>
@@ -189,8 +190,8 @@ export default function PrestatairesMesPanel({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
             <tr>
               <th className="px-4 py-3">Prestataire</th>
@@ -208,9 +209,9 @@ export default function PrestatairesMesPanel({
                     <button
                       type="button"
                       onClick={() => setCreateOpen(true)}
-                      className="mt-3 text-sm font-medium text-[#0063fe] hover:underline"
+                      className="hh-btn hh-btn-ghost hh-btn-sm mt-3"
                     >
-                      Ajouter
+                      <UiIcon name="plus" /> Ajouter
                     </button>
                   ) : null}
                 </td>
@@ -231,25 +232,24 @@ export default function PrestatairesMesPanel({
                         already ? (
                           <span className="text-xs text-slate-400">Déjà affecté</span>
                         ) : (
-                          <button
+                          <PendingButton pending={pending} shared
                             type="button"
                             disabled={pending || properties.length === 0}
                             onClick={() => onAffecter(provider.id)}
                             className="text-xs font-medium text-[#0063fe] hover:underline disabled:opacity-60"
                           >
                             Affecter
-                          </button>
+                          </PendingButton>
                         )
                       ) : null}
                       {writable ? (
-                        <button
+                        <PendingButton pending={pending} shared
                           type="button"
-                          disabled={pending}
                           onClick={() => void onDelete(provider.id)}
-                          className="text-xs font-medium text-red-600 hover:underline disabled:opacity-60"
+                          className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive"
                         >
-                          Supprimer
-                        </button>
+                          <UiIcon name="trash-2" /> Supprimer
+                        </PendingButton>
                       ) : null}
                     </td>
                   </tr>
@@ -271,11 +271,6 @@ export default function PrestatairesMesPanel({
         }}
       />
 
-      {pending ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

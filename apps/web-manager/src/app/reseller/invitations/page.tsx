@@ -16,7 +16,7 @@ export default async function ResellerInvitationsPage(): Promise<React.ReactElem
   ]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-[#010a19] dark:text-white">Invitations</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

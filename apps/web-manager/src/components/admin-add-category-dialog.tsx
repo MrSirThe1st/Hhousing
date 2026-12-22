@@ -1,8 +1,9 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
 import type { ServiceProviderCategory } from "@hhousing/domain";
-import UniversalLoadingState from "./universal-loading-state";
 
 interface AdminAddCategoryDialogProps {
   onCreated: (category: ServiceProviderCategory) => void;
@@ -67,10 +68,10 @@ export default function AdminAddCategoryDialog({
         type="button"
         onClick={() => setOpen(true)}
         className={
-          buttonClassName ?? "text-sm font-medium text-[#0063fe] hover:underline"
+          buttonClassName ?? "hh-btn hh-btn-ghost hh-btn-sm"
         }
       >
-        + Ajouter une catégorie
+        <UiIcon name="plus" /> Ajouter une catégorie
       </button>
 
       {open ? (
@@ -98,24 +99,18 @@ export default function AdminAddCategoryDialog({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"
+                  className="hh-btn hh-btn-outline"
                 >
                   Annuler
                 </button>
-                <button
+                <PendingButton pending={pending}
                   type="submit"
-                  disabled={pending}
-                  className="rounded-lg bg-[#010a19] px-3 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-white dark:text-[#010a19]"
+                  className="hh-btn hh-btn-primary hh-btn-admin"
                 >
                   Enregistrer
-                </button>
+                </PendingButton>
               </div>
             </form>
-            {pending ? (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-[#010a19]/35 backdrop-blur-[1px]">
-                <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="h-full w-full" />
-              </div>
-            ) : null}
           </div>
         </div>
       ) : null}

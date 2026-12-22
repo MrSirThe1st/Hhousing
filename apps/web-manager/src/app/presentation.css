@@ -1,0 +1,113 @@
+/* Explicit opt-in keeps form fields, charts, skeletons and print views separate. */
+.hh-card, .hh-table-frame {
+  min-width: 0;
+  border: 1px solid var(--color-slate-200);
+  border-radius: .75rem;
+  background: var(--color-white);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .04);
+}
+.dark :is(.hh-card, .hh-table-frame) {
+  border-color: var(--color-slate-800);
+  background: var(--color-workspace-card);
+}
+.hh-card { padding: clamp(1rem, 2vw, 1.25rem); }
+.hh-card > :is(h2,h3), .hh-card-header :is(h2,h3) {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+.hh-card-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.hh-card > :is(h2,h3) + p, .hh-card-header :is(h2,h3) + p { margin-top: .25rem; font-size: .875rem; }
+.hh-kpi > p:first-child { font-size: .875rem; line-height: 1.25rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
+.hh-kpi > p:nth-child(2) {
+  margin-top: .5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+a.hh-card:is(:hover,:focus-visible), .hh-card-link:is(:hover,:focus-visible) {
+  border-color: var(--brand-primary, var(--color-primary));
+  box-shadow: 0 2px 5px rgb(0 0 0 / .08);
+}
+.hh-card-link { padding: 1rem; border-radius: .75rem; min-width: 0; }
+.hh-table { width: 100%; font-size: .875rem; line-height: 1.25rem; text-align: left; }
+.hh-table > :is(thead,tbody,tfoot) > tr > :is(th,td) {
+  padding: .75rem clamp(.75rem, 1.25vw, 1rem);
+  vertical-align: middle;
+}
+.hh-table > thead {
+  background: var(--color-slate-50);
+  color: var(--color-slate-600);
+  border-bottom: 1px solid var(--color-slate-200);
+}
+.hh-table > thead th {
+  color: inherit;
+  font-weight: 600;
+  font-size: .75rem;
+  line-height: 1rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.hh-table > thead th:not(.hh-number, .hh-row-actions, .text-right, .text-center) { text-align: left; }
+.hh-table > tbody > tr { height: 3.25rem; }
+.hh-table > tbody > tr + tr { border-top: 1px solid var(--color-slate-100); }
+.hh-table > tbody > tr:not([aria-selected=true]):hover { background-color: var(--color-slate-50); }
+.hh-table td:has(> .hh-empty) { padding: 0; }
+.hh-table .hh-number { text-align: right; font-variant-numeric: tabular-nums; }
+.hh-table .hh-row-actions { text-align: right; }
+.hh-row-actions > .flex { justify-content: flex-end; }
+.dark .hh-table > thead { background: var(--color-slate-900); color: var(--color-slate-300); border-color: var(--color-slate-700); }
+.dark .hh-table > tbody > tr + tr { border-color: var(--color-slate-800); }
+.dark .hh-table > tbody > tr:not([aria-selected=true]):hover { background-color: var(--color-slate-800); }
+
+.hh-tabs {
+  display: flex;
+  gap: .25rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-slate-200);
+  scrollbar-width: thin;
+}
+.hh-tabs > :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: .5rem;
+  padding: .75rem;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--color-slate-600);
+  border-bottom: 2px solid transparent;
+}
+.dark .hh-tabs { border-color: var(--color-slate-700); }
+.dark .hh-tabs > :is(a,button) { color: var(--color-slate-300); }
+.hh-tabs > :is(a,button):hover { background: var(--color-slate-50); }
+.dark .hh-tabs > :is(a,button):hover { background: var(--color-slate-800); }
+.hh-tabs > :is([aria-current=page],[aria-pressed=true]) {
+  color: var(--brand-primary, var(--color-primary));
+  border-bottom-color: currentColor;
+}
+.hh-tabs > :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.hh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  border-radius: 999px;
+  padding: .25rem .625rem;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-align: center;
+}
+.hh-empty { padding: 2rem 1rem; text-align: center; color: var(--color-slate-600); font-size: .875rem; }
+.hh-empty > svg { margin: 0 auto .75rem; color: var(--color-slate-500); }
+.hh-empty > strong { display: block; font-size: 1rem; font-weight: 600; color: var(--color-slate-900); }
+.hh-empty > p { margin: .375rem auto 0; max-width: 32rem; }
+.dark .hh-empty { color: var(--color-slate-300); }
+.dark .hh-empty > strong { color: var(--color-white); }

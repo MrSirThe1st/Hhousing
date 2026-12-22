@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useRef } from "react";
 
 type ActionToastTone = "success" | "error";
@@ -76,11 +77,9 @@ export default function ActionToast({
           className={`-mr-1 -mt-0.5 rounded-md p-1 transition ${
             isSuccess ? "text-emerald-700 hover:bg-emerald-100" : "text-red-600 hover:bg-red-100"
           }`}
-          aria-label="Fermer"
+          aria-label="Fermer" title="Fermer"
         >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <UiIcon name="x" />
         </button>
       </div>
     </div>

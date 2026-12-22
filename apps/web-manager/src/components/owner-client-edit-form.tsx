@@ -1,5 +1,8 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import FileUpload from "./file-upload";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -94,7 +97,7 @@ export default function OwnerClientEditForm({ organizationId, client }: OwnerCli
       state: form.state.trim() || null,
       phoneNumber: form.phoneNumber.trim() || null,
       profilePictureUrl
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -126,15 +129,14 @@ export default function OwnerClientEditForm({ organizationId, client }: OwnerCli
             />
           </label>
 
-          <label className="block text-sm font-medium text-gray-700">
+          <div className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Photo de profil</span>
-            <input
-              type="file"
+            <FileUpload
+              label="Photo du propriétaire" selection={profilePicture} preview
               accept="image/*"
               onChange={(event) => setProfilePicture(event.target.files?.[0] ?? null)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             />
-          </label>
+          </div>
 
           <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-[#010a19]">
             <input
@@ -206,20 +208,20 @@ export default function OwnerClientEditForm({ organizationId, client }: OwnerCli
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="hh-form-actions">
           <Link
             href={`/dashboard/clients/${client.id}`}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="hh-btn hh-btn-outline"
           >
             Annuler
           </Link>
-          <button
+          <PendingButton pending={busy}
             type="submit"
             disabled={busy || form.fullName.trim().length === 0 || (form.isCompany && form.companyName.trim().length === 0)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+            className="hh-btn hh-btn-primary"
           >
-            {busy ? "Enregistrement..." : "Enregistrer"}
-          </button>
+            Enregistrer
+          </PendingButton>
         </div>
       </form>
 

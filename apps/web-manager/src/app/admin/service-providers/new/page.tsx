@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createServiceProviderRepositoryFromEnv } from "@hhousing/data-access";
 import AdminServiceProviderForm from "../../../../components/admin-service-provider-form";
@@ -7,13 +8,13 @@ export default async function AdminNewServiceProviderPage(): Promise<React.React
   const categories = await repo.listCategories();
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-form space-y-6">
       <div>
         <Link
           href="/admin/service-providers"
-          className="text-sm font-medium text-slate-500 hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted"
         >
-          ← Artisans et services
+          <UiIcon name="arrow-left" /> Artisans et services
         </Link>
         <h2 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
           Ajouter un prestataire

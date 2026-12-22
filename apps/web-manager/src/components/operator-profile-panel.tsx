@@ -1,10 +1,11 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/auth-context";
 import { createSupabaseBrowserClient } from "../lib/supabase/browser";
-import UniversalLoadingState from "./universal-loading-state";
+import { PendingButton } from "./universal-loading-state";
 
 import type { Organization } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
@@ -258,7 +259,7 @@ export default function OperatorProfilePanel({
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid gap-8 @min-[880px]:grid-cols-[320px_minmax(0,1fr)]">
         {/* Left column: Summary Card & Checklist */}
         <div className="space-y-6">
           {/* Main User Card */}
@@ -318,6 +319,17 @@ export default function OperatorProfilePanel({
                 className="hidden"
               />
 
+              {avatarFile && (
+                <div className="mt-2 flex min-w-0 items-center gap-2 text-sm">
+                  <span className="truncate">{avatarFile.name}</span>
+                  <button type="button" disabled={busy} className="text-red-600 hover:underline"
+                    onClick={() => {
+                      setAvatarFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}>Retirer</button>
+                </div>
+              )}
+
               {/* Text Fields */}
               <h2 className="mt-4 truncate text-lg font-bold text-slate-900">{form.fullName || "Operateur Haraka"}</h2>
               <p className="truncate text-sm text-slate-500">{form.email}</p>
@@ -348,15 +360,13 @@ export default function OperatorProfilePanel({
           {!checklistDismissed && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm relative">
               {completionPercent === 100 && (
-                <button
+                <button aria-label="Fermer"
                   type="button"
                   onClick={handleDismissChecklist}
                   className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition"
                   title="Fermer"
                 >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <UiIcon name="x" />
                 </button>
               )}
               <h3 className="text-sm font-bold text-slate-900">Statut du compte</h3>
@@ -522,20 +532,13 @@ export default function OperatorProfilePanel({
 
             {/* Save Button */}
             <div className="mt-6 border-t border-slate-100 pt-4 flex justify-end">
-              <button
+              <PendingButton pending={busy}
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0063fe] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0052d4] focus:outline-none focus:ring-4 focus:ring-blue-500/25 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="hh-btn hh-btn-primary"
               >
-                {busy ? (
-                  <>
-                    <UniversalLoadingState size="button" />
-                    <span>Enregistrement...</span>
-                  </>
-                ) : (
-                  <span>Enregistrer les modifications</span>
-                )}
-              </button>
+                Enregistrer les modifications
+              </PendingButton>
             </div>
           </form>
 
@@ -552,11 +555,9 @@ export default function OperatorProfilePanel({
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-500/25"
+                className="hh-btn hh-btn-primary hh-btn-danger"
               >
-                <svg className="h-4 w-4 stroke-current" fill="none" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
+                <UiIcon name="trash-2" />
                 <span>Supprimer mon compte</span>
               </button>
             </div>
@@ -610,35 +611,23 @@ export default function OperatorProfilePanel({
                   setDeleteError(null);
                 }}
                 disabled={deleteBusy}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler
               </button>
-              <button
+              <PendingButton pending={deleteBusy}
                 type="button"
                 onClick={handleDeleteAccount}
                 disabled={deleteBusy || deleteConfirmText !== "SUPPRIMER"}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="hh-btn hh-btn-primary hh-btn-danger"
               >
-                {deleteBusy ? (
-                  <>
-                    <UniversalLoadingState size="button" />
-                    <span>Suppression...</span>
-                  </>
-                ) : (
-                  <span>Confirmer la suppression</span>
-                )}
-              </button>
+                Confirmer la suppression
+              </PendingButton>
             </div>
           </div>
         </div>
       )}
 
-      {deleteBusy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/domain";
@@ -331,9 +332,9 @@ export default function OnboardingSetupWizard({
                 type="button"
                 onClick={goBack}
                 disabled={navigating}
-                className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="hh-btn hh-btn-outline"
               >
-                Retour
+                <UiIcon name="arrow-left" /> Retour
               </button>
             ) : (
               <button
@@ -351,7 +352,7 @@ export default function OnboardingSetupWizard({
                 type="button"
                 onClick={goNext}
                 disabled={navigating}
-                className="rounded-xl bg-[#0063fe] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-[#0052d4] disabled:opacity-60"
+                className="hh-btn hh-btn-primary"
               >
                 Commencer
               </button>
@@ -362,7 +363,7 @@ export default function OnboardingSetupWizard({
                 type="button"
                 onClick={goNext}
                 disabled={navigating || !isStepComplete(step, progress)}
-                className="rounded-xl bg-[#0063fe] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-[#0052d4] disabled:opacity-60"
+                className="hh-btn hh-btn-primary"
               >
                 Continuer
               </button>
@@ -373,7 +374,7 @@ export default function OnboardingSetupWizard({
                 type="button"
                 onClick={() => navigateTo(`/dashboard?experience=${encodeURIComponent(experience)}`)}
                 disabled={navigating}
-                className="rounded-xl bg-[#0063fe] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-[#0052d4] disabled:opacity-60"
+                className="hh-btn hh-btn-primary"
               >
                 Accéder au tableau de bord
               </button>

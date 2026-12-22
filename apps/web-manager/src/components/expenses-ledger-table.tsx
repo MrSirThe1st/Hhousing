@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import type { ExpenseCategory } from "@hhousing/domain";
 import type { ExpenseLedgerEntry } from "../lib/finance-reporting.types";
@@ -108,9 +109,9 @@ export default function ExpensesLedgerTable({
             <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
               <Link
                 href={entry.editHref}
-                className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline hh-btn-sm"
               >
-                Modifier
+                <UiIcon name="pencil" /> Modifier
               </Link>
               <ExpenseDeleteButton expenseId={entry.expenseId} redirectHref={redirectHref} />
             </div>
@@ -148,9 +149,9 @@ export default function ExpensesLedgerTable({
             <div className="flex items-center gap-2 min-h-[44px]" onClick={(e) => e.stopPropagation()}>
               <Link
                 href={entry.editHref}
-                className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline hh-btn-sm"
               >
-                Modifier
+                <UiIcon name="pencil" /> Modifier
               </Link>
               <ExpenseDeleteButton expenseId={entry.expenseId} redirectHref={redirectHref} />
             </div>

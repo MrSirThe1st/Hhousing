@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { Permission } from "@hhousing/api-contracts";
 import { requirePermission } from "../../../../../api/organizations/permissions";
@@ -30,8 +31,8 @@ export default async function LeaseMoveOutPage({ params }: PageProps): Promise<R
     return (
       <div className="p-8">
         <p className="text-gray-600">Bail introuvable</p>
-        <Link href="/dashboard/leases" className="mt-4 inline-block text-[#0063fe] hover:underline">
-          Retour aux baux
+        <Link href="/dashboard/leases" className="hh-btn hh-btn-ghost hh-btn-back mt-4">
+          <UiIcon name="arrow-left" /> Retour aux baux
         </Link>
       </div>
     );
@@ -41,8 +42,8 @@ export default async function LeaseMoveOutPage({ params }: PageProps): Promise<R
     return (
       <div className="p-8">
         <p className="text-gray-600">La fin de location est disponible uniquement pour un bail actif.</p>
-        <Link href={`/dashboard/leases/${id}`} className="mt-4 inline-block text-[#0063fe] hover:underline">
-          Retour au bail
+        <Link href={`/dashboard/leases/${id}`} className="hh-btn hh-btn-ghost hh-btn-back mt-4">
+          <UiIcon name="arrow-left" /> Retour au bail
         </Link>
       </div>
     );

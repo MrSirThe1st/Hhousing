@@ -42,7 +42,7 @@ export default function ReportingCurrencyConsolidated({
   ] as const;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
+    <section className="hh-card">
       <p className="text-xs uppercase tracking-wide text-slate-500">
         Totaux consolidés en {conversion.reportingCurrency}
       </p>

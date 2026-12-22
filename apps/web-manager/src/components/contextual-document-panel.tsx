@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import FileUpload from "./file-upload";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Document, DocumentType, DocumentAttachmentType } from "@hhousing/domain";
@@ -7,7 +11,7 @@ import { createSupabaseBrowserClient } from "../lib/supabase/browser";
 import { postWithAuth, deleteWithAuth } from "../lib/api-client";
 import { documentAuthenticatedFileHref } from "../lib/storage/documents-storage-paths";
 import ActionMenu from "./action-menu";
-import UniversalLoadingState from "./universal-loading-state";
+import TableSkeleton from "./table-skeleton";
 
 const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   lease_agreement: "Contrat de bail",
@@ -55,7 +59,7 @@ export default function ContextualDocumentPanel({
   attachmentId,
   title = "Documents",
   description,
-  addButtonLabel = "+ Ajouter",
+  addButtonLabel = "Ajouter",
   defaultDocumentType = "other",
   preferredDocumentType,
   preferredDocumentEmptyMessage,
@@ -83,13 +87,15 @@ export default function ContextualDocumentPanel({
     try {
       const params = new URLSearchParams({ organizationId, attachmentType, attachmentId });
       const resp = await fetch(`/api/documents?${params.toString()}`, { credentials: "include" });
-      if (!resp.ok) return;
+      if (!resp.ok) throw new Error();
       const json = await resp.json() as { success: boolean; data?: { documents: Document[] } };
       if (json.success && json.data) {
         setDocuments(json.data.documents);
+      } else {
+        setError("Impossible de charger les documents.");
       }
     } catch {
-      // non-critical — panel already shows empty state
+      setError("Impossible de charger les documents.");
     }
   }, [attachmentType, attachmentId]);
 
@@ -97,14 +103,16 @@ export default function ContextualDocumentPanel({
     async function init(): Promise<void> {
       try {
         const resp = await fetch("/api/session", { credentials: "include" });
-        if (!resp.ok) return;
+        if (!resp.ok) throw new Error();
         const json = await resp.json() as {
           success: boolean;
           data?: { organizationId: string; userId: string };
         };
-        if (!json.success || !json.data) return;
+        if (!json.success || !json.data) throw new Error();
         setSessionInfo(json.data);
         await fetchDocuments(json.data.organizationId);
+      } catch {
+        setError("Impossible de charger les documents.");
       } finally {
         setLoading(false);
       }
@@ -148,7 +156,8 @@ export default function ContextualDocumentPanel({
     const supabase = createSupabaseBrowserClient();
     const filePath = `${sessionInfo.organizationId}/${attachmentType}/${attachmentId}/${Date.now()}-${file.name}`;
 
-    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file);
+    const { error: uploadError } = await supabase.storage.from("documents").upload(filePath, file)
+      .catch(() => ({ error: { message: "Connexion interrompue pendant l’import." } }));
     if (uploadError) {
       if (uploadError.message.toLowerCase().includes("row-level security policy")) {
         setError(
@@ -170,7 +179,7 @@ export default function ContextualDocumentPanel({
       documentType,
       attachmentType,
       attachmentId
-    });
+    }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -193,7 +202,7 @@ export default function ContextualDocumentPanel({
     setDeleting(documentId);
     setError(null);
 
-    const result = await deleteWithAuth<{ success: boolean }>(`/api/documents/${documentId}`);
+    const result = await deleteWithAuth<{ success: boolean }>(`/api/documents/${documentId}`).catch(requestFailed);
     if (!result.success) {
       setError(result.error);
       setDeleting(null);
@@ -232,9 +241,9 @@ export default function ContextualDocumentPanel({
               }
               setShowUploadForm(!showUploadForm);
             }}
-            className="rounded-lg bg-[#0063fe] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0050d0]"
+            className="hh-btn hh-btn-primary hh-btn-sm"
           >
-            {showUploadForm ? "Annuler" : addButtonLabel}
+            {!showUploadForm && <UiIcon name="plus" />} {showUploadForm ? "Annuler" : addButtonLabel}
           </button>
         )}
       </div>
@@ -263,10 +272,9 @@ export default function ContextualDocumentPanel({
       {showUploadForm && (
         <form onSubmit={handleUpload} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <input
-              type="file"
+            <FileUpload
+              label="Document" selection={file}
               onChange={handleFileChange}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs"
               required
             />
             <select
@@ -282,32 +290,32 @@ export default function ContextualDocumentPanel({
               <option value="contract">Contrat</option>
             </select>
           </div>
-          <button
+          <PendingButton pending={busy}
             type="submit"
             disabled={busy || !file}
-            className="rounded-lg bg-[#0063fe] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0050d0] disabled:opacity-60"
+            className="hh-btn hh-btn-primary hh-btn-sm"
           >
-            {busy ? "Téléchargement..." : "Télécharger"}
-          </button>
+            <UiIcon name="upload" /> Importer
+          </PendingButton>
         </form>
       )}
 
       {loading ? (
-        <UniversalLoadingState minHeightClassName="min-h-28" size="compact" />
-      ) : documents.length === 0 ? (
+        <TableSkeleton layout="rows" />
+      ) : error && !documents.length ? null : documents.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
           Aucun document.
         </div>
       ) : (
-        <div className="relative overflow-visible rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-sm">
+        <div className="hh-table-frame relative overflow-visible">
+          <table className="hh-table">
             <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
               <tr>
                 <th className="px-4 py-3 text-left">Document</th>
                 <th className="px-4 py-3 text-left">Type</th>
-                <th className="px-4 py-3 text-left">Taille</th>
+                <th className="hh-number px-4 py-3 text-left">Taille</th>
                 <th className="px-4 py-3 text-left">Ajouté le</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="hh-row-actions px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -319,13 +327,13 @@ export default function ContextualDocumentPanel({
                       {DOCUMENT_TYPE_LABELS[doc.documentType] ?? doc.documentType}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-500">{formatFileSize(doc.fileSize)}</td>
+                  <td className="hh-number px-4 py-3 text-slate-500">{formatFileSize(doc.fileSize)}</td>
                   <td className="px-4 py-3 text-slate-500">{new Date(doc.createdAtIso).toLocaleDateString("fr-FR")}</td>
-                  <td className="px-4 py-3 text-right">
-                    <ActionMenu
+                  <td className="hh-row-actions px-4 py-3 text-right">
+                    <ActionMenu pending={deleting === doc.id}
                       items={[
                         { label: "Ouvrir", href: documentAuthenticatedFileHref(doc.id) },
-                        { label: deleting === doc.id ? "Suppression..." : "Supprimer", onSelect: () => { void handleDelete(doc.id); }, tone: "danger", disabled: deleting === doc.id }
+                        { icon: "trash-2", label: deleting === doc.id ? "Suppression..." : "Supprimer", onSelect: () => { void handleDelete(doc.id); }, tone: "danger", disabled: deleting === doc.id }
                       ]}
                     />
                   </td>

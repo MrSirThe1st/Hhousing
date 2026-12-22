@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServiceProviderRepositoryFromEnv } from "@hhousing/data-access";
@@ -20,13 +21,13 @@ export default async function AdminEditServiceProviderPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-form space-y-6">
       <div>
         <Link
           href={`/admin/service-providers/${provider.id}`}
-          className="text-sm font-medium text-slate-500 hover:underline"
+          className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted"
         >
-          ← {provider.name}
+          <UiIcon name="arrow-left" /> {provider.name}
         </Link>
         <h2 className="mt-2 text-2xl font-semibold text-[#010a19] dark:text-white">
           Modifier le prestataire

@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -160,7 +161,7 @@ export default function DashboardAccountMenu({
 
           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-          <button
+          <PendingButton pending={busy}
             type="button"
             role="menuitem"
             onClick={() => {
@@ -184,9 +185,8 @@ export default function DashboardAccountMenu({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-            </svg>
-            {busy ? "Déconnexion..." : "Se déconnecter"}
-          </button>
+            </svg> Se déconnecter
+          </PendingButton>
         </div>
       ) : null}
     </div>

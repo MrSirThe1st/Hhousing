@@ -1,3 +1,5 @@
+import StatusBadge from "@/components/status-badge";
+import EmptyState from "@/components/empty-state";
 import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import { getServerAuthSession } from "../../../lib/session";
 import { CreateProvisioningForm } from "./create-provisioning-form";
@@ -34,7 +36,7 @@ export default async function ResellerProvisioningPage(): Promise<React.ReactEle
   ]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-[#010a19] dark:text-white">
           Provisionnement
@@ -53,8 +55,8 @@ export default async function ResellerProvisioningPage(): Promise<React.ReactEle
         }))}
       />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-        <table className="min-w-full text-left text-sm">
+      <div className="hh-table-frame overflow-x-auto">
+        <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Organisation</th>
@@ -67,7 +69,7 @@ export default async function ResellerProvisioningPage(): Promise<React.ReactEle
             {requests.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
-                  Aucune demande.
+                  <EmptyState title="Aucune demande" />
                 </td>
               </tr>
             ) : (
@@ -83,7 +85,11 @@ export default async function ResellerProvisioningPage(): Promise<React.ReactEle
                     {row.contactEmail}
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                    {statusLabel(row.status)}
+                    <StatusBadge tone={["activated", "approved_commercial"].includes(row.status) ? "positive"
+                      : ["requested", "provisioning"].includes(row.status) ? "pending"
+                      : row.status === "rejected" ? "negative" : "neutral"}>
+                      {statusLabel(row.status)}
+                    </StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                     {new Date(row.createdAtIso).toLocaleString("fr-FR")}

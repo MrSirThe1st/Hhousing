@@ -1,3 +1,4 @@
+import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createPlatformBillingRepositoryFromEnv } from "@hhousing/data-access";
@@ -37,9 +38,9 @@ export default async function DashboardBillingInvoiceDetailPage({
       <div>
         <Link
           href="/dashboard/billing/invoices"
-          className="text-sm text-slate-500 hover:underline dark:text-slate-400"
+          className="hh-btn hh-btn-ghost hh-btn-back hh-btn-muted"
         >
-          ← Factures
+          <UiIcon name="arrow-left" /> Factures
         </Link>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -63,7 +64,7 @@ export default async function DashboardBillingInvoiceDetailPage({
         </div>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+      <section className="hh-card">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="text-xs text-slate-500">Montant</dt>
@@ -106,14 +107,14 @@ export default async function DashboardBillingInvoiceDetailPage({
         <div className="mt-6 flex flex-wrap gap-2">
           <a
             href={`/api/billing/invoices/${invoice.id}/pdf`}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium dark:border-slate-700"
+            className="hh-btn hh-btn-outline"
           >
-            Télécharger PDF
+            <UiIcon name="download" /> Télécharger PDF
           </a>
           {access.billingWritable && invoice.status === "issued" ? (
             <Link
               href="/dashboard/billing/payments"
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0052d4]"
+              className="hh-btn hh-btn-primary"
             >
               Payer maintenant
             </Link>

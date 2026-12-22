@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "./universal-loading-state";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/domain";
@@ -77,7 +78,7 @@ export default function PlatformExperienceSettings({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+    <section className="hh-card space-y-4">
       <div>
         <h2 className="text-base font-semibold text-[#010a19]">Expérience plateforme</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -108,7 +109,7 @@ export default function PlatformExperienceSettings({
           const isActive = experience === option.type;
 
           return (
-            <button
+            <PendingButton pending={busy} shared
               key={option.type}
               type="button"
               disabled={busy || !canEdit}
@@ -123,7 +124,7 @@ export default function PlatformExperienceSettings({
             >
               <div className="text-sm font-semibold text-slate-900">{option.label}</div>
               <div className="mt-1 text-xs leading-relaxed text-slate-500">{option.description}</div>
-            </button>
+            </PendingButton>
           );
         })}
       </div>

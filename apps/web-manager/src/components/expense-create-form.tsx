@@ -1,5 +1,9 @@
 "use client";
 
+import { requestFailed } from "@/components/request-feedback";
+import { PendingButton } from "@/components/universal-loading-state";
+import UiIcon from "@/components/ui-icon";
+import DateInput from "./date-input";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CreateExpenseOutput, UpdateExpenseOutput } from "@hhousing/api-contracts";
@@ -128,8 +132,8 @@ export default function ExpenseCreateForm({
     };
 
     const result = expenseId
-      ? await patchWithAuth<UpdateExpenseOutput>(`/api/expenses/${expenseId}`, payload)
-      : await postWithAuth<CreateExpenseOutput>("/api/expenses", payload);
+      ? await patchWithAuth<UpdateExpenseOutput>(`/api/expenses/${expenseId}`, payload).catch(requestFailed)
+      : await postWithAuth<CreateExpenseOutput>("/api/expenses", payload).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -191,9 +195,9 @@ export default function ExpenseCreateForm({
           <button
             type="button"
             onClick={handleCloseModal}
-            className="rounded-md border border-gray-300 px-2.5 py-1 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            className="hh-btn hh-btn-outline hh-btn-sm"
           >
-            Fermer
+            <UiIcon name="x" /> Fermer
           </button>
         ) : null}
       </div>
@@ -209,7 +213,7 @@ export default function ExpenseCreateForm({
           }
         />
       ) : null}
-      {error ? <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
       <form onSubmit={handleSubmit} className="mt-5 grid gap-4 md:grid-cols-2">
         <label className="block text-sm font-medium text-gray-700 md:col-span-2">
@@ -313,9 +317,8 @@ export default function ExpenseCreateForm({
 
         <label className="block text-sm font-medium text-gray-700 md:col-span-2">
           <span className="mb-1.5 block">Date de dépense</span>
-          <input
-            type="date"
-            value={form.expenseDate}
+          <DateInput
+            aria-label="Date de la dépense" value={form.expenseDate}
             onChange={(event) => setForm((current) => ({ ...current, expenseDate: event.target.value }))}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             required
@@ -333,18 +336,18 @@ export default function ExpenseCreateForm({
 
         <div className="md:col-span-2">
           <div className="flex flex-wrap gap-3">
-            <button
+            <PendingButton pending={busy}
               type="submit"
               disabled={busy || form.title.trim().length === 0}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-medium text-white hover:bg-[#0050d0] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              {busy ? (isEditing ? "Mise à jour..." : "Enregistrement...") : (isEditing ? "Mettre à jour" : "Ajouter la dépense")}
-            </button>
+              {(isEditing ? "Mettre à jour" : "Ajouter la dépense")}
+            </PendingButton>
             {displayMode === "modal" ? (
               <button
                 type="button"
                 onClick={handleCloseModal}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler
               </button>
@@ -356,7 +359,7 @@ export default function ExpenseCreateForm({
                   router.push(cancelHref);
                   router.refresh();
                 }}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                className="hh-btn hh-btn-outline"
               >
                 Annuler
               </button>
@@ -374,9 +377,9 @@ export default function ExpenseCreateForm({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="rounded-lg bg-[#0063fe] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0052d4]"
+            className="hh-btn hh-btn-primary"
           >
-            Ajouter une dépense
+            <UiIcon name="plus" /> Ajouter une dépense
           </button>
         ) : null}
 

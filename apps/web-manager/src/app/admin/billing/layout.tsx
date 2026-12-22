@@ -7,7 +7,7 @@ export default function AdminBillingLayout({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="space-y-6">
+    <div className="workspace-billing space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19] dark:text-white">
           Abonnement Haraka

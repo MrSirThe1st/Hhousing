@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MaintenanceRequest, MaintenanceStatus, MaintenanceTimelineEvent } from "@hhousing/domain";
@@ -70,8 +71,8 @@ export default function MaintenanceDetailPanel({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0d1526]">
+    <div className="workspace-columns [--main-share:1.75fr]">
+      <section className="hh-card space-y-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{unitLabel}</p>
           <h1 className="mt-1 text-2xl font-semibold text-[#010a19] dark:text-white">{request.title}</h1>
@@ -145,13 +146,12 @@ export default function MaintenanceDetailPanel({
             </div>
             {error ? <p className="text-sm text-rose-600">{error}</p> : null}
             {saved ? <p className="text-sm text-emerald-700">Demande mise à jour.</p> : null}
-            <button
+            <PendingButton pending={busy}
               type="submit"
-              disabled={busy}
-              className="rounded-lg bg-[#0063fe] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0052d4] disabled:opacity-60"
+              className="hh-btn hh-btn-primary"
             >
-              {busy ? "Enregistrement..." : "Enregistrer"}
-            </button>
+              Enregistrer
+            </PendingButton>
           </form>
         ) : (
           <div className="space-y-2 border-t border-slate-200 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">

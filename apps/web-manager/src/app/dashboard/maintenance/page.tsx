@@ -1,3 +1,5 @@
+import StatusBadge from "@/components/status-badge";
+import EmptyState from "@/components/empty-state";
 import Link from "next/link";
 import { Permission } from "@hhousing/api-contracts";
 import type { MaintenanceStatus } from "@hhousing/domain";
@@ -66,9 +68,9 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="workspace-page space-y-6">
       {!access.servicesWritable ? <ReadOnlyBanner /> : null}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="workspace-heading">
         <div>
           <h1 className="text-2xl font-semibold text-[#010a19] dark:text-white">Maintenance</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -78,7 +80,7 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
         {canCreate.success && units.length > 0 ? <MaintenanceCreateForm units={units} /> : null}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="hh-tabs">
         {STATUS_FILTERS.map((filter) => {
           const href = filter.value === "all" ? "/dashboard/maintenance" : `/dashboard/maintenance?status=${filter.value}`;
           const active = status === filter.value;
@@ -86,11 +88,7 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
             <Link
               key={filter.value}
               href={href}
-              className={`rounded-full px-3 py-1.5 text-sm ${
-                active
-                  ? "bg-[#0063fe] text-white"
-                  : "border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
-              }`}
+              aria-current={active ? "page" : undefined}
             >
               {filter.label}
             </Link>
@@ -99,12 +97,10 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 px-5 py-12 text-center text-sm text-slate-500 dark:border-slate-700">
-          Aucune demande pour ce filtre.
-        </div>
+        <EmptyState kind={status === "all" ? "empty" : "filtered"} title={status === "all" ? "Aucune demande" : "Aucun résultat"} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
-          <table className="w-full text-sm">
+        <div className="hh-table-frame overflow-x-auto">
+          <table className="hh-table">
             <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
               <tr>
                 <th className="px-4 py-3">Demande</th>
@@ -127,7 +123,7 @@ export default async function MaintenancePage({ searchParams }: MaintenancePageP
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{unitLabels.get(request.unitId) ?? request.unitId}</td>
                   <td className="px-4 py-3">{maintenancePriorityLabel(request.priority)}</td>
-                  <td className="px-4 py-3">{maintenanceStatusLabel(request.status)}</td>
+                  <td className="px-4 py-3"><StatusBadge tone={request.status === "resolved" ? "positive" : request.status === "cancelled" ? "neutral" : "pending"}>{maintenanceStatusLabel(request.status)}</StatusBadge></td>
                   <td className="px-4 py-3 text-slate-500">{formatDate(request.createdAtIso)}</td>
                 </tr>
               ))}
