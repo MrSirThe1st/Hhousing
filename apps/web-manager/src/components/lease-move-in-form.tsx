@@ -4,7 +4,7 @@ import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import DateInput from "./date-input";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CreateLeaseOutput, PropertyWithUnitsView } from "@hhousing/api-contracts";
@@ -91,7 +91,11 @@ export default function LeaseMoveInForm({
     () => items.filter(({ units }) => units.some((unit) => unit.status === "vacant" || (moveInMode === "existing_tenant" && unit.status === "occupied"))),
     [items, moveInMode]
   );
-  const [propertyId, setPropertyId] = useState<string>(initialPropertyId ?? eligibleProperties[0]?.property.id ?? "");
+  const [propertyId, setPropertyId] = useState(() =>
+    initialPropertyId ??
+    (initialUnitId ? eligibleProperties.find((item) => item.units.some((unit) => unit.id === initialUnitId))?.property.id : undefined) ??
+    eligibleProperties[0]?.property.id ?? ""
+  );
   const [tenantId, setTenantId] = useState<string>(initialTenantId ?? tenants[0]?.id ?? "");
   const [termType, setTermType] = useState<"fixed" | "month_to_month">("month_to_month");
   const [fixedTermMonths, setFixedTermMonths] = useState("12");
@@ -127,22 +131,28 @@ export default function LeaseMoveInForm({
     () => tenants.find((tenant) => tenant.id === tenantId) ?? null,
     [tenantId, tenants]
   );
-  const selectedUnit = useMemo(
-    () => eligibleUnits.find((unit) => unit.id === unitId) ?? eligibleUnits[0] ?? null,
-    [unitId, eligibleUnits]
-  );
+  const selectedUnit = selectedProperty?.property.propertyType === "single_unit"
+    ? eligibleUnits[0]
+    : eligibleUnits.find((unit) => unit.id === unitId);
+  const selectedUnitId = selectedUnit?.id ?? "";
+  const rentSourceId = useRef("");
 
   useEffect(() => {
+    // A refresh can replace the unit object without changing the negotiated lease.
+    if (rentSourceId.current === selectedUnitId) return;
+    rentSourceId.current = selectedUnitId;
     if (!selectedUnit) {
+      setMonthlyRentAmount("");
       return;
     }
 
-    setUnitId((current) => current || selectedUnit.id);
-    setMonthlyRentAmount(String(selectedUnit.monthlyRentAmount));
+    setUnitId(selectedUnit.id);
+    const amount = selectedUnit.monthlyRentAmount;
+    setMonthlyRentAmount(Number.isFinite(amount) && amount > 0 ? String(amount) : "");
     setCurrencyCode(selectedUnit.currencyCode);
     setDepositRows((previous) => previous.map((row) => ({ ...row, currencyCode: selectedUnit.currencyCode })));
     setOtherCharges((previous) => previous.map((row) => ({ ...row, currencyCode: selectedUnit.currencyCode })));
-  }, [selectedUnit]);
+  }, [selectedUnit, selectedUnitId]);
 
   useEffect(() => {
     if (propertyId && !eligibleProperties.some((item) => item.property.id === propertyId)) {
@@ -191,9 +201,6 @@ export default function LeaseMoveInForm({
 
   function validateStep(currentStep: WizardStep): string | null {
     if (currentStep === "who") {
-      const selectedUnitId = selectedProperty?.property.propertyType === "single_unit"
-        ? eligibleUnits[0]?.id ?? ""
-        : unitId;
       if (!propertyId || !selectedUnitId) {
         return moveInMode === "existing_tenant"
           ? "Choisissez le bien et le logement occupé."
@@ -292,9 +299,6 @@ export default function LeaseMoveInForm({
       }
     }
 
-    const selectedUnitId = selectedProperty?.property.propertyType === "single_unit"
-      ? eligibleUnits[0]?.id ?? ""
-      : unitId;
 
     const allCharges = depositAlreadyPaid
       ? [...otherCharges]
@@ -500,7 +504,7 @@ export default function LeaseMoveInForm({
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">{moveInMode === "existing_tenant" ? "Logement" : "Logement libre"}</span>
                 <select
-                  value={unitId}
+                  value={selectedUnitId}
                   onChange={(event) => setUnitId(event.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
                 >

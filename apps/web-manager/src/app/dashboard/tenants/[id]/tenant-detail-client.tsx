@@ -149,6 +149,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
     tenant.numberOfOccupants !== null
   ].filter(Boolean).length;
   const profileCompletion = Math.round((profileFieldsCompleted / 9) * 100);
+  const showCompletion = profileCompletion < 100;
   const hasContact = Boolean(tenant.email || tenant.phone);
   const tenantAge = getAgeLabel(tenant.dateOfBirth);
   const birthDateLabel = formatOptionalDate(tenant.dateOfBirth);
@@ -330,7 +331,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
 
             <div className="mt-6 border-t border-slate-200 pt-5">
               <h2 className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500"><LayersIcon className="h-4 w-4" />Résumé</h2>
-              <div className="mt-3 grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className={`mt-3 grid gap-x-6 gap-y-4 ${showCompletion ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
                 <div>
                   <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><MailIcon className="h-3.5 w-3.5" />E-mail</p>
                   <p className="mt-1 break-all text-sm font-semibold text-[#010a19]">{tenant.email ?? "À renseigner"}</p>
@@ -343,10 +344,12 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                   <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><UserIcon className="h-3.5 w-3.5" />Âge</p>
                   <p className="mt-1 text-sm font-semibold text-[#010a19]">{tenantAge}</p>
                 </div>
-                <div>
-                  <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><CheckCircleIcon className="h-3.5 w-3.5" />Profil complété</p>
-                  <p className="mt-1 text-sm font-semibold text-[#010a19]">{profileCompletion}%</p>
-                </div>
+                {showCompletion && (
+                  <div>
+                    <p className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-slate-500"><CheckCircleIcon className="h-3.5 w-3.5" />Profil complété</p>
+                    <p className="mt-1 text-sm font-semibold text-[#010a19]">{profileCompletion}%</p>
+                  </div>
+                )}
               </div>
             </div>
 

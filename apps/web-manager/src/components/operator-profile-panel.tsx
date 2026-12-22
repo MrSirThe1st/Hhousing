@@ -99,18 +99,6 @@ export default function OperatorProfilePanel({
     setForm(resolveInitialState(user));
   }, [user]);
 
-  const [checklistDismissed, setChecklistDismissed] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.localStorage.getItem("hhousing.profile_checklist.dismissed") === "true";
-    }
-    return false;
-  });
-
-  const handleDismissChecklist = () => {
-    setChecklistDismissed(true);
-    window.localStorage.setItem("hhousing.profile_checklist.dismissed", "true");
-  };
-
   const avatarPreview = useMemo(() => {
     if (avatarFile) {
       return URL.createObjectURL(avatarFile);
@@ -357,24 +345,14 @@ export default function OperatorProfilePanel({
           </div>
 
           {/* Profile Completion Checklist */}
-          {!checklistDismissed && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm relative">
-              {completionPercent === 100 && (
-                <button aria-label="Fermer"
-                  type="button"
-                  onClick={handleDismissChecklist}
-                  className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition"
-                  title="Fermer"
-                >
-                  <UiIcon name="x" />
-                </button>
-              )}
+          {completionPercent < 100 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 className="text-sm font-bold text-slate-900">Statut du compte</h3>
               
               {/* Meter Bar */}
               <div className="mt-4 space-y-2">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-slate-500">Profil complete</span>
+                  <span className="text-slate-500">Profil complété</span>
                   <span className="text-[#0063fe]">{completionPercent}%</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">

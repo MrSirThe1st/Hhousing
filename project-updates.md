@@ -1974,3 +1974,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Standardized route and section skeletons, localized pending buttons and menu feedback across operator, admin, reseller and owner screens. Updated docs/context/web-ui-consistency.md to supersede the former default mutation overlay convention.
 - Impact: Kept the existing loading SVGs, reserved full-screen feedback for initialization and workspace changes, retained valid table pages on refresh and added recovery for rejected UI requests. Native download and print navigation remains browser-managed.
 - Tests: pnpm -C apps/web-manager typecheck and scoped diff checks passed. Targeted Vitest runs passed 10 mixed-use, finance reporting and owner portfolio tests. Isolated Chromium checks at 390 and 820 px used synthetic requests to check duplicate clicks, dimensions, branding, motion preferences, error recovery and pagination on refresh. No live submissions or full regression run.
+
+---
+
+## 2026-12-22
+- Type: Frontend
+- Description: Hide tenant and operator profile completion at 100% and restore it when incomplete. Apply configured rent and currency once per selected unit in the move-in wizard.
+- Impact: Negotiated lease terms survive navigation and same-unit refreshes. Missing or nonpositive rent stays blank. Unavailable multi-unit selections require reselection. No unit pricing or posting changes.
+- Tests: Web-manager typecheck and four focused lease tests passed. Isolated Chromium with synthetic profiles, units and mocked submission verified completion visibility, rent defaults, edits, validation, summary and lease-only submission.
