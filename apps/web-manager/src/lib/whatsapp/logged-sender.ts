@@ -47,7 +47,11 @@ export function createLoggedWhatsAppSender(deps: {
         externalMessageId: result.externalMessageId,
         errorMessage: null
       };
-      await deps.repository.updateMessageStatus(updateInput);
+      // Provider acceptance is final for this dispatch. A history write failure
+      // must not turn it into another outbound send.
+      await deps.repository.updateMessageStatus(updateInput).catch(() => {
+        console.warn("WhatsApp acceptance history unavailable", { messageId: pendingMessage.id });
+      });
 
       return {
         ...result,

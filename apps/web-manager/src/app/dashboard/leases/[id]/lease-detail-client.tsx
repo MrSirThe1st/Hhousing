@@ -1,5 +1,7 @@
 "use client";
 
+import { LeaseNotices } from "@/components/lease-notices";
+import type { Notice } from "@/lib/notifications/lease-history";
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import StatusBadge from "@/components/status-badge";
@@ -39,6 +41,8 @@ const SIGNING_METHOD_LABELS: Record<string, string> = {
 interface LeaseDetailClientProps {
   id: string;
   initialLease: LeaseWithTenantView;
+  notices: Notice[];
+  canRetry: boolean;
   initialAvailableDocuments: Document[];
   tenant: Tenant | null;
   unit: Unit | null;
@@ -48,7 +52,7 @@ interface LeaseDetailClientProps {
 
 export default function LeaseDetailClient({
   id,
-  initialLease,
+  initialLease, notices, canRetry,
   initialAvailableDocuments: _initialAvailableDocuments,
   tenant,
   unit,
@@ -247,6 +251,7 @@ export default function LeaseDetailClient({
           </div>
         </div>
 
+        {notices.length > 0 && <LeaseNotices key={JSON.stringify(notices)} leaseId={id} initial={notices} canRetry={canRetry} />}
         {message ? <p className="mt-3 rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p> : null}
         {error ? <p className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
       </div>
@@ -255,7 +260,7 @@ export default function LeaseDetailClient({
       <div id="lease-documents-panel">
         <ContextualDocumentPanel attachmentType="lease" attachmentId={id} title="Documents du bail" description="Importez ici le bail signé, les annexes, et les pièces remises au locataire pour cette entrée en location." addButtonLabel="Ajouter un document" defaultDocumentType="lease_agreement" preferredDocumentType="lease_agreement" preferredDocumentEmptyMessage="Aucun bail signé n'est encore importé pour cette entrée en location." preferredDocumentReadyMessage="Un bail signé est déjà attaché à cette entrée en location." showAddButton={canUseAddDocumentAction} onAddButtonClick={() => setDocumentModalOpen(true)} refreshSignal={documentRefreshSignal} />
       </div>
-      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document au bail"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à ce bail.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="hh-btn hh-btn-outline"><UiIcon name="x" /> Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="lease" attachmentId={id} defaultDocumentType="lease_agreement" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); }} /></div></div></div> : null}
+      {documentModalOpen ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/55 p-4" onClick={() => setDocumentModalOpen(false)} role="dialog" aria-modal="true" aria-label="Ajouter un document au bail"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-200 px-6 py-4"><div><h2 className="text-lg font-semibold text-[#010a19]">Ajouter un document</h2><p className="mt-1 text-sm text-slate-500">Importez un document et rattachez-le directement à ce bail.</p></div><button type="button" onClick={() => setDocumentModalOpen(false)} className="hh-btn hh-btn-outline"><UiIcon name="x" /> Fermer</button></div><div className="p-6"><ContextualDocumentUploadForm attachmentType="lease" attachmentId={id} defaultDocumentType="lease_agreement" onUploaded={() => { setDocumentRefreshSignal((current) => current + 1); router.refresh(); }} /></div></div></div> : null}
     </div>
   );
 }

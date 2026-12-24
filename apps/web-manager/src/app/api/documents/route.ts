@@ -1,3 +1,7 @@
+import { Permission } from "@hhousing/api-contracts";
+import { requirePermission } from "../../../api/organizations/permissions";
+import { communicateLease } from "@/lib/notifications/move-in";
+import { z } from "zod";
 import { createDocument, listDocuments } from "../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
@@ -58,6 +62,14 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
+  const signedCopy = z.object({
+    attachmentType: z.literal("lease"), documentType: z.literal("lease_agreement"), signedCopy: z.literal(true)
+  }).safeParse(body).success;
+  if (signedCopy) {
+    const allowed = await requirePermission(session, Permission.MESSAGE_TENANTS, createTeamFunctionsRepo());
+    if (!allowed.success) return jsonResponse(mapErrorCodeToHttpStatus(allowed.code), allowed);
+  }
+
   const result = await createDocument(
     {
       body,
@@ -71,6 +83,11 @@ export async function POST(request: Request): Promise<Response> {
   );
 
   if (result.body.success) {
+    const doc = result.body.data;
+    if (signedCopy && doc.attachmentType === "lease" && doc.attachmentId && doc.documentType === "lease_agreement") {
+      const notifications = await communicateLease(session, doc.attachmentId, { signedDocumentId: doc.id });
+      Object.assign(doc, { notifications });
+    }
     const attachmentType =
       typeof body === "object" && body !== null && typeof (body as { attachmentType?: unknown }).attachmentType === "string"
         ? (body as { attachmentType: string }).attachmentType

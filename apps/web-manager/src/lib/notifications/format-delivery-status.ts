@@ -62,7 +62,7 @@ export function formatInvitationDeliveryMessage(
   return formatCommunicationDeliveryMessage(notifications, {
     sentPrefix: "Invitation envoyée",
     partialEmailSentMessage: "Invitation email envoyée. Échec de l'envoi WhatsApp.",
-    emptySentMessage: "Invitation envoyée.",
+    emptySentMessage: notifications.some(n => n.status === "failed") ? "Échec de l’envoi de l’invitation." : "Invitation non envoyée. Aucun canal disponible.",
     failedWhatsAppOnlyMessage: "Échec de l'envoi WhatsApp."
   });
 }

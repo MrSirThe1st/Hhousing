@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { defaultInviteUrl } from "@/lib/notifications/tenant-links";
 import { createTenantInvitation } from "../../../../../api";
 import { rejectIfApiPathModuleNotEntitled } from "../../../../../api/entitlements/require-module-entitlement";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../../../api/shared";
@@ -27,15 +29,21 @@ export async function POST(
   const session = access.data;
 
   const { id } = await params;
-  const inviteLinkBaseUrl =
-    process.env.MOBILE_TENANT_INVITE_URL_BASE?.trim()
-    || `${(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.harakaproperty.com").replace(/\/$/, "")}/invite`;
+  const input = z.object({ confirmedPhone: z.string().max(64).optional(), retry: z.object({
+    channel: z.enum(["email", "whatsapp"]), invitationId: z.string().min(1), attempt: z.string().uuid()
+  }).optional() }).strict().safeParse(request.body ? await request.json().catch(() => null) : {});
+  if (!input.success) return jsonResponse(400, {
+    success: false, code: "VALIDATION_ERROR", error: "Demande d’invitation invalide."
+  });
+  const inviteLinkBaseUrl = defaultInviteUrl();
   const organizationRepositoryResult = createRepositoryFromEnv();
   const notificationDeps = createTenantInvitationNotificationDepsFromEnv();
 
   const result = await createTenantInvitation(
     {
       tenantId: id,
+      retry: input.data.retry,
+      confirmedPhone: input.data.confirmedPhone,
       session
     },
     {
@@ -48,7 +56,7 @@ export async function POST(
     }
   );
 
-  if (result.body.success && session !== null) {
+  if (result.body.success && result.body.data.notifications.some(n => n.status === "sent") && session !== null) {
     await captureServerEvent({
       distinctId: readPostHogDistinctId(request, session.userId),
       event: "tenant_invited",

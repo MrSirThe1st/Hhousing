@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { createWhatsAppMessageRepositoryFromEnv } from "@hhousing/data-access";
 import { createLoggedWhatsAppSender } from "./logged-sender";
 import { createWhatsAppClientFromEnv, isWhatsAppConfigured } from "./meta";
-import { getTenantInvitationTemplateFromEnv } from "./templates";
+import { getMoveInTemplateFromEnv, getTenantInvitationTemplateFromEnv } from "./templates";
 
 export interface SendTenantInvitationWhatsAppInput {
   organizationId: string;
@@ -11,8 +11,7 @@ export interface SendTenantInvitationWhatsAppInput {
   tenantFullName: string;
   organizationName: string;
   activationLink: string;
-  /** Prefer web activation link so the tenant sets password before downloading the app. */
-  appDownloadLink?: string;
+  propertyLabel?: string;
   createMessageId?: () => string;
 }
 
@@ -20,14 +19,14 @@ export type TenantInvitationWhatsAppSender = (
   input: SendTenantInvitationWhatsAppInput
 ) => Promise<void>;
 
-export function createTenantInvitationWhatsAppSenderFromEnv():
+export function createTenantInvitationWhatsAppSenderFromEnv(moveIn?: { activation: boolean }):
   | TenantInvitationWhatsAppSender
   | undefined {
   if (!isWhatsAppConfigured()) {
     return undefined;
   }
 
-  const template = getTenantInvitationTemplateFromEnv();
+  const template = moveIn ? getMoveInTemplateFromEnv(moveIn.activation) : getTenantInvitationTemplateFromEnv();
   if (!template) {
     return undefined;
   }
@@ -53,12 +52,13 @@ export function createTenantInvitationWhatsAppSenderFromEnv():
           parameters: [
             { type: "text", text: input.tenantFullName },
             { type: "text", text: input.organizationName },
-            { type: "text", text: input.activationLink }
+            ...(moveIn ? [{ type: "text" as const, text: input.propertyLabel! }] : []),
+            ...(!moveIn || moveIn.activation ? [{ type: "text" as const, text: input.activationLink }] : [])
           ]
         }
       ],
       metadata: {
-        scenario: "tenant_invitation"
+        scenario: moveIn ? "lease_activation" : "tenant_invitation"
       }
     });
   };

@@ -12,7 +12,8 @@ import type { FormEvent, ReactElement } from "react";
 import type { CreateTenantInvitationOutput } from "@hhousing/api-contracts";
 import type { Tenant } from "@hhousing/domain";
 import { patchWithAuth, deleteWithAuth, postWithAuth } from "../../../../lib/api-client";
-import { formatInvitationDeliveryMessage } from "../../../../lib/notifications/format-delivery-status";
+import { WhatsAppConsent } from "@/components/whatsapp-consent";
+import { LeaseNotices } from "@/components/lease-notices";
 import ActionMenu from "../../../../components/action-menu";
 import ActionToast from "../../../../components/action-toast";
 import PhoneInput from "../../../../components/phone-input";
@@ -118,7 +119,8 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
   const router = useRouter();
   const [tenant, setTenant] = useState<Tenant>(initialTenant);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [confirmedPhone, setConfirmedPhone] = useState<string>();
+  const [invitation, setInvitation] = useState<Pick<CreateTenantInvitationOutput, "notifications" | "invitationId">>();
   const [editMode, setEditMode] = useState(false);
   const [documentModalOpen, setDocumentModalOpen] = useState(false);
   const [documentRefreshSignal, setDocumentRefreshSignal] = useState(0);
@@ -207,9 +209,9 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
   async function handleInviteMobile(): Promise<void> {
     setInviting(true);
     setError(null);
-    setSuccessMessage(null);
+    setInvitation(undefined);
 
-    const result = await postWithAuth<CreateTenantInvitationOutput>(`/api/tenants/${id}/invite`, {});
+    const result = await postWithAuth<CreateTenantInvitationOutput>(`/api/tenants/${id}/invite`, { confirmedPhone }).catch(requestFailed);
 
     if (!result.success) {
       setError(result.error);
@@ -217,7 +219,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
       return;
     }
 
-    setSuccessMessage(formatInvitationDeliveryMessage(result.data.notifications));
+    setInvitation({ invitationId: result.data.invitationId, notifications: result.data.notifications });
     setInviting(false);
   }
 
@@ -243,11 +245,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
   return (
     <div className="workspace-page space-y-6">
       <ActionToast
-        message={successMessage}
-        tone="success"
-        onDismiss={() => setSuccessMessage(null)}
-      />
-      <ActionToast
         message={error}
         tone="error"
         onDismiss={() => setError(null)}
@@ -262,16 +259,7 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {!editMode ? (
           <div className="px-6 py-5">
-            {successMessage ? (
-              <div className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white" aria-hidden="true">
-                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                  </svg>
-                </span>
-                <p className="font-medium">{successMessage}</p>
-              </div>
-            ) : null}
+            {invitation && <LeaseNotices initial={invitation.notifications} invitation={{ tenantId: id, invitationId: invitation.invitationId }} />}
             {error ? (
               <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
@@ -298,10 +286,11 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                       <span className="inline-flex min-w-0 items-start gap-2 break-all"><MailIcon className="mt-0.5 h-4 w-4 shrink-0" />{tenant.email ?? "Aucun e-mail"}</span>
                       <span className="inline-flex min-w-0 items-start gap-2 break-all"><PhoneIcon className="mt-0.5 h-4 w-4 shrink-0" />{tenant.phone ?? "Aucun téléphone"}</span>
                       <span className="inline-flex min-w-0 items-start gap-2 break-all">
-                        WhatsApp : {tenant.whatsappOptIn ? "activé" : "non activé"}
+                        WhatsApp : {tenant.whatsappOptIn ? (tenant.whatsappNumber ? "activé" : "selon consentement") : "désactivé"}
                       </span>
                       <span className="inline-flex min-w-0 items-start gap-2"><CalendarIcon className="mt-0.5 h-4 w-4 shrink-0" />Ajouté le {createdAtLabel}</span>
                     </div>
+                    {canInviteMobile && <WhatsAppConsent tenant={tenant} value={confirmedPhone} onChange={setConfirmedPhone} />}
                   </div>
                 </div>
               </div>

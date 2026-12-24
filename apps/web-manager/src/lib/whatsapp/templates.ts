@@ -115,3 +115,9 @@ export function getLoginOtpTemplateFromEnv(): WhatsAppTemplateDefinition | null 
     bodyParameterCount: 2
   };
 }
+
+export function getMoveInTemplateFromEnv(activation: boolean): WhatsAppTemplateDefinition | null {
+  const name = (activation ? process.env.WHATSAPP_MOVE_IN_ACTIVATION_TEMPLATE :
+    process.env.WHATSAPP_MOVE_IN_TEMPLATE)?.trim();
+  return name ? { name, languageCode: "fr", bodyParameterCount: activation ? 4 : 3 } : null;
+}

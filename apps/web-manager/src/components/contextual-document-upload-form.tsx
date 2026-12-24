@@ -30,6 +30,7 @@ export default function ContextualDocumentUploadForm({
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState<DocumentType>(defaultDocumentType);
+  const [signedCopy, setSignedCopy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +87,8 @@ export default function ContextualDocumentUploadForm({
       mimeType: file.type || "application/octet-stream",
       documentType,
       attachmentType,
-      attachmentId
+      attachmentId,
+      signedCopy
     }).catch(requestFailed);
 
     if (!saveResult.success) {
@@ -96,6 +98,7 @@ export default function ContextualDocumentUploadForm({
     }
 
     setFile(null);
+    setSignedCopy(false);
     setDocumentType(defaultDocumentType);
     setMessage("Document téléchargé.");
     setBusy(false);
@@ -111,7 +114,7 @@ export default function ContextualDocumentUploadForm({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <FileUpload
             label="Document" selection={file}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            onChange={(event) => { setSignedCopy(false); setFile(event.target.files?.[0] ?? null); }}
             required
           />
           <select
@@ -127,6 +130,12 @@ export default function ContextualDocumentUploadForm({
             <option value="contract">Contrat</option>
           </select>
         </div>
+        {attachmentType === "lease" && documentType === "lease_agreement" && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={signedCopy} onChange={e => setSignedCopy(e.target.checked)} />
+            Bail signé — avertir le locataire dès que le bail est actif
+          </label>
+        )}
         <PendingButton pending={busy}
           type="submit"
           disabled={busy || !file || !sessionInfo}

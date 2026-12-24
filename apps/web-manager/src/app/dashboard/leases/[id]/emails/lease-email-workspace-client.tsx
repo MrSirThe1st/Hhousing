@@ -6,20 +6,23 @@ import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { LeaseWithTenantView, NotificationChannelDeliveryStatus } from "@hhousing/api-contracts";
-import type { Document } from "@hhousing/domain";
+import { WhatsAppConsent } from "@/components/whatsapp-consent";
+import type { Document, Tenant } from "@hhousing/domain";
 import { patchWithAuth } from "../../../../../lib/api-client";
-import { formatInvitationDeliveryMessage, formatLeaseDraftDeliveryMessage } from "../../../../../lib/notifications/format-delivery-status";
+import { LeaseNotices } from "@/components/lease-notices";
+import { formatLeaseDraftDeliveryMessage } from "../../../../../lib/notifications/format-delivery-status";
 import ActionToast from "../../../../../components/action-toast";
 
 type LeaseEmailWorkspaceClientProps = {
   id: string;
+  tenant: Tenant | null;
   lease: LeaseWithTenantView;
   documents: Document[];
   initialSelectedDocumentIds: string[];
 };
 
 export default function LeaseEmailWorkspaceClient({
-  id,
+  id, tenant,
   lease,
   documents,
   initialSelectedDocumentIds
@@ -29,7 +32,6 @@ export default function LeaseEmailWorkspaceClient({
   const [sendingDraftEmail, setSendingDraftEmail] = useState(false);
   const [resendingActivationEmail, setResendingActivationEmail] = useState(false);
   const [draftEmailMessage, setDraftEmailMessage] = useState<string | null>(null);
-  const [activationEmailMessage, setActivationEmailMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const sendableDocuments = useMemo(
@@ -56,10 +58,13 @@ export default function LeaseEmailWorkspaceClient({
     });
   }, [searchTerm, sendableDocuments]);
 
+  const [confirmedPhone, setConfirmedPhone] = useState<string>();
+  const [invitation, setInvitation] = useState<ResendActivationResponse>();
   const canSendDraftEmail = lease.status === "pending" && Boolean(lease.tenantEmail);
-  const canResendActivationEmail = lease.status === "active" && Boolean(lease.tenantEmail);
+  const canResendActivationEmail = lease.status === "active";
 
   type ResendActivationResponse = {
+    invitationId: string;
     lease: LeaseWithTenantView;
     notifications: NotificationChannelDeliveryStatus[];
   };
@@ -73,7 +78,6 @@ export default function LeaseEmailWorkspaceClient({
     setSendingDraftEmail(true);
     setError(null);
     setDraftEmailMessage(null);
-    setActivationEmailMessage(null);
 
     const result = await patchWithAuth<SendDraftEmailResponse>(`/api/leases/${id}`, {
       action: "send_draft_email",
@@ -92,11 +96,12 @@ export default function LeaseEmailWorkspaceClient({
 
   async function handleResendActivationEmail(): Promise<void> {
     setResendingActivationEmail(true);
+    setInvitation(undefined);
     setError(null);
     setDraftEmailMessage(null);
-    setActivationEmailMessage(null);
 
     const result = await patchWithAuth<ResendActivationResponse>(`/api/leases/${id}`, {
+      confirmedPhone,
       action: "resend_activation_email"
     }).catch(requestFailed);
 
@@ -106,7 +111,7 @@ export default function LeaseEmailWorkspaceClient({
       return;
     }
 
-    setActivationEmailMessage(formatInvitationDeliveryMessage(result.data.notifications));
+    setInvitation(result.data);
     setResendingActivationEmail(false);
   }
 
@@ -133,10 +138,9 @@ export default function LeaseEmailWorkspaceClient({
   return (
     <div className="workspace-page workspace-workflow">
       <ActionToast
-        message={activationEmailMessage ?? draftEmailMessage}
+        message={draftEmailMessage}
         tone="success"
         onDismiss={() => {
-          setActivationEmailMessage(null);
           setDraftEmailMessage(null);
         }}
       />
@@ -154,7 +158,7 @@ export default function LeaseEmailWorkspaceClient({
           {lease.tenantFullName} · {lease.tenantEmail ?? "Aucun e-mail locataire"}
         </p>
         <p className="mt-1 text-sm text-gray-500">
-          Les envois partent par email (pièces jointes) et par WhatsApp (lien document) lorsque le numéro du locataire est disponible.
+          Les envois partent par email (pièces jointes) et par WhatsApp (lien document) selon les canaux autorisés et le consentement du locataire.
         </p>
       </div>
 
@@ -241,7 +245,7 @@ export default function LeaseEmailWorkspaceClient({
 
         <section className="hh-card">
           <h2 className="text-base font-semibold text-[#010a19]">Renvoyer l'invitation d'activation</h2>
-          <p className="mt-1 text-sm text-gray-600">Envoie l'email et WhatsApp si le numéro du locataire est renseigné.</p>
+          <p className="mt-1 text-sm text-gray-600">Envoi par e-mail et par WhatsApp selon les coordonnées disponibles et le consentement du locataire.</p>
 
           {lease.status !== "active" ? (
             <p className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-sm text-amber-700">
@@ -249,11 +253,9 @@ export default function LeaseEmailWorkspaceClient({
             </p>
           ) : null}
 
-          {!lease.tenantEmail ? (
-            <p className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
-              Ajoutez un e-mail locataire avant le renvoi.
-            </p>
-          ) : null}
+          {tenant && <WhatsAppConsent tenant={tenant} value={confirmedPhone} onChange={setConfirmedPhone} />}
+          {invitation && <LeaseNotices key={invitation.invitationId} initial={invitation.notifications}
+            invitation={{ tenantId: lease.tenantId, invitationId: invitation.invitationId }} />}
 
           <div className="mt-4 flex items-center justify-end">
             <PendingButton pending={resendingActivationEmail}
@@ -266,7 +268,6 @@ export default function LeaseEmailWorkspaceClient({
             </PendingButton>
           </div>
 
-          {activationEmailMessage ? <p className="mt-3 rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-sm text-green-700">{activationEmailMessage}</p> : null}
         </section>
       </div>
 

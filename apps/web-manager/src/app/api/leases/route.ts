@@ -1,8 +1,9 @@
+import { z } from "zod";
 import { createLease, listLeases } from "../../../api";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../../../api/shared";
 import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/require-module-entitlement";
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
-import { createTenantInvitationNotificationDepsFromEnv } from "../../../lib/notifications/tenant-invitation-notifiers";
+import { communicateLease } from "../../../lib/notifications/move-in";
 import { filterLeasesByScope, getScopedPortfolioData } from "../../../lib/operator-scope-portfolio";
 import {
   captureServerEvent,
@@ -13,7 +14,6 @@ import {
   createFinanceLedgerRepo,
   createId,
   createPaymentRepo,
-  createRepositoryFromEnv,
   createTeamFunctionsRepo,
   createTenantLeaseRepo,
   jsonResponse,
@@ -63,12 +63,7 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
-    const organizationRepositoryResult = createRepositoryFromEnv();
-    const inviteLinkBaseUrl =
-      process.env.MOBILE_TENANT_INVITE_URL_BASE?.trim()
-      || `${(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.harakaproperty.com").replace(/\/$/, "")}/invite`;
-    const notificationDeps = createTenantInvitationNotificationDepsFromEnv();
-
+    const consent = z.object({ confirmedPhone: z.string().max(64) }).safeParse(body);
     const result = await createLease(
       {
         body,
@@ -82,12 +77,7 @@ export async function POST(request: Request): Promise<Response> {
         createPaymentId: () => createId("pay"),
         ledger: createFinanceLedgerRepo(),
         createLedgerPublicId: () => createId("fle"),
-        invitationDeps: {
-          createInvitationId: () => createId("tin"),
-          inviteLinkBaseUrl,
-          organizationRepository: organizationRepositoryResult.success ? organizationRepositoryResult.data : undefined,
-          ...notificationDeps
-        }
+        notifyActivation: (actor, id) => communicateLease(actor, id, consent.success ? consent.data : {})
       }
     );
 

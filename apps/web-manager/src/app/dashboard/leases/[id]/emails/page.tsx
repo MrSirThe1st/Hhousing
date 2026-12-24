@@ -49,6 +49,7 @@ export default async function LeaseEmailWorkspacePage({ params }: PageProps): Pr
     <LeaseEmailWorkspaceClient
       id={id}
       lease={lease}
+      tenant={await tenantLeaseRepo.getTenantById(lease.tenantId, session.organizationId)}
       documents={availableDocuments}
       initialSelectedDocumentIds={selectedDocumentIds}
     />

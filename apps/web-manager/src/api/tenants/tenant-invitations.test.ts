@@ -22,7 +22,7 @@ function createTeamFunctionsRepositoryMock() {
 }
 
 describe("createTenantInvitation notifications", () => {
-  it("sends email and WhatsApp in parallel when both are available", async () => {
+  it("does not use the phone fallback without consent", async () => {
     const sendInvitationEmail = vi.fn().mockResolvedValue(undefined);
     const sendInvitationWhatsApp = vi.fn().mockResolvedValue(undefined);
 
@@ -82,7 +82,7 @@ describe("createTenantInvitation notifications", () => {
         teamFunctionsRepository: createTeamFunctionsRepositoryMock(),
         createId: () => "tin-1",
         createToken: () => "token-123",
-        inviteLinkBaseUrl: "hhousing-tenant://accept-invite",
+        inviteLinkBaseUrl: "https://example.org/invite",
         organizationRepository: {
           getOrganizationById: vi.fn().mockResolvedValue({
             id: "org-1",
@@ -100,11 +100,11 @@ describe("createTenantInvitation notifications", () => {
     if (result.body.success) {
       expect(result.body.data.notifications).toEqual([
         { channel: "email", status: "sent" },
-        { channel: "whatsapp", status: "sent" }
+        { channel: "whatsapp", status: "skipped" }
       ]);
     }
     expect(sendInvitationEmail).toHaveBeenCalledOnce();
-    expect(sendInvitationWhatsApp).toHaveBeenCalledOnce();
+    expect(sendInvitationWhatsApp).not.toHaveBeenCalled();
   });
 
   it("skips WhatsApp when tenant phone is missing", async () => {
@@ -141,7 +141,7 @@ describe("createTenantInvitation notifications", () => {
             email: "tenant@example.com",
             phone: null,
             whatsappNumber: null,
-            whatsappOptIn: false,
+            whatsappOptIn: true,
             dateOfBirth: null,
             photoUrl: null,
             employmentStatus: null,
@@ -167,7 +167,7 @@ describe("createTenantInvitation notifications", () => {
         teamFunctionsRepository: createTeamFunctionsRepositoryMock(),
         createId: () => "tin-1",
         createToken: () => "token-123",
-        inviteLinkBaseUrl: "hhousing-tenant://accept-invite",
+        inviteLinkBaseUrl: "https://example.org/invite",
         notificationChannels: ["email", "whatsapp"],
         sendInvitationEmail,
         sendInvitationWhatsApp
@@ -190,6 +190,7 @@ describe("createTenantInvitation notifications", () => {
 
     const result = await createTenantInvitation(
       {
+        confirmedPhone: "+243812345678",
         tenantId: "tenant-1",
         session: {
           userId: "user-1",
@@ -218,7 +219,7 @@ describe("createTenantInvitation notifications", () => {
             email: null,
             phone: "+243812345678",
             whatsappNumber: null,
-            whatsappOptIn: false,
+            whatsappOptIn: true,
             dateOfBirth: null,
             photoUrl: null,
             employmentStatus: null,
@@ -247,7 +248,7 @@ describe("createTenantInvitation notifications", () => {
         teamFunctionsRepository: createTeamFunctionsRepositoryMock(),
         createId: () => "tin-1",
         createToken: () => "token-123",
-        inviteLinkBaseUrl: "hhousing-tenant://accept-invite",
+        inviteLinkBaseUrl: "https://example.org/invite",
         notificationChannels: ["email", "whatsapp"],
         sendInvitationEmail,
         sendInvitationWhatsApp

@@ -15,7 +15,7 @@ import type {
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import { logOperatorAuditEvent } from "../audit-log";
-import { createTenantInvitation, type CreateTenantInvitationDeps } from "../tenants/tenant-invitations";
+import type { Notice } from "../../lib/notifications/lease-history";
 import { postLedgerAfterPaymentCreated } from "../finance/post-payment-ledger";
 
 export interface CreateLeaseRequest {
@@ -25,7 +25,7 @@ export interface CreateLeaseRequest {
 
 export interface CreateLeaseResponse {
   status: number;
-  body: ApiResult<CreateLeaseOutput>;
+  body: ApiResult<CreateLeaseOutput & { notifications?: Notice[] }>;
 }
 
 export interface CreateLeaseDeps {
@@ -36,12 +36,7 @@ export interface CreateLeaseDeps {
   createPaymentId: () => string;
   ledger?: FinanceLedgerRepository;
   createLedgerPublicId?: () => string;
-  invitationDeps?: Pick<
-    CreateTenantInvitationDeps,
-    "organizationRepository" | "sendInvitationEmail" | "sendInvitationWhatsApp" | "notificationChannels" | "inviteLinkBaseUrl"
-  > & {
-    createInvitationId: () => string;
-  };
+  notifyActivation?: (session: AuthSession, leaseId: string) => Promise<Notice[]>;
 }
 
 function buildInitialCharges(
@@ -297,39 +292,9 @@ export async function createLease(
       }
     }
 
-    let invitationSent = false;
-    let invitationWarning: string | null = null;
-    const shouldInvite = parsed.data.sendMobileInvite && lease.status === "active" && Boolean(deps.invitationDeps);
-    if (shouldInvite && deps.invitationDeps) {
-      const invitationResult = await createTenantInvitation(
-        {
-          tenantId: parsed.data.tenantId,
-          session: sessionResult.data
-        },
-        {
-          repository: deps.repository,
-          teamFunctionsRepository: deps.teamFunctionsRepository,
-          createId: deps.invitationDeps.createInvitationId,
-          inviteLinkBaseUrl: deps.invitationDeps.inviteLinkBaseUrl,
-          organizationRepository: deps.invitationDeps.organizationRepository,
-          sendInvitationEmail: deps.invitationDeps.sendInvitationEmail,
-          sendInvitationWhatsApp: deps.invitationDeps.sendInvitationWhatsApp,
-          notificationChannels: deps.invitationDeps.notificationChannels
-        }
-      );
-
-      if (invitationResult.body.success) {
-        invitationSent = true;
-      } else {
-        invitationWarning = invitationResult.body.error;
-        console.warn("Lease created but tenant invitation failed", {
-          leaseId: lease.id,
-          tenantId: parsed.data.tenantId,
-          code: invitationResult.body.code,
-          error: invitationResult.body.error
-        });
-      }
-    }
+    const notifications = lease.status === "active" && deps.notifyActivation
+      ? await deps.notifyActivation(sessionResult.data, lease.id).catch(() => [])
+      : [];
 
     await logOperatorAuditEvent({
       session: sessionResult.data,
@@ -345,12 +310,11 @@ export async function createLease(
         currencyCode: lease.currencyCode,
         moveInMode: lease.moveInMode,
         status: lease.status,
-        invitationSent,
-        invitationWarning
+        notifications
       }
     });
 
-    return { status: 201, body: { success: true, data: lease } };
+    return { status: 201, body: { success: true, data: { ...lease, notifications } } };
   } catch (error) {
     if (error instanceof Error && error.message === "UNIT_NOT_AVAILABLE") {
       const isExistingTenant = typeof request.body === "object"

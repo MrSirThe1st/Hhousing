@@ -1,3 +1,7 @@
+import { communicationPhone } from "@/lib/whatsapp/tenant-consent";
+import { z } from "zod";
+import { communicateLease } from "@/lib/notifications/move-in";
+import { defaultInviteUrl } from "@/lib/notifications/tenant-links";
 import { Permission, parseFinalizeLeaseInput, type ApiResult } from "@hhousing/api-contracts";
 import { createTenantInvitation } from "../../../../api";
 import { logOperatorAuditEvent } from "../../../../api/audit-log";
@@ -301,6 +305,28 @@ export async function PATCH(
 
   const repository = createTenantLeaseRepo();
 
+  const retry = z.object({
+    action: z.literal("retry_notification"),
+    channel: z.enum(["email", "whatsapp"]),
+    attempt: z.string().regex(/^[a-f0-9]{64}$/),
+    documentId: z.string().min(1).optional()
+  }).strict().safeParse(body);
+  if (retry.success) {
+    const scope = await getScopedPortfolioData(access.data);
+    if (!scope.leaseIds.has(id)) {
+      return jsonResponse(404, { success: false, code: "NOT_FOUND", error: "Lease not found" });
+    }
+    if (retry.data.documentId) {
+      const allowed = await requirePermission(access.data, Permission.MESSAGE_TENANTS, createTeamFunctionsRepo());
+      if (!allowed.success) return jsonResponse(mapErrorCodeToHttpStatus(allowed.code), allowed);
+    }
+    const notifications = await communicateLease(access.data, id, { retry: retry.data });
+    return jsonResponse(200, { success: true, data: { notifications } });
+  }
+  if (typeof body === "object" && body && "action" in body && body.action === "retry_notification") {
+    return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Demande de renvoi invalide." });
+  }
+
   if (typeof body === "object" && body !== null && (body as Record<string, unknown>).action === "resend_activation_email") {
     const parsedResendActivationEmail = parseResendActivationEmailBody(body);
     if (!parsedResendActivationEmail.success) {
@@ -318,14 +344,6 @@ export async function PATCH(
         return jsonResponse(404, { success: false, code: "NOT_FOUND", error: "Lease not found" });
       }
 
-      if (!lease.tenantEmail) {
-        return jsonResponse(400, {
-          success: false,
-          code: "VALIDATION_ERROR",
-          error: "Tenant email is required before resending activation"
-        });
-      }
-
       const tenant = await repository.getTenantById(lease.tenantId, access.data.organizationId);
       if (!tenant || tenant.authUserId) {
         return jsonResponse(400, {
@@ -335,14 +353,13 @@ export async function PATCH(
         });
       }
 
-      const inviteLinkBaseUrl =
-        process.env.MOBILE_TENANT_INVITE_URL_BASE?.trim()
-        || `${(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.harakaproperty.com").replace(/\/$/, "")}/invite`;
+      const inviteLinkBaseUrl = defaultInviteUrl();
       const organizationRepositoryResult = createRepositoryFromEnv();
       const notificationDeps = createTenantInvitationNotificationDepsFromEnv();
       const invitationResult = await createTenantInvitation(
         {
           tenantId: lease.tenantId,
+          confirmedPhone: z.object({ confirmedPhone: z.string().max(64) }).safeParse(body).data?.confirmedPhone,
           session: access.data
         },
         {
@@ -362,7 +379,8 @@ export async function PATCH(
       await logOperatorAuditEvent({
         organizationId: access.data.organizationId,
         actorMemberId: access.data.memberships.find((membership) => membership.organizationId === access.data.organizationId)?.id ?? null,
-        actionKey: "operations.tenant_invitation.resent",
+        actionKey: invitationResult.body.data.notifications.some(n => n.status === "sent")
+          ? "operations.tenant_invitation.resent" : "operations.tenant_invitation.unsent",
         entityType: "tenant",
         entityId: lease.tenantId,
         metadata: {
@@ -375,6 +393,7 @@ export async function PATCH(
         success: true,
         data: {
           lease,
+          invitationId: invitationResult.body.data.invitationId,
           notifications: invitationResult.body.success ? invitationResult.body.data.notifications : []
         }
       });
@@ -474,9 +493,9 @@ export async function PATCH(
         organizationId: access.data.organizationId,
         tenantId: lease.tenantId,
         tenantEmail: lease.tenantEmail,
-        tenantPhone: tenantRecord?.phone ?? null,
+        tenantPhone: tenantRecord ? await communicationPhone(access.data, tenantRecord) : null,
         tenantWhatsappNumber: tenantRecord?.whatsappNumber ?? null,
-        tenantWhatsappOptIn: tenantRecord?.whatsappOptIn ?? true,
+        tenantWhatsappOptIn: tenantRecord?.whatsappOptIn ?? false,
         tenantFullName: tenantRecord?.fullName ?? lease.tenantFullName,
         organizationName: organization?.name ?? "Haraka Property",
         propertyLabel: buildLeasePropertyLabel({
@@ -583,47 +602,6 @@ export async function PATCH(
         });
       }
 
-      if (!lease.tenantEmail) {
-        return jsonResponse(400, {
-          success: false,
-          code: "VALIDATION_ERROR",
-          error: "Tenant email is required before activation"
-        });
-      }
-
-      const tenant = await repository.getTenantById(lease.tenantId, access.data.organizationId);
-      if (!tenant || tenant.authUserId) {
-        return jsonResponse(400, {
-          success: false,
-          code: "VALIDATION_ERROR",
-          error: tenant?.authUserId ? "Tenant already has login access" : "Tenant not found"
-        });
-      }
-
-      const inviteLinkBaseUrl =
-        process.env.MOBILE_TENANT_INVITE_URL_BASE?.trim()
-        || `${(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.harakaproperty.com").replace(/\/$/, "")}/invite`;
-      const organizationRepositoryResult = createRepositoryFromEnv();
-      const notificationDeps = createTenantInvitationNotificationDepsFromEnv();
-      const invitationResult = await createTenantInvitation(
-        {
-          tenantId: lease.tenantId,
-          session: access.data
-        },
-        {
-          repository,
-          teamFunctionsRepository: createTeamFunctionsRepo(),
-          organizationRepository: organizationRepositoryResult.success ? organizationRepositoryResult.data : undefined,
-          createId: () => createId("tin"),
-          inviteLinkBaseUrl,
-          ...notificationDeps
-        }
-      );
-
-      if (!invitationResult.body.success) {
-        return jsonResponse(invitationResult.status, invitationResult.body);
-      }
-
       const updatedLease = await repository.updateLease({
         id,
         organizationId: access.data.organizationId,
@@ -649,7 +627,8 @@ export async function PATCH(
         }
       });
 
-      return jsonResponse(200, { success: true, data: updatedLease });
+      const notifications = await communicateLease(access.data, id);
+      return jsonResponse(200, { success: true, data: { ...updatedLease, notifications } });
     } catch (error) {
       console.error("Failed to finalize lease", error);
       const mappedError = mapTenantInviteErrorToResponse(error, "Failed to finalize lease");
@@ -672,6 +651,7 @@ export async function PATCH(
       });
     }
 
+    const previous = await repository.getLeaseById(id, access.data.organizationId);
     const lease = await repository.updateLease({
       id,
       organizationId: access.data.organizationId,
@@ -700,9 +680,11 @@ export async function PATCH(
       }
     });
 
+    const notifications = previous?.status === "pending" && lease.status === "active"
+      ? await communicateLease(access.data, id) : [];
     return jsonResponse(200, {
       success: true,
-      data: lease
+      data: { ...lease, notifications }
     });
   } catch (error) {
     console.error("Failed to update lease", error);

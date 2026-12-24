@@ -52,6 +52,7 @@ const posthogAssetsHost = posthogHost.includes("eu.")
   : "https://us-assets.i.posthog.com";
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_TENANT_DOWNLOAD: process.env.TENANT_APP_DOWNLOAD_URL ?? "" },
   outputFileTracingRoot: workspaceRoot,
   experimental: {
     devtoolSegmentExplorer: false,

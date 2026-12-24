@@ -11,7 +11,8 @@ export function createTenantInvitationNotificationDepsFromEnv(): Pick<
   const sendInvitationWhatsApp = createTenantInvitationWhatsAppSenderFromEnv();
 
   return {
-    sendInvitationEmail: createTenantInvitationEmailSenderFromEnv(),
+    sendInvitationEmail: process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL
+      ? createTenantInvitationEmailSenderFromEnv() : undefined,
     notificationChannels: getDefaultNotificationChannels() as NotificationChannel[],
     ...(sendInvitationWhatsApp ? { sendInvitationWhatsApp } : {})
   };

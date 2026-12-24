@@ -8,6 +8,7 @@ import { resolveTenantWhatsAppRecipient } from "../whatsapp/phone";
 import type { Organization } from "@hhousing/domain";
 
 export interface SendDocumentCommunicationInput {
+  channels?: import("./channels").NotificationChannel[];
   organizationId: string;
   tenantId: string | null;
   tenantEmail: string;
@@ -41,7 +42,7 @@ export async function sendDocumentCommunication(
     && input.documentsLink.trim().length > 0;
 
   const dispatchResult = await dispatchDualChannelNotification({
-    channels: getDefaultNotificationChannels(),
+    channels: input.channels ?? getDefaultNotificationChannels(),
     sendEmail: () =>
       sendManagedEmailFromEnv({
         to: input.tenantEmail,

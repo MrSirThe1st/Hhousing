@@ -1,3 +1,4 @@
+import { leaseHistory } from "@/lib/notifications/lease-history";
 import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { Permission } from "@hhousing/api-contracts";
@@ -62,6 +63,8 @@ export default async function LeaseDetailPage({ params }: PageProps): Promise<Re
     <LeaseDetailClient
       id={id}
       initialLease={lease}
+      notices={await leaseHistory(session.organizationId, id).catch(() => [])}
+      canRetry={(await requirePermission(session, Permission.EDIT_LEASE, createTeamFunctionsRepo())).success && lease.status === "active"}
       initialAvailableDocuments={availableDocuments}
       tenant={tenant}
       unit={unit}

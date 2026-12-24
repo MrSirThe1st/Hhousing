@@ -3,12 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-const APP_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_APP_STORE_URL?.trim()
-  || "https://apps.apple.com/app/hhousing";
-const PLAY_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_PLAY_STORE_URL?.trim()
-  || "https://play.google.com/store/apps/details?id=com.hhousing.tenant";
+import { TenantDownloads } from "@/components/tenant-downloads";
 
 type InvitePreview = {
   tenantFullName: string;
@@ -144,7 +139,7 @@ export default function InvitePage(): React.ReactElement {
             </p>
           ) : pageState === "success" ? (
             <p className="max-w-sm text-lg leading-6 text-[#6B7280]">
-              Votre compte est prêt. Téléchargez l&apos;application pour vous connecter.
+              Votre compte est prêt. Connectez-vous dans Mon Espace si vous disposez déjà de l’application.
             </p>
           ) : pageState === "error" ? (
             <p className="max-w-sm text-lg leading-6 text-[#6B7280]">
@@ -261,22 +256,7 @@ export default function InvitePage(): React.ReactElement {
             </p>
 
             <div className="mt-6 space-y-3">
-              <a
-                href={PLAY_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-[52px] w-full items-center justify-center rounded-[10px] bg-[#0063FE] px-4 text-sm font-bold text-white transition hover:bg-[#0052d4]"
-              >
-                Télécharger sur Google Play
-              </a>
-              <a
-                href={APP_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-[52px] w-full items-center justify-center rounded-[10px] border border-[#C9CFDA] bg-white px-4 text-sm font-bold text-[#010a19] transition hover:bg-slate-50"
-              >
-                Télécharger sur l&apos;App Store
-              </a>
+              <TenantDownloads />
             </div>
           </div>
         ) : null}

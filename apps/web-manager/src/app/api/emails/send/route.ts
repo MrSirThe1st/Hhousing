@@ -1,3 +1,4 @@
+import { communicationPhone } from "@/lib/whatsapp/tenant-consent";
 import { Permission, sendManagedEmailInputSchema } from "@hhousing/api-contracts";
 import { extractAuthSessionFromCookies } from "../../../../auth/session-adapter";
 import { requirePermission } from "../../../../api/organizations/permissions";
@@ -160,7 +161,7 @@ export async function POST(request: Request): Promise<Response> {
       organizationId: access.data.organizationId,
       tenantId: tenantContext.tenantId,
       tenantEmail: parsed.data.to,
-      tenantPhone: tenantContext.tenantPhone,
+      tenantPhone: tenant ? await communicationPhone(access.data, tenant) : null,
       tenantWhatsappNumber: tenantContext.tenantWhatsappNumber,
       tenantWhatsappOptIn: tenantContext.tenantWhatsappOptIn,
       tenantFullName: tenantContext.tenantFullName,

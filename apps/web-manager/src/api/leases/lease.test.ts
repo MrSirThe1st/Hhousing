@@ -118,7 +118,8 @@ const sampleTenantWithPhone = {
 };
 
 describe("createLease", () => {
-  it("creates lease successfully", async () => {
+  it("does not notify when the persisted lease is pending", async () => {
+    const notifyActivation = vi.fn();
     const repository = {
       createLease: vi.fn().mockResolvedValue({
         id: "lease-1",
@@ -213,6 +214,7 @@ describe("createLease", () => {
         paymentRepository,
         teamFunctionsRepository: createTeamFunctionsRepositoryMock(["create_lease"]),
         createId: () => "lease-1",
+        notifyActivation,
         createPaymentId: () => "pay-1"
       }
     );
@@ -240,10 +242,12 @@ describe("createLease", () => {
       })
     );
     expect(paymentRepository.createPayment).toHaveBeenCalledTimes(2);
+    expect(notifyActivation).not.toHaveBeenCalled();
     expect(repository.createTenantInvitation).not.toHaveBeenCalled();
   });
 
   it("creates an active existing-tenant lease with external deposit payment", async () => {
+    const notifyActivation = vi.fn().mockRejectedValue(new Error("unavailable"));
     const repository = {
       createLease: vi.fn().mockResolvedValue({
         id: "lease-2",
@@ -321,11 +325,13 @@ describe("createLease", () => {
         paymentRepository,
         teamFunctionsRepository: createTeamFunctionsRepositoryMock(["create_lease"]),
         createId: () => "lease-2",
+        notifyActivation,
         createPaymentId: () => "pay-ext"
       }
     );
 
     expect(response.status).toBe(201);
+    expect(notifyActivation).toHaveBeenCalledOnce();
     expect(repository.createLease).toHaveBeenCalledWith(
       expect.objectContaining({
         status: "active",

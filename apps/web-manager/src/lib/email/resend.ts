@@ -143,12 +143,12 @@ function buildHtml(input: SendTenantInvitationEmailInput & { brand: EmailBrandTo
       <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2;">Bienvenue sur ${input.brand.displayName}</h1>
       <p style="margin:0 0 12px;color:#334155;font-size:14px;">Bonjour ${input.tenantFullName},</p>
       <p style="margin:0 0 12px;color:#334155;font-size:14px;">
-        Votre dossier de location a ete cree. Utilisez le lien ci-dessous pour activer votre acces et consulter les informations qui vous ont ete partagees.
+        Votre gestionnaire vous invite à activer votre compte Mon Espace. Choisissez votre mot de passe à l’aide du lien ci-dessous, valable sept jours.
       </p>
       ${organizationLine}
       <p style="margin:24px 0;">
         <a href="${input.activationLink}" style="${ctaButtonStyle(input.brand.primaryColor)}">
-          Activer mon acces
+          Activer mon accès
         </a>
       </p>
       <p style="margin:0;color:#64748b;font-size:13px;word-break:break-all;">

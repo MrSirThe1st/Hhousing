@@ -4,12 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-const APP_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_APP_STORE_URL?.trim()
-  || "https://apps.apple.com/app/hhousing";
-const PLAY_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_PLAY_STORE_URL?.trim()
-  || "https://play.google.com/store/apps/details?id=com.hhousing.tenant";
+import { TenantDownloads } from "@/components/tenant-downloads";
 
 type PageState = "loading" | "form" | "success" | "error";
 
@@ -226,20 +221,9 @@ export default function TenantResetPasswordPage(): React.ReactElement {
         {pageState === "success" ? (
           <div className="space-y-3 rounded-[14px] border border-[#C9CFDA] bg-[#F3F4F6] p-5">
             <p className="text-center text-sm leading-6 text-[#6B7280]">
-              Téléchargez ou rouvrez Mon Espace, puis connectez-vous avec votre numéro et le nouveau mot de passe.
+              Ouvrez Mon Espace, puis connectez-vous avec votre numéro et le nouveau mot de passe.
             </p>
-            <a
-              href={APP_STORE_URL}
-              className="flex min-h-[48px] items-center justify-center rounded-[10px] bg-[#0063FE] text-sm font-semibold text-white"
-            >
-              App Store
-            </a>
-            <a
-              href={PLAY_STORE_URL}
-              className="flex min-h-[48px] items-center justify-center rounded-[10px] border border-[#C9CFDA] bg-white text-sm font-semibold text-[#010a19]"
-            >
-              Google Play
-            </a>
+            <TenantDownloads />
           </div>
         ) : null}
       </div>

@@ -34,11 +34,7 @@ export const metadata: Metadata = {
   }
 };
 
-const APP_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_APP_STORE_URL?.trim() || "https://apps.apple.com/app/hhousing";
-const PLAY_STORE_URL =
-  process.env.NEXT_PUBLIC_TENANT_PLAY_STORE_URL?.trim()
-  || "https://play.google.com/store/apps/details?id=com.hhousing.tenant";
+import { TenantDownloads } from "@/components/tenant-downloads";
 
 export default async function HomePage(): Promise<React.ReactElement> {
   let previewItems: Awaited<ReturnType<ReturnType<typeof createListingRepo>["listPublicListings"]>>["items"] = [];
@@ -242,22 +238,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
               écrivent — depuis l&apos;app mobile. Vous restez sur le tableau de bord web.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href={APP_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center justify-center rounded-lg bg-[#3A6BA8] px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
-              >
-                App Store
-              </a>
-              <a
-                href={PLAY_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-              >
-                Google Play
-              </a>
+              <TenantDownloads />
               <Link
                 href="/mobile-app"
                 className="inline-flex h-11 items-center justify-center px-2 text-sm font-semibold text-[#4A86D4] hover:underline"

@@ -1982,3 +1982,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Hide tenant and operator profile completion at 100% and restore it when incomplete. Apply configured rent and currency once per selected unit in the move-in wizard.
 - Impact: Negotiated lease terms survive navigation and same-unit refreshes. Missing or nonpositive rent stays blank. Unavailable multi-unit selections require reselection. No unit pricing or posting changes.
 - Tests: Web-manager typecheck and four focused lease tests passed. Isolated Chromium with synthetic profiles, units and mocked submission verified completion visibility, rent defaults, edits, validation, summary and lease-only submission.
+
+---
+
+## 2026-12-22
+- Type: Web / Tenant communications
+- Description: Send French tenancy confirmation after activation, reuse the existing account and document workflows, and show channel acceptance, skips, failures and targeted retries. Require confirmation for the WhatsApp phone fallback. Hide unpublished downloads.
+- Impact: No financial writes, schema or acceptance changes. Signed lease copies are explicitly identified at upload. Configure the server retry secret and approved French WhatsApp templates as documented in docs/tenant-move-in-communications.md. Interrupted sends with unknown outcome require provider verification.
+- Tests: Web-manager typecheck and 33 targeted tests passed with mocked notification providers. No real messages, migration, push or deployment.

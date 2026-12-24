@@ -5,7 +5,9 @@ import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import DateInput from "./date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { WhatsAppConsent } from "./whatsapp-consent";
+import { LeaseNotices } from "./lease-notices";
+import type { Notice } from "../lib/notifications/lease-history";
 import Link from "next/link";
 import type { CreateLeaseOutput, PropertyWithUnitsView } from "@hhousing/api-contracts";
 import { calculateMonthlyProration, type Tenant } from "@hhousing/domain";
@@ -84,7 +86,8 @@ export default function LeaseMoveInForm({
   initialApplicationId,
   fromOnboarding = false
 }: LeaseMoveInFormProps): React.ReactElement {
-  const router = useRouter();
+  const [confirmedPhone, setConfirmedPhone] = useState<string>();
+  const [created, setCreated] = useState<CreateLeaseOutput & { notifications: Notice[] }>();
   const [step, setStep] = useState<WizardStep>("who");
   const [moveInMode, setMoveInMode] = useState<MoveInMode>("standard");
   const eligibleProperties = useMemo(
@@ -325,7 +328,7 @@ export default function LeaseMoveInForm({
 
     const canInvite = Boolean(selectedTenant?.phone?.trim() || selectedTenant?.email?.trim());
 
-    const result = await postWithAuth<CreateLeaseOutput>("/api/leases", {
+    const result = await postWithAuth<CreateLeaseOutput & { notifications: Notice[] }>("/api/leases", {
       organizationId,
       unitId: selectedUnitId,
       tenantId,
@@ -348,6 +351,7 @@ export default function LeaseMoveInForm({
       externalDepositAmount: depositAlreadyPaid ? Number(externalDepositAmount) : null,
       externalDepositNote: depositAlreadyPaid ? externalDepositNote.trim() || "Payé avant l'enregistrement" : null,
       externalDepositPaidDate: depositAlreadyPaid ? effectiveLeaseStartDate : null,
+      confirmedPhone,
       sendMobileInvite: canInvite
     }).catch(requestFailed);
 
@@ -366,9 +370,16 @@ export default function LeaseMoveInForm({
       created_from_onboarding: fromOnboarding
     });
 
-    router.push(fromOnboarding ? "/onboarding" : `/dashboard/leases/${result.data.id}`);
-    router.refresh();
+    setCreated(result.data);
   }
+
+  if (created) return <section className="hh-card mx-auto max-w-2xl p-6">
+    <h2 className="text-xl font-semibold">Bail activé</h2>
+    <LeaseNotices leaseId={created.id} initial={created.notifications ?? []} />
+    <Link className="hh-btn hh-btn-primary mt-5" href={fromOnboarding ? "/onboarding" : `/dashboard/leases/${created.id}`}>
+      {fromOnboarding ? "Continuer" : "Voir le bail"}
+    </Link>
+  </section>;
 
   const frequencyLabel = paymentFrequency === "monthly"
     ? "Mensuel"
@@ -527,7 +538,7 @@ export default function LeaseMoveInForm({
               <span className="mb-1.5 block">Locataire</span>
               <select
                 value={tenantId}
-                onChange={(event) => setTenantId(event.target.value)}
+                onChange={(event) => { setConfirmedPhone(undefined); setTenantId(event.target.value); }}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
               >
                 <option value="">Sélectionner un locataire</option>
@@ -542,8 +553,9 @@ export default function LeaseMoveInForm({
                 {!selectedTenant.phone ? (
                   <p className="mt-2 text-amber-700">Ajoutez un numéro sur la fiche locataire avant de continuer.</p>
                 ) : (
-                  <p className="mt-2 text-slate-500">À la confirmation, l&apos;invitation WhatsApp partira automatiquement.</p>
+                  <p className="mt-2 text-slate-500">Vérifiez les coordonnées du locataire avant de confirmer.</p>
                 )}
+                <WhatsAppConsent tenant={selectedTenant} value={confirmedPhone} onChange={setConfirmedPhone} />
               </div>
             ) : null}
           </section>
@@ -889,7 +901,7 @@ export default function LeaseMoveInForm({
             <div>
               <h2 className="text-lg font-semibold text-[#010a19]">C&apos;est bon ?</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Le bail sera actif tout de suite. L&apos;invitation WhatsApp part automatiquement si un téléphone est renseigné.
+                Le bail sera actif tout de suite. Le locataire sera averti par les canaux disponibles et autorisés.
               </p>
             </div>
 
@@ -941,9 +953,9 @@ export default function LeaseMoveInForm({
                 </div>
               ) : null}
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Invitation</dt>
+                <dt className="text-slate-500">Confirmation</dt>
                 <dd className="text-right font-medium text-[#010a19]">
-                  {selectedTenant?.phone ? `WhatsApp · ${selectedTenant.phone}` : "Aucun téléphone — invitation à renvoyer plus tard"}
+                  {[selectedTenant?.email, selectedTenant?.whatsappOptIn && (selectedTenant.whatsappNumber || confirmedPhone)].filter(Boolean).join(" · ") || "Aucun canal disponible"}
                 </dd>
               </div>
             </dl>

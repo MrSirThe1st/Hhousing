@@ -1,3 +1,4 @@
+import { tenantInviteUrl } from "../../lib/notifications/tenant-links";
 import {
   Permission,
   parseAcceptTenantInvitationInput,
@@ -12,19 +13,16 @@ import {
 } from "@hhousing/api-contracts";
 import type { AuthRepository, OrganizationPropertyUnitRepository, TenantLeaseRepository } from "@hhousing/data-access";
 import type { Organization } from "@hhousing/domain";
-import { createHash, randomBytes } from "crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
 import { logOperatorAuditEvent } from "../audit-log";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 import { dispatchDualChannelNotification } from "../../lib/notifications/dispatch";
 import { getDefaultNotificationChannels } from "../../lib/notifications/channels";
-import {
-  normalizeWhatsAppPhoneNumber,
-  resolveTenantWhatsAppRecipient
-} from "../../lib/whatsapp/phone";
+import { communicationPhone } from "../../lib/whatsapp/tenant-consent";
 import type { TenantInvitationWhatsAppSender } from "../../lib/whatsapp/tenant-invitation";
 import { isDeliverableTenantEmail } from "./tenant-password-reset";
-import { normalizeTenantPhoneNumber } from "@hhousing/data-access";
+import { createAuditLogRepositoryFromEnv, getSharedPoolFromEnv, normalizeTenantPhoneNumber } from "@hhousing/data-access";
 import type { Tenant } from "@hhousing/domain";
 
 type SupabaseAdminUser = {
@@ -36,7 +34,7 @@ function buildSyntheticTenantEmail(phoneNormalized: string): string {
   return `${phoneNormalized}@phone.tenant.harakaproperty.local`;
 }
 
-function resolveInvitationContactEmail(tenant: Tenant): string | null {
+export function resolveInvitationContactEmail(tenant: Tenant): string | null {
   if (isDeliverableTenantEmail(tenant.email)) {
     return tenant.email.trim();
   }
@@ -45,20 +43,6 @@ function resolveInvitationContactEmail(tenant: Tenant): string | null {
     return buildSyntheticTenantEmail(phoneNormalized);
   }
   return null;
-}
-
-/** Landlord-initiated invite: WhatsApp if opted in, else phone on file. */
-function resolveInvitationWhatsAppRecipient(
-  tenant: Pick<Tenant, "phone" | "whatsappNumber" | "whatsappOptIn">
-): string | null {
-  const optedIn = resolveTenantWhatsAppRecipient(tenant);
-  if (optedIn) {
-    return optedIn;
-  }
-  if (!tenant.phone) {
-    return null;
-  }
-  return normalizeWhatsAppPhoneNumber(tenant.phone);
 }
 
 function hashToken(token: string): string {
@@ -164,6 +148,8 @@ async function upsertSupabaseUser(params: {
 }
 
 export interface CreateTenantInvitationRequest {
+  confirmedPhone?: string;
+  retry?: { invitationId: string; channel: NotificationChannel; attempt: string };
   tenantId: string;
   session: AuthSession | null;
 }
@@ -188,6 +174,61 @@ export interface CreateTenantInvitationDeps {
     organization?: Organization | null;
   }) => Promise<void>;
   sendInvitationWhatsApp?: TenantInvitationWhatsAppSender;
+}
+
+// Keep only the existing invitation hash in storage. Reconstruct the opaque bearer
+// from a server-only secret and random invitation ID for a specific tenant/contact.
+export function reusableToken(tenant: Tenant, email: string, id: string) {
+  const secret = process.env.TENANT_INVITATION_RETRY_SECRET;
+  if (!secret || secret.length < 32) return null;
+  return createHmac("sha256", secret)
+    .update(JSON.stringify([tenant.organizationId, tenant.id, email, id])).digest("hex");
+}
+
+async function claimInvitationRetry(retry: NonNullable<CreateTenantInvitationRequest["retry"]>,
+  tenant: Tenant, email: string, repository: TenantLeaseRepository, base: string, session: AuthSession) {
+  const token = reusableToken(tenant, email, retry.invitationId);
+  if (!token) return null;
+  const preview = await repository.getTenantInvitationPreviewByTokenHash(hashToken(token));
+  if (!preview || preview.tenantId !== tenant.id || preview.organizationId !== tenant.organizationId ||
+      preview.invitationId !== retry.invitationId || preview.tenantEmail !== email) return null;
+  const { rows } = await getSharedPoolFromEnv(process.env).query(
+    `select id from audit_logs where organization_id=$1 and entity_type='tenant_invitation' and entity_id=$2
+       and metadata->'notifications' @> $3::jsonb limit 1`,
+    [tenant.organizationId, retry.invitationId, JSON.stringify([{ channel: retry.channel, status: "failed", attempt: retry.attempt }])]);
+  if (!rows.length) return null;
+  try {
+    await createAuditLogRepositoryFromEnv(process.env).createAuditLog({
+      id: "invite_retry_" + retry.attempt, organizationId: tenant.organizationId,
+      actorMemberId: session.memberships.find(m => m.organizationId === tenant.organizationId)?.id ?? null,
+      actionKey: "operations.tenant_invitation.retry",
+      entityType: "tenant_invitation", entityId: retry.invitationId, metadata: { channel: retry.channel }
+    });
+  } catch { return null; }
+  return {
+    invitation: { id: retry.invitationId, email, tenantId: tenant.id, expiresAtIso: preview.expiresAtIso },
+    activationLink: buildActivationLink(base, token)
+  };
+}
+
+export async function issueTenantLink(repository: TenantLeaseRepository, tenant: Tenant, userId: string,
+  invitationEmail: string, base: string, id: string, token: string) {
+  const tokenHash = hashToken(token);
+  const expiresAtIso = buildExpiryIso(7);
+
+  await repository.revokeActiveTenantInvitations(tenant.id, tenant.organizationId);
+  const invitation = await repository.createTenantInvitation({
+    id,
+    tenantId: tenant.id,
+    organizationId: tenant.organizationId,
+    email: invitationEmail,
+    tokenHash,
+    expiresAtIso,
+    createdByUserId: userId
+  });
+
+  const activationLink = buildActivationLink(base, token);
+  return { invitation, activationLink };
 }
 
 export async function createTenantInvitation(
@@ -229,7 +270,7 @@ export async function createTenantInvitation(
   }
 
   const invitationEmail = resolveInvitationContactEmail(tenant);
-  const whatsappRecipient = resolveInvitationWhatsAppRecipient(tenant);
+  const whatsappRecipient = await communicationPhone(sessionResult.data, tenant, request.confirmedPhone);
   const deliverableEmail = isDeliverableTenantEmail(tenant.email) ? tenant.email.trim() : null;
 
   if (!invitationEmail || (!deliverableEmail && !whatsappRecipient)) {
@@ -238,40 +279,39 @@ export async function createTenantInvitation(
       body: {
         success: false,
         code: "VALIDATION_ERROR",
-        error: "Ajoutez un téléphone ou un e-mail sur la fiche locataire pour envoyer l'invitation"
+        error: "Ajoutez un e-mail ou vérifiez le numéro et le consentement WhatsApp."
       }
     };
   }
 
-  const token = deps.createToken ? deps.createToken() : randomBytes(24).toString("hex");
-  const tokenHash = hashToken(token);
-  const expiresAtIso = buildExpiryIso(7);
-
-  await deps.repository.revokeActiveTenantInvitations(tenant.id, tenant.organizationId);
-  const invitation = await deps.repository.createTenantInvitation({
-    id: deps.createId(),
-    tenantId: tenant.id,
-    organizationId: tenant.organizationId,
-    email: invitationEmail,
-    tokenHash,
-    expiresAtIso,
-    createdByUserId: sessionResult.data.userId
-  });
-
-  const activationLink = buildActivationLink(deps.inviteLinkBaseUrl, token);
-  const appDownloadLink =
-    process.env.TENANT_APP_DOWNLOAD_URL?.trim()
-    || process.env.NEXT_PUBLIC_APP_URL?.trim()
-    || activationLink;
+  const enabled = deps.notificationChannels ?? getDefaultNotificationChannels();
+  const canEmail = enabled.includes("email") && deps.sendInvitationEmail && deliverableEmail;
+  const canWhatsApp = enabled.includes("whatsapp") && deps.sendInvitationWhatsApp && whatsappRecipient;
+  if (!request.retry && !canEmail && !canWhatsApp) {
+    return { status: 400, body: { success: false, code: "VALIDATION_ERROR",
+      error: "Invitation non envoyée. Aucun canal autorisé et configuré pour ce locataire." } };
+  }
   const organization = deps.organizationRepository
     ? await deps.organizationRepository.getOrganizationById(sessionResult.data.organizationId)
     : null;
+  const base = await tenantInviteUrl(organization, deps.inviteLinkBaseUrl);
+  const retry = request.retry;
+  const id = retry?.invitationId ?? deps.createId();
+  const token = deps.createToken?.() ?? reusableToken(tenant, invitationEmail, id);
+  const issued = retry
+    ? await claimInvitationRetry(retry, tenant, invitationEmail, deps.repository, base, sessionResult.data)
+    : await issueTenantLink(deps.repository, tenant, sessionResult.data.userId, invitationEmail, base, id,
+        token ?? randomBytes(24).toString("hex"));
+  if (!issued) {
+    return { status: 409, body: { success: false, code: "VALIDATION_ERROR", error: "Renvoi déjà traité ou invitation expirée." } };
+  }
+  const { invitation, activationLink } = issued;
   const organizationName = organization?.name ?? "Haraka Property";
 
   const dispatchResult = await dispatchDualChannelNotification({
-    channels: deps.notificationChannels ?? getDefaultNotificationChannels(),
+    channels: retry ? [retry.channel] : ["email", "whatsapp"],
     sendEmail:
-      deps.sendInvitationEmail && deliverableEmail
+      enabled.includes("email") && deps.sendInvitationEmail && deliverableEmail
         ? () =>
             deps.sendInvitationEmail!({
               to: deliverableEmail,
@@ -281,7 +321,7 @@ export async function createTenantInvitation(
             })
         : undefined,
     sendWhatsApp:
-      deps.sendInvitationWhatsApp && whatsappRecipient
+      enabled.includes("whatsapp") && deps.sendInvitationWhatsApp && whatsappRecipient
         ? () =>
             deps.sendInvitationWhatsApp!({
               organizationId: tenant.organizationId,
@@ -290,18 +330,19 @@ export async function createTenantInvitation(
               tenantFullName: tenant.fullName,
               organizationName,
               activationLink,
-              appDownloadLink,
               createMessageId: deps.createId
             })
         : undefined
   });
 
-  const notifications: NotificationChannelDeliveryStatus[] = dispatchResult.results;
+  const notifications: NotificationChannelDeliveryStatus[] = dispatchResult.results.map(({ channel, status }) => ({
+    channel, status, ...(status === "failed" && token ? { attempt: randomUUID() } : {})
+  }));
 
   await logOperatorAuditEvent({
     organizationId: sessionResult.data.organizationId,
     actorMemberId: sessionResult.data.memberships.find((membership) => membership.organizationId === sessionResult.data.organizationId)?.id ?? null,
-    actionKey: "operations.tenant_invitation.sent",
+    actionKey: notifications.some(n => n.status === "sent") ? "operations.tenant_invitation.sent" : "operations.tenant_invitation.unsent",
     entityType: "tenant_invitation",
     entityId: invitation.id,
     metadata: {

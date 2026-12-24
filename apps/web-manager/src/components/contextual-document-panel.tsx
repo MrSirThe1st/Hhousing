@@ -76,6 +76,7 @@ export default function ContextualDocumentPanel({
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [showUploadForm, setShowUploadForm] = useState(false);
+  const [signedCopy, setSignedCopy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState<DocumentType>(defaultDocumentType);
   const [busy, setBusy] = useState(false);
@@ -142,6 +143,7 @@ export default function ContextualDocumentPanel({
   }, [refreshSignal, sessionInfo, fetchDocuments]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>): void {
+    setSignedCopy(false);
     setFile(e.target.files?.[0] ?? null);
   }
 
@@ -178,7 +180,8 @@ export default function ContextualDocumentPanel({
       mimeType: file.type || "application/octet-stream",
       documentType,
       attachmentType,
-      attachmentId
+      attachmentId,
+      signedCopy
     }).catch(requestFailed);
 
     if (!result.success) {
@@ -187,6 +190,7 @@ export default function ContextualDocumentPanel({
       return;
     }
 
+    setSignedCopy(false);
     setFile(null);
     setDocumentType(defaultDocumentType);
     setShowUploadForm(false);
@@ -290,6 +294,12 @@ export default function ContextualDocumentPanel({
               <option value="contract">Contrat</option>
             </select>
           </div>
+          {attachmentType === "lease" && documentType === "lease_agreement" && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={signedCopy} onChange={e => setSignedCopy(e.target.checked)} />
+              Bail signé — avertir le locataire dès que le bail est actif
+            </label>
+          )}
           <PendingButton pending={busy}
             type="submit"
             disabled={busy || !file}
