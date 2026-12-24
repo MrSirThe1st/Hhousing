@@ -2,6 +2,12 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-24
+- Type: Frontend (tenant profile Mon Espace invitation)
+- Description: The tenant profile now keeps a permanent « Accès à Mon Espace » section with activation status, last invitation and expiry dates, and email/WhatsApp notification results from `tenant_invitations` and audit history, including lease-activation sends. Email-only and phone-only tenants with an active lease can be invited when a configured channel is available. Manual send and resend reuse a still-valid reconstructable activation link; a new invitation is issued only when the previous one expired or cannot be reused. Targeted retries keep the other channel’s previous result. Provider acceptance remains distinct from confirmed delivery. No invitation was sent during verification. Phase 7 was not started.
+- Impact: `apps/web-manager/src/app/dashboard/tenants/[id]/page.tsx`, `apps/web-manager/src/app/dashboard/tenants/[id]/tenant-detail-client.tsx`, `apps/web-manager/src/components/tenant-mobile-access.tsx`, `apps/web-manager/src/lib/tenant-mobile-access.ts`, `apps/web-manager/src/lib/tenant-mobile-access-load.ts`, `apps/web-manager/src/api/tenants/tenant-invitations.ts`. Existing invite endpoint and retry path reused. No migration.
+- Tests: `pnpm -C apps/web-manager exec vitest run src/api/tenants/tenant-invitations.test.ts src/lib/tenant-mobile-access.test.ts src/lib/notifications/move-in.test.ts` (19 passed). `pnpm -C apps/web-manager typecheck` passed. Read-only browser check on local tenant profiles covered a phone-only tenant and an activated tenant. No notification was sent.
+
 ## 2026-12-21
 - Type: Frontend (mixed-use property creation wizard)
 - Description: Mixed-use buildings on `/dashboard/properties/add` now configure residential and commercial groups separately in step 4. Each group has its own unit count, rent, currency, deposit, surface, and floor. Residential groups keep bedrooms, bathrooms, and equipment; commercial groups omit those fields. Creation writes independent `residential` and `retail` units using the existing Phase 5 use-class model. Floor is stored in the unit number because units have no floor column. Simple-property and residential multi-unit creation still use the shared template. Property creation still does not create invoices or ledger rows. Phase 7 was not started.

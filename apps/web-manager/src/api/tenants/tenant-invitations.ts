@@ -231,6 +231,48 @@ export async function issueTenantLink(repository: TenantLeaseRepository, tenant:
   return { invitation, activationLink };
 }
 
+function invitationExpiryIso(value: string | Date): string {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+// Reuse a still-valid HMAC invitation so a manual resend does not revoke the
+// activation link already delivered during lease activation or a previous send.
+async function reuseActiveTenantLink(tenant: Tenant, invitationEmail: string, base: string) {
+  const { rows } = await getSharedPoolFromEnv(process.env).query<{
+    id: string;
+    email: string;
+    token_hash: string;
+    expires_at: string | Date;
+  }>(
+    `select id, email, token_hash, expires_at
+       from tenant_invitations
+      where organization_id = $1
+        and tenant_id = $2
+        and used_at is null
+        and revoked_at is null
+        and expires_at > now()
+      limit 1`,
+    [tenant.organizationId, tenant.id]
+  );
+  const row = rows[0];
+  if (!row || row.email !== invitationEmail) {
+    return null;
+  }
+  const token = reusableToken(tenant, row.email, row.id);
+  if (!token || hashToken(token) !== row.token_hash) {
+    return null;
+  }
+  return {
+    invitation: {
+      id: row.id,
+      email: row.email,
+      tenantId: tenant.id,
+      expiresAtIso: invitationExpiryIso(row.expires_at)
+    },
+    activationLink: buildActivationLink(base, token)
+  };
+}
+
 export async function createTenantInvitation(
   request: CreateTenantInvitationRequest,
   deps: CreateTenantInvitationDeps
@@ -296,11 +338,12 @@ export async function createTenantInvitation(
     : null;
   const base = await tenantInviteUrl(organization, deps.inviteLinkBaseUrl);
   const retry = request.retry;
-  const id = retry?.invitationId ?? deps.createId();
+  const reused = retry ? null : await reuseActiveTenantLink(tenant, invitationEmail, base);
+  const id = retry?.invitationId ?? reused?.invitation.id ?? deps.createId();
   const token = deps.createToken?.() ?? reusableToken(tenant, invitationEmail, id);
   const issued = retry
     ? await claimInvitationRetry(retry, tenant, invitationEmail, deps.repository, base, sessionResult.data)
-    : await issueTenantLink(deps.repository, tenant, sessionResult.data.userId, invitationEmail, base, id,
+    : reused ?? await issueTenantLink(deps.repository, tenant, sessionResult.data.userId, invitationEmail, base, id,
         token ?? randomBytes(24).toString("hex"));
   if (!issued) {
     return { status: 409, body: { success: false, code: "VALIDATION_ERROR", error: "Renvoi déjà traité ou invitation expirée." } };

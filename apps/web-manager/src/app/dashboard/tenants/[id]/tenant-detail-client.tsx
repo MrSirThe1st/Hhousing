@@ -9,11 +9,10 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { FormEvent, ReactElement } from "react";
-import type { CreateTenantInvitationOutput } from "@hhousing/api-contracts";
 import type { Tenant } from "@hhousing/domain";
-import { patchWithAuth, deleteWithAuth, postWithAuth } from "../../../../lib/api-client";
-import { WhatsAppConsent } from "@/components/whatsapp-consent";
-import { LeaseNotices } from "@/components/lease-notices";
+import { patchWithAuth, deleteWithAuth } from "../../../../lib/api-client";
+import type { TenantMobileAccess } from "../../../../lib/tenant-mobile-access";
+import { TenantMobileAccessSection } from "@/components/tenant-mobile-access";
 import ActionMenu from "../../../../components/action-menu";
 import ActionToast from "../../../../components/action-toast";
 import PhoneInput from "../../../../components/phone-input";
@@ -44,7 +43,7 @@ type TenantFormData = {
 interface TenantDetailClientProps {
   id: string;
   initialTenant: Tenant;
-  canInviteMobile: boolean;
+  mobileAccess: TenantMobileAccess;
 }
 
 type IconProps = {
@@ -115,12 +114,10 @@ function CheckCircleIcon({ className = "h-4 w-4" }: IconProps): ReactElement {
   return <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" /><path d="m7.4 10 1.7 1.7 3.5-3.7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-export default function TenantDetailClient({ id, initialTenant, canInviteMobile }: TenantDetailClientProps): React.ReactElement {
+export default function TenantDetailClient({ id, initialTenant, mobileAccess }: TenantDetailClientProps): React.ReactElement {
   const router = useRouter();
   const [tenant, setTenant] = useState<Tenant>(initialTenant);
   const [error, setError] = useState<string | null>(null);
-  const [confirmedPhone, setConfirmedPhone] = useState<string>();
-  const [invitation, setInvitation] = useState<Pick<CreateTenantInvitationOutput, "notifications" | "invitationId">>();
   const [editMode, setEditMode] = useState(false);
   const [documentModalOpen, setDocumentModalOpen] = useState(false);
   const [documentRefreshSignal, setDocumentRefreshSignal] = useState(0);
@@ -137,7 +134,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
   });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [inviting, setInviting] = useState(false);
 
   const profileFieldsCompleted = [
     Boolean(tenant.fullName.trim()),
@@ -206,23 +202,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
     setSaving(false);
   }
 
-  async function handleInviteMobile(): Promise<void> {
-    setInviting(true);
-    setError(null);
-    setInvitation(undefined);
-
-    const result = await postWithAuth<CreateTenantInvitationOutput>(`/api/tenants/${id}/invite`, { confirmedPhone }).catch(requestFailed);
-
-    if (!result.success) {
-      setError(result.error);
-      setInviting(false);
-      return;
-    }
-
-    setInvitation({ invitationId: result.data.invitationId, notifications: result.data.notifications });
-    setInviting(false);
-  }
-
   async function handleDelete(): Promise<void> {
     if (!confirm("Êtes-vous sûr de vouloir supprimer ce locataire ? Cette action est irréversible.")) {
       return;
@@ -259,7 +238,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         {!editMode ? (
           <div className="px-6 py-5">
-            {invitation && <LeaseNotices initial={invitation.notifications} invitation={{ tenantId: id, invitationId: invitation.invitationId }} />}
             {error ? (
               <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
@@ -290,7 +268,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                       </span>
                       <span className="inline-flex min-w-0 items-start gap-2"><CalendarIcon className="mt-0.5 h-4 w-4 shrink-0" />Ajouté le {createdAtLabel}</span>
                     </div>
-                    {canInviteMobile && <WhatsAppConsent tenant={tenant} value={confirmedPhone} onChange={setConfirmedPhone} />}
                   </div>
                 </div>
               </div>
@@ -298,13 +275,6 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                 <ActionMenu pending={deleting}
                   items={[
                     { icon: "pencil", label: "Modifier le locataire", onSelect: () => setEditMode(true) },
-                    ...(canInviteMobile ? [{
-                      label: inviting ? "Envoi de l'invitation..." : "Inviter l'accès mobile",
-                      onSelect: () => {
-                        void handleInviteMobile();
-                      },
-                      disabled: inviting
-                    }] : []),
                     {
                       icon: "trash-2", label: deleting ? "Suppression..." : "Supprimer le locataire",
                       onSelect: () => {
@@ -317,6 +287,8 @@ export default function TenantDetailClient({ id, initialTenant, canInviteMobile 
                 />
               </div>
             </div>
+
+            <TenantMobileAccessSection tenant={tenant} access={mobileAccess} />
 
             <div className="mt-6 border-t border-slate-200 pt-5">
               <h2 className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500"><LayersIcon className="h-4 w-4" />Résumé</h2>

@@ -2,6 +2,7 @@ import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createTenantLeaseRepo } from "../../../api/shared";
 import { getScopedPortfolioData } from "../../../../lib/operator-scope-portfolio";
+import { loadTenantMobileAccess } from "../../../../lib/tenant-mobile-access-load";
 import { getDashboardOperatorSession } from "../../detail-page-access";
 import TenantDetailClient from "./tenant-detail-client";
 
@@ -34,18 +35,17 @@ export default async function TenantDetailPage({ params }: PageProps): Promise<R
   const scoped = await getScopedPortfolioData(session);
   const organizationLeases = await repository.listLeasesByOrganization(session.organizationId);
   const tenantLeases = organizationLeases.filter((lease) => lease.tenantId === id);
-  const hasActiveLease = tenantLeases.some((lease) => lease.status === "active");
-  const canInviteMobile = Boolean(tenant.email) && !tenant.authUserId && hasActiveLease;
-
   if (!canAccessTenantInCurrentScope(id, scoped.tenantIds, organizationLeases)) {
     return <div className="p-8"><p className="text-gray-600">Locataire introuvable</p><Link href="/dashboard/tenants" className="hh-btn hh-btn-ghost hh-btn-back mt-4"><UiIcon name="arrow-left" /> Retour aux locataires</Link></div>;
   }
+
+  const mobileAccess = await loadTenantMobileAccess(session.organizationId, tenant, tenantLeases);
 
   return (
     <TenantDetailClient
       id={id}
       initialTenant={tenant}
-      canInviteMobile={canInviteMobile}
+      mobileAccess={mobileAccess}
     />
   );
 }
