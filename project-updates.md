@@ -2004,3 +2004,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Clarify labels for provider creation, property assignment, removal, and record deletion. Show assignment confirmation after a successful request.
 - Impact: Copy and feedback in the five provider panels and modals. Existing requests and permissions are unchanged.
 - Tests: Targeted action-label and handler checks, TypeScript, and Git whitespace checks passed.
+
+---
+
+## 2026-12-24
+- Type: Frontend (Artisans et services)
+- Description: Use one confirmation modal for property assignments from Par bien, Catalogue, and Mes artisans. Creating a private provider remains a separate action.
+- Impact: The existing assignment endpoint, property scope, and permissions are unchanged.
+- Tests: TypeScript and 15 isolated Chromium assertions passed with mocked requests, covering confirmation, cancellation, duplicate prevention, failures, and private provider creation.

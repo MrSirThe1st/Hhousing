@@ -203,19 +203,15 @@ export default function PrestatairesParBienPanel({
         </table>
       </div>
 
-      <PrestatairesAssignModal
-        open={assignOpen}
+      {assignOpen && selectedProperty && <PrestatairesAssignModal
         onClose={() => setAssignOpen(false)}
         onAssigned={() => {
           setError(null);
           setMessage("Prestataire affecté au bien.");
         }}
-        propertyId={selectedPropertyId}
-        propertyName={selectedProperty?.name}
-        platformProviders={platformProviders}
-        orgProviders={orgProviders}
-        assignedIds={assignedIds}
-      />
+        target={{ property: selectedProperty, platformProviders, orgProviders }}
+        assignments={assignments}
+      />}
 
     </div>
   );

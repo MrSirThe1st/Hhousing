@@ -1,11 +1,11 @@
 "use client";
 
-import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
+import PrestatairesAssignModal from "./prestataires-assign-modal";
 import CreateSuccessBanner from "./create-success-banner";
 import {
   assignedIdsForProperty,
@@ -37,8 +37,6 @@ export default function PrestatairesCataloguePanel({
       ? initialPropertyId
       : ""
   );
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [choosingFor, setChoosingFor] = useState<string | null>(null);
 
@@ -59,41 +57,7 @@ export default function PrestatairesCataloguePanel({
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
-  async function assign(providerId: string, targetPropertyId: string): Promise<void> {
-    setPendingId(providerId);
-    setError(null);
-    setMessage(null);
-    try {
-      const response = await fetch("/api/prestataires/assign", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ propertyId: targetPropertyId, serviceProviderId: providerId })
-      });
-      const result = (await response.json()) as { success?: boolean; error?: string };
-      if (!response.ok || !result.success) {
-        setError(result.error ?? "Affectation impossible");
-        return;
-      }
-      setMessage("Prestataire affecté au bien.");
-      setChoosingFor(null);
-      if (!propertyId) {
-        syncPropertyId(targetPropertyId);
-      }
-      router.refresh();
-    } catch {
-      setError("Erreur réseau");
-    } finally {
-      setPendingId(null);
-    }
-  }
-
-  function onAddClick(providerId: string): void {
-    if (propertyId) {
-      void assign(providerId, propertyId);
-      return;
-    }
-    setChoosingFor(providerId);
-  }
+  const selectedProvider = platformProviders.find((provider) => provider.id === choosingFor);
 
   return (
     <div className="space-y-4">
@@ -118,47 +82,7 @@ export default function PrestatairesCataloguePanel({
         </label>
       </div>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
       {message ? <CreateSuccessBanner message={message} /> : null}
-
-      {choosingFor ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="font-medium">Affecter à un bien</p>
-          <p className="mt-1 text-amber-800/80 dark:text-amber-200/80">
-            Sélectionnez le bien auquel affecter ce prestataire.
-          </p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
-              className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 dark:border-amber-700 dark:bg-[#0d1526]"
-              defaultValue=""
-              onChange={(event) => {
-                const next = event.target.value;
-                if (next) {
-                  void assign(choosingFor, next);
-                }
-              }}
-            >
-              <option value="">Sélectionner…</option>
-              {properties.map((property) => (
-                <option key={property.id} value={property.id}>
-                  {property.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setChoosingFor(null)}
-              className="text-sm font-medium text-amber-900 underline hover:no-underline dark:text-amber-100"
-            >
-              Annuler
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       <div className="hh-table-frame overflow-x-auto">
         <table className="hh-table">
@@ -189,17 +113,16 @@ export default function PrestatairesCataloguePanel({
                     <td className="px-4 py-3">{provider.categoryName}</td>
                     <td className="px-4 py-3">{provider.phone}</td>
                     <td className="px-4 py-3 text-right">
-                      {!writable ? null : already ? (
-                        <span className="text-xs text-slate-400">Déjà affecté</span>
-                      ) : (
-                        <PendingButton pending={pendingId === provider.id}
+                      {already && <span className="mr-2 text-xs text-slate-400">Déjà affecté</span>}
+                      {!writable ? null : (
+                        <button
                           type="button"
-                          disabled={pendingId === provider.id || properties.length === 0}
-                          onClick={() => onAddClick(provider.id)}
+                          disabled={properties.length === 0}
+                          onClick={() => setChoosingFor(provider.id)}
                           className="hh-btn hh-btn-ghost hh-btn-sm"
                         >
                           <UiIcon name="plus" /> Affecter à un bien
-                        </PendingButton>
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -210,6 +133,17 @@ export default function PrestatairesCataloguePanel({
         </table>
       </div>
 
+      {selectedProvider && (
+        <PrestatairesAssignModal
+          target={{ provider: selectedProvider, properties, initialPropertyId: propertyId }}
+          assignments={assignments}
+          onClose={() => setChoosingFor(null)}
+          onAssigned={(targetPropertyId) => {
+            setMessage("Prestataire affecté au bien.");
+            if (!propertyId) syncPropertyId(targetPropertyId);
+          }}
+        />
+      )}
     </div>
   );
 }

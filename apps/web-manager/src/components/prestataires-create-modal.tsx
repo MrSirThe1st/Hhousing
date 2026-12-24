@@ -12,17 +12,12 @@ interface PrestatairesCreateModalProps {
   open: boolean;
   onClose: () => void;
   categories: ServiceProviderCategory[];
-  /** When set, success banner offers assign shortcut to this property. */
-  propertyId?: string | null;
-  onCreatedAndAssign?: (providerId: string) => void;
 }
 
 export default function PrestatairesCreateModal({
   open,
   onClose,
-  categories,
-  propertyId,
-  onCreatedAndAssign
+  categories
 }: PrestatairesCreateModalProps): React.ReactElement | null {
   const router = useRouter();
   const [city, setCity] = useState("");
@@ -30,7 +25,6 @@ export default function PrestatairesCreateModal({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [createdId, setCreatedId] = useState<string | null>(null);
 
   if (!open) {
     return null;
@@ -44,7 +38,6 @@ export default function PrestatairesCreateModal({
   function handleClose(): void {
     setError(null);
     setMessage(null);
-    setCreatedId(null);
     resetForm();
     onClose();
   }
@@ -66,7 +59,6 @@ export default function PrestatairesCreateModal({
     setPending(true);
     setError(null);
     setMessage(null);
-    setCreatedId(null);
 
     try {
       const response = await fetch("/api/prestataires", {
@@ -84,7 +76,6 @@ export default function PrestatairesCreateModal({
         return;
       }
 
-      setCreatedId(result.data.id);
       setMessage(`Prestataire « ${result.data.name} » créé.`);
       resetForm();
       router.refresh();
@@ -122,36 +113,7 @@ export default function PrestatairesCreateModal({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {message ? (
-            <div className="mb-4 space-y-2">
-              <CreateSuccessBanner message={message} />
-              {createdId ? (
-                <p className="text-sm">
-                  {onCreatedAndAssign ? (
-                    <button
-                      type="button"
-                      className="hh-btn hh-btn-ghost hh-btn-sm"
-                      onClick={() => {
-                        onCreatedAndAssign(createdId);
-                        handleClose();
-                      }}
-                    >
-                      <UiIcon name="plus" /> Affecter à un bien
-                    </button>
-                  ) : (
-                    <a
-                      href={`/dashboard/prestataires${
-                        propertyId ? `?propertyId=${encodeURIComponent(propertyId)}` : ""
-                      }`}
-                      className="font-medium text-green-800 underline hover:no-underline"
-                    >
-                      Aller à Par bien
-                    </a>
-                  )}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          {message && <div className="mb-4"><CreateSuccessBanner message={message} /></div>}
 
           {error ? (
             <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

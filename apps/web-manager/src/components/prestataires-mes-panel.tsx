@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ServiceProviderCategory, ServiceProviderWithCategory } from "@hhousing/api-contracts";
 import PrestatairesCreateModal from "./prestataires-create-modal";
 import PrestatairesTrustBadge from "./prestataires-trust-badge";
+import PrestatairesAssignModal from "./prestataires-assign-modal";
 import CreateSuccessBanner from "./create-success-banner";
 import {
   assignedIdsForProperty,
@@ -63,41 +64,7 @@ export default function PrestatairesMesPanel({
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
-  async function assign(providerId: string, targetPropertyId: string): Promise<void> {
-    setPending(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const response = await fetch("/api/prestataires/assign", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ propertyId: targetPropertyId, serviceProviderId: providerId })
-      });
-      const result = (await response.json()) as { success?: boolean; error?: string };
-      if (!response.ok || !result.success) {
-        setError(result.error ?? "Affectation impossible");
-        return;
-      }
-      setMessage("Prestataire affecté au bien.");
-      setChoosingFor(null);
-      if (!propertyId) {
-        syncPropertyId(targetPropertyId);
-      }
-      router.refresh();
-    } catch {
-      setError("Erreur réseau");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function onAffecter(providerId: string): void {
-    if (propertyId) {
-      void assign(providerId, propertyId);
-      return;
-    }
-    setChoosingFor(providerId);
-  }
+  const selectedProvider = orgProviders.find((provider) => provider.id === choosingFor);
 
   async function onDelete(providerId: string): Promise<void> {
     if (!confirm("Supprimer le prestataire ?")) {
@@ -158,38 +125,6 @@ export default function PrestatairesMesPanel({
       ) : null}
       {message ? <CreateSuccessBanner message={message} /> : null}
 
-      {choosingFor ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="font-medium">Affecter à un bien</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
-              className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 dark:border-amber-700 dark:bg-[#0d1526]"
-              defaultValue=""
-              onChange={(event) => {
-                const next = event.target.value;
-                if (next) {
-                  void assign(choosingFor, next);
-                }
-              }}
-            >
-              <option value="">Sélectionner…</option>
-              {properties.map((property) => (
-                <option key={property.id} value={property.id}>
-                  {property.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setChoosingFor(null)}
-              className="text-sm font-medium underline hover:no-underline"
-            >
-              Annuler
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       <div className="hh-table-frame overflow-x-auto">
         <table className="hh-table">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
@@ -228,19 +163,16 @@ export default function PrestatairesMesPanel({
                     <td className="px-4 py-3">{provider.categoryName}</td>
                     <td className="px-4 py-3">{provider.phone}</td>
                     <td className="px-4 py-3 text-right space-x-3">
+                      {already && <span className="text-xs text-slate-400">Déjà affecté</span>}
                       {writable ? (
-                        already ? (
-                          <span className="text-xs text-slate-400">Déjà affecté</span>
-                        ) : (
-                          <PendingButton pending={pending} shared
-                            type="button"
-                            disabled={pending || properties.length === 0}
-                            onClick={() => onAffecter(provider.id)}
-                            className="text-xs font-medium text-[#0063fe] hover:underline disabled:opacity-60"
-                          >
-                            Affecter à un bien
-                          </PendingButton>
-                        )
+                        <button
+                          type="button"
+                          disabled={pending || properties.length === 0}
+                          onClick={() => setChoosingFor(provider.id)}
+                          className="text-xs font-medium text-[#0063fe] hover:underline disabled:opacity-60"
+                        >
+                          Affecter à un bien
+                        </button>
                       ) : null}
                       {writable ? (
                         <PendingButton pending={pending} shared
@@ -264,13 +196,20 @@ export default function PrestatairesMesPanel({
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         categories={categories}
-        propertyId={propertyId || null}
-        onCreatedAndAssign={(providerId) => {
-          setCreateOpen(false);
-          onAffecter(providerId);
-        }}
       />
 
+      {selectedProvider && (
+        <PrestatairesAssignModal
+          target={{ provider: selectedProvider, properties, initialPropertyId: propertyId }}
+          assignments={assignments}
+          onClose={() => setChoosingFor(null)}
+          onAssigned={(targetPropertyId) => {
+            setError(null);
+            setMessage("Prestataire affecté au bien.");
+            if (!propertyId) syncPropertyId(targetPropertyId);
+          }}
+        />
+      )}
     </div>
   );
 }
