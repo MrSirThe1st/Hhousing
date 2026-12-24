@@ -140,7 +140,7 @@ function SignupPageContent(): React.ReactElement {
   if (!brand.allowsPublicRegistration && inviteSignupCandidate && inviteValidated === null) {
     return (
       <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-10">
-        <UniversalLoadingState minHeightClassName="min-h-48" />
+        <UniversalLoadingState scope="viewport" />
       </main>
     );
   }

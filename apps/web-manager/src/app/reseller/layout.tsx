@@ -26,7 +26,7 @@ export default async function ResellerLayout({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 dark:bg-[#0a1120]">
+    <div className="flex min-h-dvh flex-col bg-gray-50 dark:bg-[#0a1120]">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0d1526]">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 md:px-6">
           <div className="min-w-0">
@@ -67,7 +67,7 @@ export default async function ResellerLayout({
           </nav>
         </div>
       </header>
-      <main className="hh-fields workspace-page flex-1">{children}</main>
+      <main className="hh-fields workspace-page hh-workspace-content flex-1">{children}</main>
     </div>
   );
 }

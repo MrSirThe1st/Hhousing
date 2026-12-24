@@ -15,10 +15,10 @@ export default async function OwnerPortalDashboardLayout({
   }
 
   return (
-    <div className="flex h-screen w-full max-w-full flex-col overflow-hidden bg-gray-50 md:flex-row dark:bg-[#0a1120]">
+    <div className="flex h-dvh w-full max-w-full flex-col overflow-hidden bg-gray-50 md:flex-row dark:bg-[#0a1120]">
       <OwnerPortalSidebar />
 
-      <main className="hh-fields min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto pb-24 md:pb-0">
+      <main className="hh-fields hh-workspace-scroll min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto pb-24 md:pb-0">
         <div className="sticky top-0 z-10 flex h-14 items-center border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-[#0d1526]">
           <div className="flex w-full items-center justify-between gap-4">
             <div className="min-w-0">
@@ -34,7 +34,7 @@ export default async function OwnerPortalDashboardLayout({
           </div>
         </div>
 
-        <div className="workspace-page">{children}</div>
+        <div className="workspace-page hh-workspace-content">{children}</div>
       </main>
 
       <OwnerPortalMobileNav />

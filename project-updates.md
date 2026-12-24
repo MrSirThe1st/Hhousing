@@ -2028,3 +2028,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Standardize native selects, searchable record pickers, existing attachment multi-selection and explicit rental-unit confirmation.
 - Impact: Scoped data, native form values and existing pagination are preserved. Selection conventions are documented in docs/context/web-ui-consistency.md.
 - Tests: Seven targeted tests, 14 isolated Chromium checks, web TypeScript and Git whitespace checks passed.
+
+---
+
+## 2026-12-24
+- Type: Web UI
+- Description: Center shared animated loaders in the viewport, shell content area or local section according to their scope.
+- Impact: Inline and button placement, animation assets, skeletons and maintenance mode are unchanged.
+- Tests: TypeScript and 29 positioning assertions per viewport passed in isolated Chromium desktop and 390-pixel layouts. Admin and owner screenshots reviewed.

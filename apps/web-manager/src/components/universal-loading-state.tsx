@@ -7,6 +7,7 @@ type UniversalLoadingStateProps = {
   minHeightClassName?: string;
   className?: string;
   size?: "default" | "compact" | "button";
+  scope?: "viewport" | "page" | "section" | "inline";
 };
 
 function ButtonSpinner(): ReactElement {
@@ -33,9 +34,10 @@ const squares = [
 ];
 
 export default function UniversalLoadingState({
-  minHeightClassName = "min-h-[50vh]",
+  minHeightClassName = "",
   className = "",
-  size = "default"
+  size = "default",
+  scope = "section"
 }: UniversalLoadingStateProps): ReactElement {
   const brand = useOptionalBrand();
   const dimension = size === "compact" ? 24 : 40;
@@ -52,7 +54,7 @@ export default function UniversalLoadingState({
   }
 
   return (
-    <div className={`flex items-center justify-center ${size === "compact" ? "hh-compact-wait" : ""} ${minHeightClassName} ${className}`.trim()} role="status" aria-live="polite">
+    <div className={`hh-loader hh-loader--${scope} ${size === "compact" ? "hh-compact-wait" : ""} ${minHeightClassName} ${className}`.trim()} role="status" aria-live="polite">
       <svg aria-hidden="true" width={dimension} height={dimension} viewBox="0 0 40 40"
         fill="currentColor" className="shrink-0 text-primary"
         style={{ color: brand && !brand.isHarakaDirect ? brand.primaryColor : undefined }}>

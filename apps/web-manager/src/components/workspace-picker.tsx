@@ -67,9 +67,7 @@ export default function WorkspacePicker({
         </button>
       ))}
       {pending || switching ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#010a19]/35 backdrop-blur-[1px]">
-          <UniversalLoadingState minHeightClassName="min-h-0" className="h-full w-full" />
-        </div>
+        <UniversalLoadingState scope="viewport" className="z-50 bg-[#010a19]/35 backdrop-blur-[1px]" />
       ) : null}
     </div>
   );

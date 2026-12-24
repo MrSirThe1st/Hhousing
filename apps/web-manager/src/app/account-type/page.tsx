@@ -57,7 +57,7 @@ function AccountTypePageContent(): React.ReactElement {
   if (isInvitationActivationPath(nextPath)) {
     return (
       <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-12">
-        <UniversalLoadingState minHeightClassName="min-h-48" />
+        <UniversalLoadingState scope="viewport" />
       </main>
     );
   }
@@ -231,7 +231,7 @@ export default function AccountTypePage(): React.ReactElement {
     <Suspense
       fallback={
         <main className="relative flex min-h-dvh items-center justify-center bg-white px-4 py-8 sm:py-12">
-          <UniversalLoadingState minHeightClassName="min-h-48" />
+          <UniversalLoadingState scope="viewport" />
         </main>
       }
     >

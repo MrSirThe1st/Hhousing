@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import "./form-controls.css";
 import "./actions.css";
+import "./loading-layout.css";
 import "./presentation.css";
 import { AuthProvider } from "../contexts/auth-context";
 import { BookDemoProvider } from "../contexts/book-demo-context";

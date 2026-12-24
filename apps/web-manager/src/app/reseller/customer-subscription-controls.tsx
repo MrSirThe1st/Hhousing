@@ -78,7 +78,7 @@ export function ResellerCustomerSubscriptionControls({
           </option>
         ))}
       </StandardSelect>
-      {pending && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute inset-y-0 right-7" />}
+      {pending && <UniversalLoadingState size="compact" scope="inline" className="absolute inset-y-0 right-7" />}
       {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}
     </div>
   );

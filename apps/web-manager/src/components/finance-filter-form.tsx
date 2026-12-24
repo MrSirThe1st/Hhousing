@@ -195,7 +195,7 @@ export default function FinanceFilterForm({
           >
             Réinitialiser
           </PendingButton>
-          {isPending && !resetting && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute right-0 top-0 pointer-events-none" />}
+          {isPending && !resetting && <UniversalLoadingState size="compact" scope="inline" className="absolute right-0 top-0 pointer-events-none" />}
         </div>
       </div>
     </>

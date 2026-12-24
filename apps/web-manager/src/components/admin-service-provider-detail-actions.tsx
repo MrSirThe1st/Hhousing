@@ -96,7 +96,7 @@ export default function AdminServiceProviderDetailActions({
       ) : null}
 
       <section className="hh-card relative">
-        {switchPending && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute right-4 top-4" />}
+        {switchPending && <UniversalLoadingState size="compact" scope="inline" className="absolute right-4 top-4" />}
         <h3 className="text-base font-semibold text-[#010a19] dark:text-white">Statut</h3>
         <div className="mt-4 space-y-4">
           <label className="flex items-center justify-between gap-3 text-sm">

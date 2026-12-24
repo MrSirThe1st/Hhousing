@@ -1,0 +1,36 @@
+.hh-loader {
+  display: grid;
+  place-items: center;
+}
+
+.hh-loader--viewport {
+  position: fixed;
+  inset: 0;
+}
+
+.hh-loader--section {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.hh-loader--inline {
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+/* Only use the fill layout for a page animation. Skeletons and loaded pages
+   keep their existing flow, and sticky headers stay in the same scroll region. */
+.hh-workspace-scroll:has(> .hh-workspace-content > .hh-loader--page),
+.hh-workspace-content:has(> .hh-loader--page) {
+  display: flex;
+  flex-direction: column;
+}
+
+.hh-workspace-scroll:has(> .hh-workspace-content > .hh-loader--page) > :not(.hh-workspace-content) {
+  flex-shrink: 0;
+}
+
+.hh-workspace-scroll > .hh-workspace-content:has(> .hh-loader--page),
+.hh-workspace-content > .hh-loader--page {
+  flex: 1 0 auto;
+}
