@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+
 import UiIcon from "@/components/ui-icon";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -67,18 +69,17 @@ export default function PrestatairesCataloguePanel({
         </p>
         <label className="block text-sm sm:min-w-55">
           <span className="mb-1 block text-slate-600 dark:text-slate-300">Bien cible</span>
-          <select
+          <SearchableSelect
+            label="Bien cible"
             value={propertyId}
-            onChange={(event) => syncPropertyId(event.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
-          >
-            <option value="">Choisir un bien…</option>
-            {properties.map((property) => (
-              <option key={property.id} value={property.id}>
-                {property.name}
-              </option>
-            ))}
-          </select>
+            className="w-full"
+            placeholder={"Choisir un bien…"}
+            onChange={(choice) => syncPropertyId(choice)}
+            options={[
+              { value: "", label: "Choisir un bien…" },
+              ...properties.map((property) => ({ value: property.id, label: property.name }))
+            ]}
+          />
         </label>
       </div>
 

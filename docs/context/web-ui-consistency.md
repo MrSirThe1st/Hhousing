@@ -82,10 +82,18 @@ Already aligned examples: expense create, document upload panels, admin prestata
 
 ## Form controls
 
-- Workspace shells use `.hh-fields` and `app/form-controls.css`. Use native input types, selects and textareas with layout classes only. Single selects reserve space for the Lucide chevron. Use `type="search"` for the shared search icon and native clear action.
+- Workspace shells use `.hh-fields` and `app/form-controls.css`. Use native input types and textareas with layout classes only. Shared select controls reserve space for the Lucide chevron. Use `type="search"` for the shared search icon and native clear action.
 - Keep a visible French label, connected by nesting or `htmlFor`. Mark optional fields with “(facultatif)” or its grammatical equivalent. Link `.hh-hint` and `.hh-error` via `aria-describedby`, mark invalid fields with `aria-invalid`, and announce form errors with `role="alert"`.
 - Reuse `CitySelect`, `ProvinceSelect`, `PhoneInput` and existing filter constants. Use `DateInput` for calendar dates. Operators enter JJ/MM/AAAA, while handlers and named form fields receive YYYY-MM-DD. Keep month-only and local date-time inputs native.
 - Use `FileUpload` with the existing file state, accept restrictions and change handler. Enable `preview` for images without a separate preview. Use `externalGallery` only when the parent already manages previews and removal. Keep validation and storage in the existing handlers.
+
+## Selection controls
+
+- Use `StandardSelect` for currencies, statuses, payment frequencies and other short lists. It keeps native mobile and keyboard behaviour, named form values, and validation.
+- Use `SearchableSelect` for long record lists. Supply a French label, a stable record ID, the primary label and secondary information where names can collide. Use `SearchableMultiSelect` only where the existing workflow accepts multiple records. Keep bulk selection limited to the visible results if the previous workflow did so.
+- Use `SelectionModal` when users need to compare records before choosing. Keep the draft selection and filters separate from the form value. In the move-in wizard, show the chosen property's units with availability, rent and floor when known. Commit the draft only upon confirmation.
+- Search ignores case and accents. Keep focus and keyboard navigation available, distinguish loading from no results, and preserve selected records when filters change. Keep user-editable inputs and business validation in the parent form.
+- For scoped data already loaded by the page, filter the available options in the browser. Keep existing server-side search and pagination for large directories. Use the same scoped endpoint if a future picker needs remote results. Keep native calendar selectors and in-table selection where the table itself provides the context for the action.
 
 ## Language and copy
 

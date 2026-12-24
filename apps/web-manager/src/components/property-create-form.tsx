@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import FileUpload from "./file-upload";
@@ -556,13 +559,13 @@ export default function PropertyCreateForm({
               </div>
               <label className="block">
                 <PropertyFieldLabel icon="globe" label="Pays" />
-                <select
+                <StandardSelect
                   value={propertyForm.countryCode}
                   onChange={(event) => setPropertyForm((prev) => ({ ...prev, countryCode: event.target.value }))}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm bg-white outline-none focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
                 >
                   <option value="CD">RD Congo</option>
-                </select>
+                </StandardSelect>
               </label>
               <label className="block sm:col-span-2">
                 <PropertyFieldLabel icon="calendar" label="Année de construction (facultative)" />
@@ -617,19 +620,17 @@ export default function PropertyCreateForm({
             </div>
             <label className="block">
               <PropertyFieldLabel icon="user-round" label="Propriétaire" />
-              <select
+              <SearchableSelect
+                label="Propriétaire"
                 value={propertyForm.clientId}
-                onChange={(event) => setPropertyForm((prev) => ({ ...prev, clientId: event.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-              >
-                <option value="">Sélectionner un propriétaire</option>
-                {initialOwners.map((owner) => (
-                  <option key={owner.id} value={owner.id}>
-                    {owner.name}
-                    {owner.ownerType === "organization" ? " · votre organisation" : " · client"}
-                  </option>
-                ))}
-              </select>
+                className="w-full"
+                placeholder={"Sélectionner un propriétaire"}
+                onChange={(choice) => setPropertyForm((prev) => ({ ...prev, clientId: choice }))}
+                options={[
+                  { value: "", label: "Sélectionner un propriétaire" },
+                  ...initialOwners.map((owner) => ({ value: owner.id, label: owner.name, description: owner.ownerType === "organization" ? "Votre organisation" : "Client" }))
+                ]}
+              />
             </label>
             {initialOwners.length === 0 ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">

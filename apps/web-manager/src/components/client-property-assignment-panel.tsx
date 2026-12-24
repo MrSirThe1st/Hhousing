@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
@@ -62,19 +64,18 @@ export default function ClientPropertyAssignmentPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <SearchableSelect
+            label="Bien géré"
             value={selectedPropertyId}
-            onChange={(event) => setSelectedPropertyId(event.target.value)}
-            className="min-w-70 rounded-lg border border-gray-300 px-3 py-2 text-sm"
             disabled={assignableProperties.length === 0 || busy}
-          >
-            <option value="">Sélectionner un bien géré</option>
-            {assignableProperties.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} - {item.city} ({item.unitCount} unité(s))
-              </option>
-            ))}
-          </select>
+            className="min-w-70"
+            placeholder={"Sélectionner un bien géré"}
+            onChange={(choice) => setSelectedPropertyId(choice)}
+            options={[
+              { value: "", label: "Sélectionner un bien géré" },
+              ...assignableProperties.map((item) => ({ value: item.id, label: item.name, description: `${item.city} · ${item.unitCount} logement(s)` }))
+            ]}
+          />
           <PendingButton pending={busy}
             type="button"
             onClick={() => { void handleAssign(); }}

@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import EmptyState from "@/components/empty-state";
@@ -488,7 +491,7 @@ export default function DocumentsWorkspacePanel({
 
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Type de document</span>
-                <select
+                <StandardSelect
                   value={documentForm.documentType}
                   onChange={(event) => setDocumentForm((previous) => ({ ...previous, documentType: event.target.value as DocumentType }))}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -496,7 +499,7 @@ export default function DocumentsWorkspacePanel({
                   {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
-                </select>
+                </StandardSelect>
               </label>
 
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
@@ -640,11 +643,11 @@ export default function DocumentsWorkspacePanel({
             </label>
             <label className="block text-sm font-medium text-gray-700">
               <span className="mb-1.5 block">Scénario</span>
-              <select value={templateForm.scenario} onChange={(event) => setTemplateForm((previous) => ({ ...previous, scenario: event.target.value as EmailTemplateScenario }))} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+              <StandardSelect value={templateForm.scenario} onChange={(event) => setTemplateForm((previous) => ({ ...previous, scenario: event.target.value as EmailTemplateScenario }))} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
                 {Object.entries(SCENARIO_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
-              </select>
+              </StandardSelect>
             </label>
             <label className="block text-sm font-medium text-gray-700">
               <span className="mb-1.5 block">Sujet</span>
@@ -681,38 +684,57 @@ export default function DocumentsWorkspacePanel({
               </div>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Template</span>
-                <select value={selectedTemplateId} onChange={(event) => setSelectedTemplateId(event.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                  {templates.map((template) => (
-                    <option key={template.id} value={template.id}>{template.name} · {template.source === "builtin" ? "Standard" : "Personnalisé"}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="Modèle"
+                  value={selectedTemplateId}
+                  className="w-full"
+                  onChange={(choice) => setSelectedTemplateId(choice)}
+                  options={[
+                    ...templates.map((template) => ({ value: template.id, label: template.name, description: template.source === "builtin" ? "Standard" : "Personnalisé" }))
+                  ]}
+                />
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Propriété</span>
-                <select value={selectedPropertyId} onChange={(event) => setSelectedPropertyId(event.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                  <option value="">Aucune</option>
-                  {properties.map((propertyItem) => (
-                    <option key={propertyItem.property.id} value={propertyItem.property.id}>{propertyItem.property.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="Bien"
+                  value={selectedPropertyId}
+                  className="w-full"
+                  placeholder={"Aucune"}
+                  onChange={(choice) => setSelectedPropertyId(choice)}
+                  options={[
+                    { value: "", label: "Aucune" },
+                    ...properties.map((propertyItem) => ({ value: propertyItem.property.id, label: propertyItem.property.name }))
+                  ]}
+                />
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Bail</span>
-                <select value={selectedLeaseId} onChange={(event) => setSelectedLeaseId(event.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                  <option value="">Aucun</option>
-                  {leases.map((lease) => (
-                    <option key={lease.id} value={lease.id}>{lease.tenantFullName} · {lease.startDate}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="Contrat de bail"
+                  value={selectedLeaseId}
+                  className="w-full"
+                  placeholder={"Aucun"}
+                  onChange={(choice) => setSelectedLeaseId(choice)}
+                  options={[
+                    { value: "", label: "Aucun" },
+                    ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName, description: lease.startDate }))
+                  ]}
+                />
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Locataire</span>
-                <select value={selectedTenantId} onChange={(event) => setSelectedTenantId(event.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                  <option value="">Aucun</option>
-                  {tenants.map((tenant) => (
-                    <option key={tenant.id} value={tenant.id}>{tenant.fullName}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  label="Locataire"
+                  value={selectedTenantId}
+                  className="w-full"
+                  placeholder={"Aucun"}
+                  onChange={(choice) => setSelectedTenantId(choice)}
+                  options={[
+                    { value: "", label: "Aucun" },
+                    ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.fullName, description: [tenant.email, tenant.phone].filter(Boolean).join(" · ") }))
+                  ]}
+                />
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Adresse email destinataire</span>

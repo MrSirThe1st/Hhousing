@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -98,7 +100,7 @@ export default function MaintenanceDetailPanel({
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="maintenance-status">
                 Statut
               </label>
-              <select
+              <StandardSelect
                 id="maintenance-status"
                 value={status}
                 onChange={(event) => { setStatus(event.target.value as MaintenanceStatus); }}
@@ -107,7 +109,7 @@ export default function MaintenanceDetailPanel({
                 {(Object.keys(MAINTENANCE_STATUS_LABELS) as MaintenanceStatus[]).map((value) => (
                   <option key={value} value={value}>{MAINTENANCE_STATUS_LABELS[value]}</option>
                 ))}
-              </select>
+              </StandardSelect>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="maintenance-assignee">

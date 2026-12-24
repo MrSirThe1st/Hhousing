@@ -1,3 +1,4 @@
+import { StandardSelect } from "@/components/standard-select";
 import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createPlatformAdminRepositoryFromEnv } from "@hhousing/data-access";
@@ -35,7 +36,7 @@ export default async function AdminAuditPage({
       </div>
 
       <form className="flex flex-col gap-3 sm:flex-row" method="get">
-        <select
+        <StandardSelect
           name="entityType"
           defaultValue={params.entityType ?? ""}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -44,8 +45,8 @@ export default async function AdminAuditPage({
           <option value="user">Utilisateur</option>
           <option value="organization">Organisation</option>
           <option value="platform_admin">Admin plateforme</option>
-        </select>
-        <select
+        </StandardSelect>
+        <StandardSelect
           name="actionKey"
           defaultValue={params.actionKey ?? ""}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -57,7 +58,7 @@ export default async function AdminAuditPage({
           <option value="organization.activate">Organisation réactivée</option>
           <option value="platform_admin.grant">Admin accordé</option>
           <option value="platform_admin.revoke">Admin révoqué</option>
-        </select>
+        </StandardSelect>
         <button
           type="submit"
           className="hh-btn hh-btn-primary hh-btn-admin"

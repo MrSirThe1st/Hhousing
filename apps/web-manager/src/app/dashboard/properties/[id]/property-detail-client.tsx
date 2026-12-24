@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -232,7 +235,7 @@ export default function PropertyDetailClient({
             )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Usage du bien</label>
-              <select
+              <StandardSelect
                 value={formData.useClass}
                 onChange={(e) =>
                   setFormData((prev) => ({
@@ -247,7 +250,7 @@ export default function PropertyDetailClient({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </StandardSelect>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Nom de la propriété</label>
@@ -280,7 +283,7 @@ export default function PropertyDetailClient({
             {showManagedPropertyMode ? (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Contexte de gestion</label>
-              <select
+              <StandardSelect
                 value={formData.managementContext}
                 onChange={(e) => {
                   const nextManagementContext = e.target.value as "owned" | "managed";
@@ -294,24 +297,23 @@ export default function PropertyDetailClient({
               >
                 <option value="owned">Mon parc</option>
                 <option value="managed">Parc gere</option>
-              </select>
+              </StandardSelect>
             </div>
             ) : null}
             {showManagedPropertyMode && formData.managementContext === "managed" ? (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Client / proprietaire</label>
-                <select
+                <SearchableSelect
+                  label="Propriétaire"
                   value={formData.clientId}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, clientId: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"
-                >
-                  <option value="">Aucun client lie</option>
-                  {ownerClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
+                  className="w-full"
+                  placeholder={"Aucun client lie"}
+                  onChange={(choice) => setFormData((prev) => ({ ...prev, clientId: choice }))}
+                  options={[
+                    { value: "", label: "Aucun client lie" },
+                    ...ownerClients.map((client) => ({ value: client.id, label: client.name }))
+                  ]}
+                />
               </div>
             ) : null}
 

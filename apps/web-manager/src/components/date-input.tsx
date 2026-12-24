@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { frenchDate } from "@/lib/display-date";
 import { useEffect, useId, useRef, useState, type ComponentPropsWithoutRef } from "react";
 
@@ -119,12 +121,12 @@ export default function DateInput({ value, defaultValue, className, name, onChan
         {cursor && <>
           <span className="mb-3 flex items-center gap-2">
             <button type="button" aria-label="Mois précédent" title="Mois précédent" className="p-2" onClick={() => setCursor(new Date(year, month - 1, 1))}>‹</button>
-            <select aria-label="Mois" value={month} className="flex-1" onChange={e => setCursor(new Date(year, Number(e.target.value), 1))}>
+            <StandardSelect aria-label="Mois" value={month} className="flex-1" onChange={e => setCursor(new Date(year, Number(e.target.value), 1))}>
               {months.map((name, index) => <option key={name} value={index}>{name}</option>)}
-            </select>
-            <select aria-label="Année" value={year} onChange={e => setCursor(new Date(Number(e.target.value), month, 1))}>
+            </StandardSelect>
+            <StandardSelect aria-label="Année" value={year} onChange={e => setCursor(new Date(Number(e.target.value), month, 1))}>
               {Array.from({ length: 201 }, (_, i) => year - 100 + i).map(y => <option key={y}>{y}</option>)}
-            </select>
+            </StandardSelect>
             <button type="button" aria-label="Mois suivant" title="Mois suivant" className="p-2" onClick={() => setCursor(new Date(year, month + 1, 1))}>›</button>
           </span>
           <span className="grid grid-cols-7 gap-1 text-center">

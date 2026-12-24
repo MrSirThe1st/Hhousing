@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -67,7 +69,7 @@ export default function WorkspaceSwitcher({
   return (
     <label className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
       <span className="sr-only">Changer d&apos;espace</span>
-      <select
+      <StandardSelect
         disabled={pending}
         value={currentKind}
         onChange={(event) => {
@@ -83,7 +85,7 @@ export default function WorkspaceSwitcher({
             {workspace.label}
           </option>
         ))}
-      </select>
+      </StandardSelect>
     </label>
   );
 }

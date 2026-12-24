@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import EmptyState from "@/components/empty-state";
 import StatusBadge from "@/components/status-badge";
 import UiIcon from "@/components/ui-icon";
@@ -199,7 +202,7 @@ export default function PropertyManagementPanel({
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Statut</label>
-                  <select
+                  <StandardSelect
                     value={propertyStatusFilter}
                     onChange={(event) => setPropertyStatusFilter(event.target.value as PropertyStatusFilter)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -207,11 +210,11 @@ export default function PropertyManagementPanel({
                     <option value="all">Tous</option>
                     <option value="active">Actifs</option>
                     <option value="archived">Archivés</option>
-                  </select>
+                  </StandardSelect>
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Type</label>
-                  <select
+                  <StandardSelect
                     value={propertyTypeFilter}
                     onChange={(event) => setPropertyTypeFilter(event.target.value as PropertyTypeFilter)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -219,22 +222,20 @@ export default function PropertyManagementPanel({
                     <option value="all">Tous</option>
                     <option value="single_unit">Simple</option>
                     <option value="multi_unit">Multi-logements</option>
-                  </select>
+                  </StandardSelect>
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Propriétaire</label>
-                  <select
+                  <SearchableSelect
+                    label="Propriétaire"
                     value={propertyOwnerFilter}
-                    onChange={(event) => setPropertyOwnerFilter(event.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
-                  >
-                    <option value="all">Tous les propriétaires</option>
-                    {propertyOwnerOptions.map((owner) => (
-                      <option key={owner.id} value={owner.id}>
-                        {owner.label}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full"
+                    onChange={(choice) => setPropertyOwnerFilter(choice)}
+                    options={[
+                      { value: "all", label: "Tous les propriétaires" },
+                      ...propertyOwnerOptions.map((owner) => ({ value: owner.id, label: owner.label }))
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -335,22 +336,20 @@ export default function PropertyManagementPanel({
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Bien</label>
-                  <select
+                  <SearchableSelect
+                    label="Bien"
                     value={unitPropertyFilter}
-                    onChange={(event) => setUnitPropertyFilter(event.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
-                  >
-                    <option value="all">Tous les biens</option>
-                    {propertyOptions.map(({ property }) => (
-                      <option key={property.id} value={property.id}>
-                        {property.name}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full"
+                    onChange={(choice) => setUnitPropertyFilter(choice)}
+                    options={[
+                      { value: "all", label: "Tous les biens" },
+                      ...propertyOptions.map(({ property }) => ({ value: property.id, label: property.name }))
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-[#010a19]">Statut</label>
-                  <select
+                  <StandardSelect
                     value={unitStatusFilter}
                     onChange={(event) => setUnitStatusFilter(event.target.value as UnitStatusFilter)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -359,7 +358,7 @@ export default function PropertyManagementPanel({
                     <option value="occupied">Occupées</option>
                     <option value="vacant">Libres</option>
                     <option value="inactive">Inactives</option>
-                  </select>
+                  </StandardSelect>
                 </div>
  
               </div>

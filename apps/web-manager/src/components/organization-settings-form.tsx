@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import FileUpload from "./file-upload";
 import { useState } from "react";
@@ -236,14 +238,14 @@ export default function OrganizationSettingsForm({ organization, canEdit }: Orga
           </div>
           <label className="block text-sm md:col-span-2">
             <span className="mb-1.5 block font-medium text-slate-700">Pays</span>
-            <select
+            <StandardSelect
               value={form.country}
               onChange={(event) => setForm((current) => ({ ...current, country: event.target.value }))}
               disabled={!canEdit || busy}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none bg-white transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15 disabled:bg-slate-100 disabled:text-slate-500"
             >
               <option value="République Démocratique du Congo">République Démocratique du Congo</option>
-            </select>
+            </StandardSelect>
           </label>
 
           {/* Address & Signature */}

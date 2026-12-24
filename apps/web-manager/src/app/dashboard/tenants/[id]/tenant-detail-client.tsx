@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -360,14 +362,14 @@ export default function TenantDetailClient({ id, initialTenant, mobileAccess }: 
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">Statut professionnel</label>
-                <select value={formData.employmentStatus} onChange={(e) => setFormData((prev) => ({ ...prev, employmentStatus: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20">
+                <StandardSelect value={formData.employmentStatus} onChange={(e) => setFormData((prev) => ({ ...prev, employmentStatus: e.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20">
                   <option value="">— Sélectionner —</option>
                   <option value="employed">Salarié(e)</option>
                   <option value="self_employed">Indépendant(e)</option>
                   <option value="unemployed">Sans emploi</option>
                   <option value="student">Étudiant(e)</option>
                   <option value="retired">Retraité(e)</option>
-                </select>
+                </StandardSelect>
               </div>
               <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Poste / Intitulé de fonction</label><input type="text" value={formData.jobTitle} onChange={(e) => setFormData((prev) => ({ ...prev, jobTitle: e.target.value }))} placeholder="Ex. Ingénieur, Enseignant…" className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
               <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Revenu mensuel <span className="font-normal text-gray-400">(optionnel)</span></label><input inputMode="decimal" value={formData.monthlyIncome} onChange={(e) => setFormData((prev) => ({ ...prev, monthlyIncome: e.target.value }))} placeholder="0.00" className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>

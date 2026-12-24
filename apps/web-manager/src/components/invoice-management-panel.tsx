@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import EmptyState from "@/components/empty-state";
@@ -301,18 +304,16 @@ export default function InvoiceManagementPanel({
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <div>
             <label className={FILTER_LABEL_CLASS}>Bail</label>
-            <select
+            <SearchableSelect
+              label="Contrat de bail"
               value={issueLeaseId}
-              onChange={(event) => setIssueLeaseId(event.target.value)}
-              className={FILTER_SELECT_CLASS}
-            >
-              <option value="">Choisir…</option>
-              {leases.map((lease) => (
-                <option key={lease.id} value={lease.id}>
-                  {lease.tenantFullName}
-                </option>
-              ))}
-            </select>
+              placeholder={"Choisir…"}
+              onChange={(choice) => setIssueLeaseId(choice)}
+              options={[
+                { value: "", label: "Choisir…" },
+                ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
+              ]}
+            />
           </div>
           <div>
             <label className={FILTER_LABEL_CLASS}>Période</label>
@@ -349,22 +350,19 @@ export default function InvoiceManagementPanel({
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Bail</label>
-          <select
+          <SearchableSelect
+            label="Contrat de bail"
             value={leaseFilter}
-            onChange={(event) => setLeaseFilter(event.target.value)}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Tous les baux</option>
-            {leases.map((lease) => (
-              <option key={lease.id} value={lease.id}>
-                {lease.tenantFullName}
-              </option>
-            ))}
-          </select>
+            onChange={(choice) => setLeaseFilter(choice)}
+            options={[
+              { value: "all", label: "Tous les baux" },
+              ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
+            ]}
+          />
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Statut</label>
-          <select
+          <StandardSelect
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as Invoice["status"] | "all")}
             className={FILTER_SELECT_CLASS}
@@ -375,11 +373,11 @@ export default function InvoiceManagementPanel({
                 {label}
               </option>
             ))}
-          </select>
+          </StandardSelect>
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Email</label>
-          <select
+          <StandardSelect
             value={emailStatusFilter}
             onChange={(event) => setEmailStatusFilter(event.target.value as Invoice["emailStatus"] | "all")}
             className={FILTER_SELECT_CLASS}
@@ -390,7 +388,7 @@ export default function InvoiceManagementPanel({
                 {label}
               </option>
             ))}
-          </select>
+          </StandardSelect>
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
           <label className={FILTER_LABEL_CLASS} htmlFor="invoice-dueDateFrom">Du</label>

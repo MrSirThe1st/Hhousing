@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -73,7 +75,7 @@ export function CreateProvisioningForm({
           placeholder="Nom de l'organisation"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
-        <select
+        <StandardSelect
           required
           value={packageId}
           onChange={(event) => setPackageId(event.target.value)}
@@ -88,7 +90,7 @@ export function CreateProvisioningForm({
               </option>
             ))
           )}
-        </select>
+        </StandardSelect>
         <input
           required
           type="email"
@@ -103,7 +105,7 @@ export function CreateProvisioningForm({
           placeholder="Nom du contact (facultatif)"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
-        <select
+        <StandardSelect
           value={adminRole}
           onChange={(event) =>
             setAdminRole(event.target.value as "operator")
@@ -111,7 +113,7 @@ export function CreateProvisioningForm({
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         >
           <option value="operator">Opérateur</option>
-        </select>
+        </StandardSelect>
       </div>
       <PendingButton pending={pending}
         type="submit"

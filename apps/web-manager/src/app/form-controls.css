@@ -1,13 +1,13 @@
 /* Shared by the workspace shells, filter bars and controls rendered in dialogs.
    Lucide ChevronDown and Search paths (see public/lucide-LICENSE.txt). */
-.hh-fields, .hh-calendar, .hh-filter-input, .hh-combobox, .hh-upload, .hh-date {
+.hh-fields, .hh-calendar, .hh-filter-input, .hh-select, .hh-combobox, .hh-upload, .hh-date {
   --field-line: var(--color-slate-300);
   --field-bg: var(--color-white);
   --field-text: var(--color-slate-900);
   --field-muted: var(--color-slate-500);
   --field-accent: var(--brand-primary, var(--color-primary));
 }
-.dark :is(.hh-fields, .hh-calendar, .hh-filter-input, .hh-combobox, .hh-upload, .hh-date) {
+.dark :is(.hh-fields, .hh-calendar, .hh-filter-input, .hh-select, .hh-combobox, .hh-upload, .hh-date) {
   --field-line: var(--color-slate-600);
   --field-bg: var(--color-slate-900);
   --field-text: var(--color-slate-100);
@@ -18,7 +18,7 @@
   input:not([type]), input:is([type=text],[type=number],[type=email],[type=password],[type=tel],[type=url],[type=search],[type=date],[type=month],[type=datetime-local]),
   select, textarea
 ):not(.hh-bare, .hidden, .sr-only, .h-0, [hidden]),
-.hh-filter-input, .hh-combobox, .hh-date input:not([hidden]), .hh-upload-trigger, .hh-phone {
+.hh-filter-input, .hh-select, .hh-combobox, .hh-date input:not([hidden]), .hh-upload-trigger, .hh-phone {
   box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
@@ -85,3 +85,12 @@
 .hh-calendar { color: var(--field-text); background: var(--field-bg); }
 
 .hh-date { color: var(--field-text); }
+
+.hh-selection-popup {
+  border-color: var(--field-line);
+  background-color: var(--field-bg);
+  color: var(--field-text);
+}
+.hh-selection-option:is([data-active="true"], [aria-selected="true"]) {
+  background-color: color-mix(in srgb, var(--field-accent) 14%, var(--field-bg));
+}

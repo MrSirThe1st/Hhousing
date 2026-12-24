@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -210,7 +212,7 @@ export default function TenantCreateForm({
           </div>
           <label className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Statut professionnel</span>
-            <select
+            <StandardSelect
               value={tenantForm.employmentStatus}
               onChange={(event) => setTenantForm((previous) => ({ ...previous, employmentStatus: event.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -221,7 +223,7 @@ export default function TenantCreateForm({
               <option value="unemployed">Sans emploi</option>
               <option value="student">Étudiant(e)</option>
               <option value="retired">Retraité(e)</option>
-            </select>
+            </StandardSelect>
           </label>
           <label className="block text-sm font-medium text-gray-700">
             <span className="mb-1.5 block">Poste / Intitulé de fonction</span>

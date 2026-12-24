@@ -1,9 +1,10 @@
 "use client";
 
+import { SearchableMultiSelect } from "@/components/searchable-select";
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { LeaseWithTenantView, NotificationChannelDeliveryStatus } from "@hhousing/api-contracts";
 import { WhatsAppConsent } from "@/components/whatsapp-consent";
@@ -27,36 +28,11 @@ export default function LeaseEmailWorkspaceClient({
   documents,
   initialSelectedDocumentIds
 }: LeaseEmailWorkspaceClientProps): React.ReactElement {
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>(initialSelectedDocumentIds);
   const [sendingDraftEmail, setSendingDraftEmail] = useState(false);
   const [resendingActivationEmail, setResendingActivationEmail] = useState(false);
   const [draftEmailMessage, setDraftEmailMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const sendableDocuments = useMemo(
-    () => documents.filter((document) => document.mimeType !== "message/rfc822"),
-    [documents]
-  );
-
-  const filteredDocuments = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    if (query.length === 0) {
-      return sendableDocuments;
-    }
-
-    return sendableDocuments.filter((document) => {
-      const attachmentLabel = document.attachmentType && document.attachmentId
-        ? `${document.attachmentType} ${document.attachmentId}`
-        : "";
-
-      return (
-        document.fileName.toLowerCase().includes(query)
-        || attachmentLabel.toLowerCase().includes(query)
-        || document.documentType.toLowerCase().includes(query)
-      );
-    });
-  }, [searchTerm, sendableDocuments]);
 
   const [confirmedPhone, setConfirmedPhone] = useState<string>();
   const [invitation, setInvitation] = useState<ResendActivationResponse>();
@@ -115,26 +91,6 @@ export default function LeaseEmailWorkspaceClient({
     setResendingActivationEmail(false);
   }
 
-  function toggleDocument(documentId: string): void {
-    setSelectedDocumentIds((previous) => (
-      previous.includes(documentId)
-        ? previous.filter((value) => value !== documentId)
-        : [...previous, documentId]
-    ));
-  }
-
-  function selectAllVisible(): void {
-    const visibleIds = filteredDocuments.map((document) => document.id);
-    setSelectedDocumentIds((previous) => {
-      const merged = new Set([...previous, ...visibleIds]);
-      return [...merged];
-    });
-  }
-
-  function clearSelection(): void {
-    setSelectedDocumentIds([]);
-  }
-
   return (
     <div className="workspace-page workspace-workflow">
       <ActionToast
@@ -186,47 +142,25 @@ export default function LeaseEmailWorkspaceClient({
             </p>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <input
-              type="search" aria-label="Filtrer les documents"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Filtrer les documents..."
-              className="min-w-64 flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm"
+          <div className="mt-4 space-y-1">
+            <label htmlFor="lease-attachments" className="block text-sm font-medium">Pièces jointes</label>
+            <SearchableMultiSelect
+              id="lease-attachments"
+              label="Pièces jointes"
+              placeholder="Sélectionner les documents…"
+              emptyMessage="Aucun document correspondant"
+              values={selectedDocumentIds}
+              onChange={setSelectedDocumentIds}
+              disabled={sendingDraftEmail}
+              bulkActions
+              options={documents.filter((document) => document.mimeType !== "message/rfc822").map((document) => ({
+                value: document.id,
+                label: document.fileName,
+                description: document.attachmentType && document.attachmentId
+                  ? `${document.documentType} · ${document.attachmentType} · ${document.attachmentId}`
+                  : `${document.documentType} · Bibliothèque générale`
+              }))}
             />
-            <button type="button" onClick={selectAllVisible} className="hh-btn hh-btn-outline">
-              Tout sélectionner (visible)
-            </button>
-            <button type="button" onClick={clearSelection} className="hh-btn hh-btn-outline">
-              Vider
-            </button>
-          </div>
-
-          <div className="mt-4 max-h-[28rem] overflow-auto rounded-lg border border-gray-200">
-            {filteredDocuments.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-gray-500">Aucun document correspondant.</p>
-            ) : (
-              <ul className="divide-y divide-gray-200">
-                {filteredDocuments.map((document) => (
-                  <li key={document.id} className="px-4 py-3">
-                    <label className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedDocumentIds.includes(document.id)}
-                        onChange={() => toggleDocument(document.id)}
-                        className="mt-0.5 h-4 w-4 rounded border-gray-300"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#010a19]">{document.fileName}</p>
-                        <p className="mt-1 text-xs text-gray-500">
-                          {document.documentType} · {document.attachmentType && document.attachmentId ? `${document.attachmentType} · ${document.attachmentId}` : "Bibliothèque générale"}
-                        </p>
-                      </div>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           <div className="mt-4 flex items-center justify-end">

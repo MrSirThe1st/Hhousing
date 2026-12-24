@@ -2020,3 +2020,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Prefill the move-in guarantee amount and currency from the selected unit. Keep manual edits until the unit changes. Use « Garantie locative » in French deposit labels and move-in communications.
 - Impact: The existing deposit fields, posting logic and CSV field names are unchanged. A legacy default payment note is localized at display time.
 - Tests: Web TypeScript, 26 focused tests and 10 isolated Chromium checks with mocked requests passed.
+
+---
+
+## 2026-12-24
+- Type: Web UI
+- Description: Standardize native selects, searchable record pickers, existing attachment multi-selection and explicit rental-unit confirmation.
+- Impact: Scoped data, native form values and existing pagination are preserved. Selection conventions are documented in docs/context/web-ui-consistency.md.
+- Tests: Seven targeted tests, 14 isolated Chromium checks, web TypeScript and Git whitespace checks passed.

@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+import { normalizeSelectionSearch } from "./selection-options";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useId, useRef, useState } from "react";
@@ -43,6 +46,7 @@ export default function PrestatairesAssignModal({
   const router = useRouter();
   const titleId = useId();
   const submitting = useRef(false);
+  const [query, setQuery] = useState("");
   const [tab, setTab] = useState<AssignTab>("catalogue");
   const [selectedId, setSelectedId] = useState("");
   const assignedPropertyIds = new Set("provider" in target
@@ -60,6 +64,10 @@ export default function PrestatairesAssignModal({
   const assignedIds = assignedIdsForProperty(assignments, propertyId);
   const alreadyAssigned = assignedIds.has(serviceProviderId);
   const list = "property" in target ? (tab === "catalogue" ? target.platformProviders : target.orgProviders) : [];
+
+  const filteredList = list.filter((provider) => normalizeSelectionSearch(
+    [provider.name, provider.categoryName, provider.phone].join(" ")
+  ).includes(normalizeSelectionSearch(query)));
 
   function close(): void {
     if (!submitting.current) onClose();
@@ -139,6 +147,7 @@ export default function PrestatairesAssignModal({
               disabled={pending}
               onClick={() => {
                 setTab(item.id);
+                setQuery("");
                 setSelectedId("");
                 setError(null);
               }}
@@ -161,28 +170,27 @@ export default function PrestatairesAssignModal({
           ) : null}
 
           {alreadyAssigned && <p role="status" className="mb-3 text-sm text-slate-500">Ce prestataire est déjà affecté à ce bien.</p>}
+          {"property" in target && list.length > 0 && (
+            <input type="search" aria-label="Rechercher un prestataire" placeholder="Rechercher un prestataire…"
+              className="hh-filter-input mb-2 w-full" value={query} disabled={pending}
+              onChange={(event) => setQuery(event.target.value)} />
+          )}
           {"provider" in target ? (
             <label className="block text-sm">
               <span className="mb-1 block">Bien</span>
-              <select
+              <SearchableSelect
+                label="Bien"
                 value={selectedPropertyId}
-                onChange={(event) => {
-                  setSelectedPropertyId(event.target.value);
-                  setError(null);
-                }}
+                onChange={(value) => { setSelectedPropertyId(value); setError(null); }}
                 disabled={pending}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
-              >
-                <option value="">Choisir un bien…</option>
-                {target.properties.map((property) => {
-                  const assigned = assignedPropertyIds.has(property.id);
-                  return (
-                    <option key={property.id} value={property.id} disabled={assigned}>
-                      {property.name}{assigned ? " · Déjà affecté" : ""}
-                    </option>
-                  );
-                })}
-              </select>
+                placeholder="Choisir un bien…"
+                options={target.properties.map((property) => ({
+                  value: property.id,
+                  label: property.name,
+                  disabled: assignedPropertyIds.has(property.id),
+                  description: assignedPropertyIds.has(property.id) ? "Déjà affecté" : undefined
+                }))}
+              />
             </label>
           ) : list.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">
@@ -190,9 +198,11 @@ export default function PrestatairesAssignModal({
                 ? "Aucun prestataire plateforme pour le moment."
                 : "Aucun prestataire privé. Créez-en un depuis Mes artisans."}
             </p>
+          ) : filteredList.length === 0 ? (
+            <p role="status" className="py-6 text-sm text-slate-500">Aucun prestataire trouvé.</p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {list.map((provider) => {
+              {filteredList.map((provider) => {
                 const already = assignedIds.has(provider.id);
                 const selected = selectedId === provider.id;
                 return (

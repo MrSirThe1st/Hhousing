@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
@@ -145,7 +147,7 @@ export default function AdminServiceProviderForm({
         <div className="space-y-2">
           <label className="block text-sm">
             <span className="mb-1 block text-slate-600 dark:text-slate-300">Catégorie</span>
-            <select
+            <StandardSelect
               name="categoryId"
               required
               value={categoryId}
@@ -158,7 +160,7 @@ export default function AdminServiceProviderForm({
                   {category.name}
                 </option>
               ))}
-            </select>
+            </StandardSelect>
           </label>
           <AdminAddCategoryDialog
             onCreated={(category) => {

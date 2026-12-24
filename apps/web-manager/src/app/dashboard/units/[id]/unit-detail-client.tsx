@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -210,25 +212,25 @@ export default function UnitDetailClient({ id, initialUnit, initialProperty }: U
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-4 px-6 py-5">
-            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Usage du logement</label><select value={formData.useClass} onChange={(event) => setFormData((previous) => ({ ...previous, useClass: event.target.value === "retail" ? "retail" : "residential" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20">{UNIT_USE_CLASS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Usage du logement</label><StandardSelect value={formData.useClass} onChange={(event) => setFormData((previous) => ({ ...previous, useClass: event.target.value === "retail" ? "retail" : "residential" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20">{UNIT_USE_CLASS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</StandardSelect></div>
             {property?.propertyType === "multi_unit" && (
               <label className="block text-sm font-medium text-gray-700">
                 Étage
-                <select className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5"
+                <StandardSelect className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5"
                   disabled={property.upperFloorCount == null} value={formData.floorNumber ?? ""}
                   onChange={event => setFormData({ ...formData, floorNumber: event.target.value === "" ? null : Number(event.target.value) })}>
                   <option value="">Non renseigné</option>
                   {property.upperFloorCount != null && Array.from({ length: property.upperFloorCount + 1 }, (_, floor) => (
                     <option key={floor} value={floor}>{floorName(floor)}</option>
                   ))}
-                </select>
+                </StandardSelect>
                 {property.upperFloorCount == null && <span className="text-xs text-slate-500">Renseignez d’abord la structure de l’immeuble dans la fiche du bien.</span>}
               </label>
             )}
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Nom ou numéro de l’unité</label><input type="text" required value={formData.unitNumber} onChange={(event) => setFormData((previous) => ({ ...previous, unitNumber: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
             <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Loyer mensuel</label><input type="number" required min="0" step="0.01" value={formData.monthlyRentAmount} onChange={(event) => setFormData((previous) => ({ ...previous, monthlyRentAmount: Number(event.target.value) }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20" /></div>
-            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Devise</label><select value={formData.currencyCode} onChange={(event) => setFormData((previous) => ({ ...previous, currencyCode: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="CDF">CDF (Franc Congolais)</option><option value="USD">USD (Dollar Américain)</option></select></div>
-            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Statut</label><select value={formData.status} onChange={(event) => setFormData((previous) => ({ ...previous, status: event.target.value as "vacant" | "occupied" | "inactive" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="vacant">Libre</option><option value="occupied">Occupée</option><option value="inactive">Inactive</option></select></div>
+            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Devise</label><StandardSelect value={formData.currencyCode} onChange={(event) => setFormData((previous) => ({ ...previous, currencyCode: event.target.value }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="CDF">CDF (Franc Congolais)</option><option value="USD">USD (Dollar Américain)</option></StandardSelect></div>
+            <div><label className="mb-1.5 block text-sm font-medium text-gray-700">Statut</label><StandardSelect value={formData.status} onChange={(event) => setFormData((previous) => ({ ...previous, status: event.target.value as "vacant" | "occupied" | "inactive" }))} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-[#010a19] outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"><option value="vacant">Libre</option><option value="occupied">Occupée</option><option value="inactive">Inactive</option></StandardSelect></div>
             {error ? <p className="rounded-lg border border-red-100 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p> : null}
             <div className="hh-form-actions"><button type="button" onClick={() => { setEditMode(false); setFormData(unitFormFrom(unit, useClass)); }} className="hh-btn hh-btn-outline">Annuler</button><PendingButton pending={saving} type="submit" disabled={saving} className="hh-btn hh-btn-primary">Enregistrer</PendingButton></div>
           </form>

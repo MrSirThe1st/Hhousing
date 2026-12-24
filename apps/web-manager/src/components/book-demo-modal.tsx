@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { useEffect, useMemo, useState } from "react";
 import { useBookDemo } from "../contexts/book-demo-context";
 import {
@@ -247,7 +249,7 @@ export default function BookDemoModal(): React.ReactElement | null {
               </label>
               <label className="block text-sm font-medium text-slate-700">
                 Nombre de logements
-                <select
+                <StandardSelect
                   value={unitsCount}
                   onChange={(event) => setUnitsCount(event.target.value)}
                   className={inputClassName}
@@ -257,7 +259,7 @@ export default function BookDemoModal(): React.ReactElement | null {
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </StandardSelect>
               </label>
               <label className="block text-sm font-medium text-slate-700">
                 Entreprise <span className="font-normal text-slate-400">(optionnel)</span>

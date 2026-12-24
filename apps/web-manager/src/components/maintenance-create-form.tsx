@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
@@ -88,16 +91,16 @@ export default function MaintenanceCreateForm({ units }: MaintenanceCreateFormPr
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="maintenance-unit">
           Logement
         </label>
-        <select
+        <SearchableSelect
+          label="Logement"
           id="maintenance-unit"
           value={unitId}
-          onChange={(event) => { setUnitId(event.target.value); }}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-        >
-          {units.map((unit) => (
-            <option key={unit.id} value={unit.id}>{unit.label}</option>
-          ))}
-        </select>
+          className="w-full"
+          onChange={(choice) => { setUnitId(choice); }}
+          options={[
+            ...units.map((unit) => ({ value: unit.id, label: unit.label }))
+          ]}
+        />
       </div>
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="maintenance-title">
@@ -126,7 +129,7 @@ export default function MaintenanceCreateForm({ units }: MaintenanceCreateFormPr
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="maintenance-priority">
           Priorité
         </label>
-        <select
+        <StandardSelect
           id="maintenance-priority"
           value={priority}
           onChange={(event) => { setPriority(event.target.value as MaintenancePriority); }}
@@ -135,7 +138,7 @@ export default function MaintenanceCreateForm({ units }: MaintenanceCreateFormPr
           {(Object.keys(MAINTENANCE_PRIORITY_LABELS) as MaintenancePriority[]).map((value) => (
             <option key={value} value={value}>{MAINTENANCE_PRIORITY_LABELS[value]}</option>
           ))}
-        </select>
+        </StandardSelect>
       </div>
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
       <div className="flex gap-2">

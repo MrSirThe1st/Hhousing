@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import TableSkeleton from "@/components/table-skeleton";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -254,7 +256,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
 
           <div>
             <label className="text-sm font-semibold text-[#010a19]">Motif (facultatif)</label>
-            <select
+            <StandardSelect
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value as MoveOutReasonCode | "")}
               className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -265,7 +267,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
               <option value="tenant_termination">Résiliation par le locataire</option>
               <option value="landlord_termination">Résiliation par le propriétaire</option>
               <option value="other">Autre</option>
-            </select>
+            </StandardSelect>
             {reasonCode === "other" ? (
               <input
                 value={reasonNote}
@@ -367,7 +369,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
             <div className="space-y-2">
               <div>
                 <label className="text-sm font-semibold text-[#010a19]">Motif de la retenue</label>
-                <select
+                <StandardSelect
                   value={retentionReasonCode}
                   onChange={(event) => setRetentionReasonCode(event.target.value as MoveOutRetentionReasonCode | "")}
                   className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -377,7 +379,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
                   <option value="unpaid_rent">Loyer impayé</option>
                   <option value="cleaning">Nettoyage</option>
                   <option value="other">Autre</option>
-                </select>
+                </StandardSelect>
               </div>
               <div>
                 <label className="text-sm font-semibold text-[#010a19]">Note (facultative)</label>

@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useState } from "react";
@@ -132,7 +134,7 @@ export default function PrestatairesCreateModal({
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-slate-600 dark:text-slate-300">Catégorie</span>
-              <select
+              <StandardSelect
                 name="categoryId"
                 required
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -143,7 +145,7 @@ export default function PrestatairesCreateModal({
                     {category.name}
                   </option>
                 ))}
-              </select>
+              </StandardSelect>
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-slate-600 dark:text-slate-300">Téléphone</span>

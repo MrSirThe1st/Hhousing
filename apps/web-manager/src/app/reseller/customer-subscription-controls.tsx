@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import UniversalLoadingState from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -59,7 +61,7 @@ export function ResellerCustomerSubscriptionControls({
 
   return (
     <div className="relative space-y-1">
-      <select
+      <StandardSelect
         className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
         value={status}
         disabled={pending || status === "pending_activation"}
@@ -75,7 +77,7 @@ export function ResellerCustomerSubscriptionControls({
             {option.label}
           </option>
         ))}
-      </select>
+      </StandardSelect>
       {pending && <UniversalLoadingState size="compact" minHeightClassName="min-h-0" className="absolute inset-y-0 right-7" />}
       {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}
     </div>

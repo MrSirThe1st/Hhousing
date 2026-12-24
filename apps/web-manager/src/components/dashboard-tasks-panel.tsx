@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import EmptyState from "@/components/empty-state";
@@ -300,7 +303,7 @@ export default function DashboardTasksPanel({
             </label>
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">Priorité</span>
-              <select
+              <StandardSelect
                 value={formState.priority}
                 onChange={(event) => setFormState((current) => ({ ...current, priority: event.target.value as TaskFormState["priority"] }))}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -309,12 +312,12 @@ export default function DashboardTasksPanel({
                 <option value="medium">Moyenne</option>
                 <option value="high">Haute</option>
                 <option value="urgent">Urgente</option>
-              </select>
+              </StandardSelect>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-sm font-medium text-slate-700">Objet lié</span>
-                <select
+                <StandardSelect
                   value={formState.relatedType}
                   onChange={(event) => setFormState((current) => ({ ...current, relatedType: event.target.value as TaskFormState["relatedType"], relatedId: "" }))}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -324,21 +327,22 @@ export default function DashboardTasksPanel({
                   <option value="unit">Unité</option>
                   <option value="lease">Bail</option>
                   <option value="tenant">Locataire</option>
-                </select>
+                </StandardSelect>
               </label>
               <label className="space-y-2">
                 <span className="text-sm font-medium text-slate-700">Sélection</span>
-                <select
+                <SearchableSelect
+                  label="Élément associé"
                   value={formState.relatedId}
-                  onChange={(event) => setFormState((current) => ({ ...current, relatedId: event.target.value }))}
                   disabled={!formState.relatedType}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15 disabled:bg-slate-50 disabled:text-slate-400"
-                >
-                  <option value="">Aucun</option>
-                  {availableRelatedOptions.map((option) => (
-                    <option key={`${option.type}:${option.id}`} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
+                  className="w-full"
+                  placeholder={"Aucun"}
+                  onChange={(choice) => setFormState((current) => ({ ...current, relatedId: choice }))}
+                  options={[
+                    { value: "", label: "Aucun" },
+                    ...availableRelatedOptions.map((option) => ({ value: option.id, label: option.label }))
+                  ]}
+                />
               </label>
             </div>
           </div>
@@ -373,7 +377,7 @@ export default function DashboardTasksPanel({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select
+          <StandardSelect
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -383,8 +387,8 @@ export default function DashboardTasksPanel({
             <option value="in_progress">En cours</option>
             <option value="done">Terminées</option>
             <option value="cancelled">Annulées</option>
-          </select>
-          <select
+          </StandardSelect>
+          <StandardSelect
             value={sourceFilter}
             onChange={(event) => setSourceFilter(event.target.value as typeof sourceFilter)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -392,7 +396,7 @@ export default function DashboardTasksPanel({
             <option value="all">Tous types</option>
             <option value="manual">Manuelles</option>
             <option value="system">Système</option>
-          </select>
+          </StandardSelect>
         </div>
       </div>
 

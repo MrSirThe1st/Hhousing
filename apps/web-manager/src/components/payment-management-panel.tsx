@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import { frenchDate } from "@/lib/display-date";
@@ -434,7 +437,7 @@ export default function PaymentManagementPanel({
             </p>
             <label className="mt-4 block text-xs font-medium text-slate-600">
               Taux applicable
-              <select
+              <StandardSelect
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 value={fxPrompt.selectedRateId}
                 onChange={(event) =>
@@ -448,7 +451,7 @@ export default function PaymentManagementPanel({
                     {rate.id === fxPrompt.defaultRateId ? " · défaut" : ""})
                   </option>
                 ))}
-              </select>
+              </StandardSelect>
             </label>
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -501,22 +504,19 @@ export default function PaymentManagementPanel({
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Bail</label>
-          <select
+          <SearchableSelect
+            label="Contrat de bail"
             value={leaseFilter}
-            onChange={(event) => setLeaseFilter(event.target.value)}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Tous les baux</option>
-            {leases.map((lease) => (
-              <option key={lease.id} value={lease.id}>
-                {lease.tenantFullName}
-              </option>
-            ))}
-          </select>
+            onChange={(choice) => setLeaseFilter(choice)}
+            options={[
+              { value: "all", label: "Tous les baux" },
+              ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
+            ]}
+          />
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Type</label>
-          <select
+          <StandardSelect
             value={kindFilter}
             onChange={(event) => setKindFilter(event.target.value as PaymentKind | "all")}
             className={FILTER_SELECT_CLASS}
@@ -527,7 +527,7 @@ export default function PaymentManagementPanel({
                 {label}
               </option>
             ))}
-          </select>
+          </StandardSelect>
         </div>
         <div className={FILTER_FIELD_DATE_CLASS}>
           <label className={FILTER_LABEL_CLASS} htmlFor="payment-dueDateFrom">Du</label>
@@ -578,20 +578,19 @@ export default function PaymentManagementPanel({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <select
+            <SearchableSelect
+              label="Contrat de bail"
               value={paymentForm.leaseId}
-              onChange={(e) => handleLeaseChange(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               required
               disabled={!canCreatePayment}
-            >
-              <option value="">Sélectionner un bail</option>
-              {activeLeases.map((lease) => (
-                <option key={lease.id} value={lease.id}>
-                  {lease.tenantFullName} - {lease.monthlyRentAmount.toLocaleString("fr-FR")} {lease.currencyCode}
-                </option>
-              ))}
-            </select>
+              className="w-full"
+              placeholder={"Sélectionner un bail"}
+              onChange={(choice) => handleLeaseChange(choice)}
+              options={[
+                { value: "", label: "Sélectionner un bail" },
+                ...activeLeases.map((lease) => ({ value: lease.id, label: lease.tenantFullName, description: `${lease.monthlyRentAmount.toLocaleString("fr-FR")} ${lease.currencyCode}` }))
+              ]}
+            />
 
             <DateInput
               aria-label="Date d’échéance" value={paymentForm.dueDate}
@@ -612,7 +611,7 @@ export default function PaymentManagementPanel({
               required
               disabled={!canCreatePayment}
             />
-            <select
+            <StandardSelect
               value={paymentForm.currencyCode}
               onChange={(e) => setPaymentForm(prev => ({ ...prev, currencyCode: e.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
@@ -621,7 +620,7 @@ export default function PaymentManagementPanel({
             >
               <option value="CDF">CDF (Franc Congolais)</option>
               <option value="USD">USD (Dollar Américain)</option>
-            </select>
+            </StandardSelect>
             <input
               value={paymentForm.note}
               onChange={(e) => setPaymentForm(prev => ({ ...prev, note: e.target.value }))}
@@ -631,7 +630,7 @@ export default function PaymentManagementPanel({
             />
           </div>
 
-          <select
+          <StandardSelect
             value={paymentForm.paymentMethod}
             onChange={(e) =>
               setPaymentForm((prev) => ({
@@ -648,7 +647,7 @@ export default function PaymentManagementPanel({
                 {PAYMENT_METHOD_LABELS[method]}
               </option>
             ))}
-          </select>
+          </StandardSelect>
 
           <PendingButton pending={busy}
             type="submit"

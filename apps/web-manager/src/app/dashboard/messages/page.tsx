@@ -94,7 +94,7 @@ export default async function MessagesPage(): Promise<React.ReactElement> {
     <MessagingManagementPanel
       initialConversations={conversations}
       properties={properties}
-      tenants={tenants.map((tenant) => ({ id: tenant.id, fullName: tenant.fullName }))}
+      tenants={tenants.map((tenant) => ({ id: tenant.id, fullName: tenant.fullName, email: tenant.email }))}
     />
   );
 }

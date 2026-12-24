@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import EmptyState from "@/components/empty-state";
 import StatusBadge from "@/components/status-badge";
 import UiIcon from "@/components/ui-icon";
@@ -123,7 +125,7 @@ export default function TenantManagementPanel({
 
         <label className="text-sm">
           <span className="mb-1.5 block font-medium text-slate-700">Statut du bail</span>
-          <select
+          <StandardSelect
             value={leaseFilter}
             onChange={(event) => setLeaseFilter(event.target.value as "all" | "with-lease" | "without-lease")}
             className="min-w-56 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
@@ -131,7 +133,7 @@ export default function TenantManagementPanel({
             <option value="all">Tous</option>
             <option value="with-lease">Avec bail</option>
             <option value="without-lease">Sans bail</option>
-          </select>
+          </StandardSelect>
         </label>
       </div>
 

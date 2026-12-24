@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+
 import TableSkeleton from "./table-skeleton";
 import { PendingButton } from "@/components/universal-loading-state";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +19,7 @@ interface PropertyOption {
 interface TenantOption {
   id: string;
   fullName: string;
+  email: string | null;
 }
 
 interface MessagingManagementPanelProps {
@@ -251,16 +254,16 @@ export default function MessagingManagementPanel({
             placeholder="Rechercher locataire, unité, propriété..."
             className="w-72 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
           />
-          <select
+          <SearchableSelect
+            label="Bien"
             value={selectedPropertyId}
-            onChange={(event) => setSelectedPropertyId(event.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15"
-          >
-            <option value="">Toutes les propriétés</option>
-            {properties.map((property) => (
-              <option key={property.id} value={property.id}>{property.name}</option>
-            ))}
-          </select>
+            placeholder={"Toutes les propriétés"}
+            onChange={(choice) => setSelectedPropertyId(choice)}
+            options={[
+              { value: "", label: "Toutes les propriétés" },
+              ...properties.map((property) => ({ value: property.id, label: property.name }))
+            ]}
+          />
         </div>
       </div>
 
@@ -320,15 +323,15 @@ export default function MessagingManagementPanel({
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-gray-600">Locataire</label>
-                <select
+                <SearchableSelect
+                  label="Locataire"
                   value={startTenantId}
-                  onChange={(event) => setStartTenantId(event.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                >
-                  {tenants.map((tenant) => (
-                    <option key={tenant.id} value={tenant.id}>{tenant.fullName}</option>
-                  ))}
-                </select>
+                  className="w-full"
+                  onChange={(choice) => setStartTenantId(choice)}
+                  options={[
+                    ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.fullName, description: tenant.email ?? undefined }))
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">

@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -46,17 +48,14 @@ export default function PrincipalTransferForm({
       <p className="text-sm font-medium text-slate-900 dark:text-white">Transférer la propriété de l&apos;organisation</p>
       <p className="mt-1 text-xs text-slate-500">Le nouveau titulaire doit déjà être un opérateur actif de cette organisation.</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <select
+        <SearchableSelect
+          label="Membre de l’équipe"
           value={userId}
-          onChange={(event) => setUserId(event.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
-        >
-          {members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {member.displayName}
-            </option>
-          ))}
-        </select>
+          onChange={(choice) => setUserId(choice)}
+          options={[
+            ...members.map((member) => ({ value: member.userId, label: member.displayName }))
+          ]}
+        />
         <PendingButton pending={pending}
           type="submit"
           disabled={pending || !userId}

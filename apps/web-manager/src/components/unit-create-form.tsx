@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -307,10 +310,14 @@ export default function UnitCreateForm({
 
         <label className="block text-sm font-medium text-gray-700">
           <UnitFieldLabel icon="property" label="Bien" />
-          <select
+          <SearchableSelect
+            label="Bien"
             value={unitForm.propertyId}
-            onChange={(event) => {
-              const selectedId = event.target.value;
+            required
+            className="w-full"
+            placeholder={"Sélectionner un bien"}
+            onChange={(choice) => {
+              const selectedId = choice;
               const selectedOption = unitCreateOptions.find(({ property }) => property.id === selectedId);
 
               setUnitForm((previous) => ({
@@ -319,21 +326,16 @@ export default function UnitCreateForm({
                 unitCount: selectedOption?.property.propertyType === "single_unit" ? "1" : previous.unitCount
               }));
             }}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
-            required
-          >
-            <option value="">Sélectionner un bien</option>
-            {unitCreateOptions.map(({ property }) => (
-              <option key={property.id} value={property.id}>
-                {property.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "Sélectionner un bien" },
+              ...unitCreateOptions.map(({ property }) => ({ value: property.id, label: property.name }))
+            ]}
+          />
         </label>
 
         <label className="block text-sm font-medium text-gray-700">
           <span className="mb-1.5 block">Usage du logement</span>
-          <select
+          <StandardSelect
             value={unitForm.useClass}
             onChange={(event) =>
               setUnitForm((previous) => ({
@@ -348,7 +350,7 @@ export default function UnitCreateForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </StandardSelect>
         </label>
 
         {unitCreateOptions.length === 0 ? (
@@ -392,7 +394,7 @@ export default function UnitCreateForm({
           </label>
           <label className="block text-sm font-medium text-gray-700">
             <UnitFieldLabel icon="currency" label="Devise" />
-            <select
+            <StandardSelect
               value={unitForm.currencyCode}
               onChange={(event) => setUnitForm((previous) => ({ ...previous, currencyCode: event.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal bg-white"
@@ -400,7 +402,7 @@ export default function UnitCreateForm({
             >
               <option value="CDF">CDF (Franc Congolais)</option>
               <option value="USD">USD (Dollar Américain)</option>
-            </select>
+            </StandardSelect>
           </label>
           <label className="block text-sm font-medium text-gray-700">
             <UnitFieldLabel icon="bed" label="Chambres" />

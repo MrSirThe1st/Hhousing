@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -281,7 +283,7 @@ export default function ContextualDocumentPanel({
               onChange={handleFileChange}
               required
             />
-            <select
+            <StandardSelect
               value={documentType}
               onChange={(e) => setDocumentType(e.target.value as DocumentType)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs"
@@ -292,7 +294,7 @@ export default function ContextualDocumentPanel({
               <option value="notice">Avis</option>
               <option value="id">Pièce d&apos;identité</option>
               <option value="contract">Contrat</option>
-            </select>
+            </StandardSelect>
           </div>
           {attachmentType === "lease" && documentType === "lease_agreement" && (
             <label className="flex items-center gap-2 text-sm">

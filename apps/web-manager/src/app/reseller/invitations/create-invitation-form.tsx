@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
 import { useRouter } from "next/navigation";
@@ -81,7 +83,7 @@ export function CreateInvitationForm({
           placeholder="Nom de l'organisation"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
-        <select
+        <StandardSelect
           required
           value={packageId}
           onChange={(event) => setPackageId(event.target.value)}
@@ -96,7 +98,7 @@ export function CreateInvitationForm({
               </option>
             ))
           )}
-        </select>
+        </StandardSelect>
         <input
           required
           type="email"
@@ -111,7 +113,7 @@ export function CreateInvitationForm({
           placeholder="Nom du contact (facultatif)"
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         />
-        <select
+        <StandardSelect
           value={adminRole}
           onChange={(event) =>
             setAdminRole(event.target.value as "operator")
@@ -119,7 +121,7 @@ export function CreateInvitationForm({
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0a1120] dark:text-white"
         >
           <option value="operator">Opérateur</option>
-        </select>
+        </StandardSelect>
       </div>
       {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
       {activationLink ? (

@@ -1,3 +1,4 @@
+import { StandardSelect } from "@/components/standard-select";
 import EmptyState from "@/components/empty-state";
 import StatusBadge from "@/components/status-badge";
 import UiIcon from "@/components/ui-icon";
@@ -43,7 +44,7 @@ export default async function AdminOrganizationsPage({
           placeholder="Rechercher par nom ou ID…"
           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
         />
-        <select
+        <StandardSelect
           name="status"
           defaultValue={status ?? ""}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -51,7 +52,7 @@ export default async function AdminOrganizationsPage({
           <option value="">Tous les statuts</option>
           <option value="active">Actives</option>
           <option value="suspended">Suspendues</option>
-        </select>
+        </StandardSelect>
         <button
           type="submit"
           className="hh-btn hh-btn-primary hh-btn-admin"

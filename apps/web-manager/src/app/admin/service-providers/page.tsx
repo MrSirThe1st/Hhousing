@@ -1,3 +1,4 @@
+import { StandardSelect } from "@/components/standard-select";
 import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import { createServiceProviderRepositoryFromEnv } from "@hhousing/data-access";
@@ -77,7 +78,7 @@ export default async function AdminServiceProvidersPage({
           placeholder="Rechercher nom ou téléphone…"
           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white lg:min-w-64"
         />
-        <select
+        <StandardSelect
           name="categoryId"
           defaultValue={categoryId ?? ""}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -88,8 +89,8 @@ export default async function AdminServiceProvidersPage({
               {category.name}
             </option>
           ))}
-        </select>
-        <select
+        </StandardSelect>
+        <StandardSelect
           name="view"
           defaultValue={view}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -98,7 +99,7 @@ export default async function AdminServiceProvidersPage({
           <option value="verified">Vérifiés</option>
           <option value="landlord">Ajoutés par gestionnaires</option>
           <option value="suspended">Suspendus</option>
-        </select>
+        </StandardSelect>
         <button
           type="submit"
           className="hh-btn hh-btn-primary hh-btn-admin"

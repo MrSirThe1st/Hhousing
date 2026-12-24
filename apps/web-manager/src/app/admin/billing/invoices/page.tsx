@@ -1,3 +1,4 @@
+import { StandardSelect } from "@/components/standard-select";
 import UiIcon from "@/components/ui-icon";
 import Link from "next/link";
 import {
@@ -106,7 +107,7 @@ export default async function AdminBillingInvoicesPage({
           />
         ) : null}
         {view === "all" ? (
-          <select
+          <StandardSelect
             name="status"
             defaultValue={statusFilter ?? ""}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -115,7 +116,7 @@ export default async function AdminBillingInvoicesPage({
             <option value="issued">À encaisser</option>
             <option value="paid">Payées</option>
             <option value="void">Annulées</option>
-          </select>
+          </StandardSelect>
         ) : null}
         <button
           type="submit"

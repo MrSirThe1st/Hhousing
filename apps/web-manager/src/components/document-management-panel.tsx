@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import EmptyState from "@/components/empty-state";
@@ -228,7 +230,7 @@ export default function DocumentManagementPanel({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <select
+            <StandardSelect
               value={documentForm.documentType}
               onChange={(e) => setDocumentForm(prev => ({ ...prev, documentType: e.target.value as DocumentType }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -240,9 +242,9 @@ export default function DocumentManagementPanel({
               <option value="notice">Avis</option>
               <option value="id">Pièce d&apos;identité</option>
               <option value="contract">Contrat</option>
-            </select>
+            </StandardSelect>
 
-            <select
+            <StandardSelect
               value={documentForm.attachmentType}
               onChange={(e) => setDocumentForm(prev => ({ ...prev, attachmentType: e.target.value as DocumentAttachmentType }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -252,7 +254,7 @@ export default function DocumentManagementPanel({
               <option value="unit">Unité</option>
               <option value="tenant">Locataire</option>
               <option value="lease">Bail</option>
-            </select>
+            </StandardSelect>
 
             <input
               value={documentForm.attachmentId}

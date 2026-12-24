@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -57,7 +59,7 @@ export default function OrganizationSwitcher({
       <label className="sr-only" htmlFor="org-switcher">
         Organisation
       </label>
-      <select
+      <StandardSelect
         id="org-switcher"
         className="max-w-[11rem] truncate rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-[#010a19] dark:border-slate-700 dark:bg-[#0d1526] dark:text-slate-100"
         value={currentOrganizationId}
@@ -71,7 +73,7 @@ export default function OrganizationSwitcher({
             {option.name}
           </option>
         ))}
-      </select>
+      </StandardSelect>
       {error ? <p className="mt-1 text-[10px] text-red-600 dark:text-red-400">{error}</p> : null}
     </div>
   );

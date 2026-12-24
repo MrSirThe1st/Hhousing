@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -116,7 +118,7 @@ export default function PublicMarketplaceSearchForm({
                 </svg>
               </span>
               <span className="sr-only">Type de bien</span>
-              <select
+              <StandardSelect
                 value={propertyType}
                 onChange={(e) => setPropertyType(e.target.value)}
                 className="w-full min-w-0 cursor-pointer appearance-none border-0 bg-transparent p-0 pr-5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-0 dark:text-slate-100"
@@ -124,7 +126,7 @@ export default function PublicMarketplaceSearchForm({
                 <option value="">Type de bien</option>
                 <option value="single_unit">Maison / unité</option>
                 <option value="multi_unit">Immeuble</option>
-              </select>
+              </StandardSelect>
               <span className="pointer-events-none absolute right-3 text-slate-400" aria-hidden="true">
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -134,7 +136,7 @@ export default function PublicMarketplaceSearchForm({
 
             <label className="relative flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 md:w-[9rem] md:rounded-none md:border-r md:border-slate-200 md:py-1.5 dark:md:border-slate-700 lg:w-[10rem]">
               <span className="sr-only">Chambres</span>
-              <select
+              <StandardSelect
                 value={minBedrooms}
                 onChange={(e) => setMinBedrooms(e.target.value)}
                 className="w-full min-w-0 cursor-pointer appearance-none border-0 bg-transparent p-0 pr-5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-0 dark:text-slate-100"
@@ -144,7 +146,7 @@ export default function PublicMarketplaceSearchForm({
                 <option value="2">2+</option>
                 <option value="3">3+</option>
                 <option value="4">4+</option>
-              </select>
+              </StandardSelect>
               <span className="pointer-events-none absolute right-3 text-slate-400" aria-hidden="true">
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -211,7 +213,7 @@ export default function PublicMarketplaceSearchForm({
         </label>
         <label className="block min-w-0 text-sm font-medium text-slate-700 lg:w-44">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-slate-400">Type</span>
-          <select
+          <StandardSelect
             value={propertyType}
             onChange={(e) => setPropertyType(e.target.value)}
             className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3"
@@ -219,11 +221,11 @@ export default function PublicMarketplaceSearchForm({
             <option value="">Tous</option>
             <option value="single_unit">Unité simple</option>
             <option value="multi_unit">Immeuble multi-unités</option>
-          </select>
+          </StandardSelect>
         </label>
         <label className="block min-w-0 text-sm font-medium text-slate-700 lg:w-36">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-slate-400">Chambres</span>
-          <select
+          <StandardSelect
             value={minBedrooms}
             onChange={(e) => setMinBedrooms(e.target.value)}
             className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3"
@@ -233,11 +235,11 @@ export default function PublicMarketplaceSearchForm({
             <option value="2">2+</option>
             <option value="3">3+</option>
             <option value="4">4+</option>
-          </select>
+          </StandardSelect>
         </label>
         <label className="block min-w-0 text-sm font-medium text-slate-700 lg:w-36">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-slate-400">Salles de bain</span>
-          <select
+          <StandardSelect
             value={minBathrooms}
             onChange={(e) => setMinBathrooms(e.target.value)}
             className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3"
@@ -246,7 +248,7 @@ export default function PublicMarketplaceSearchForm({
             <option value="1">1+</option>
             <option value="2">2+</option>
             <option value="3">3+</option>
-          </select>
+          </StandardSelect>
         </label>
         <label className="block min-w-0 text-sm font-medium text-slate-700 lg:w-36">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-slate-400">Loyer min</span>
@@ -270,7 +272,7 @@ export default function PublicMarketplaceSearchForm({
         </label>
         <label className="block min-w-0 text-sm font-medium text-slate-700 lg:w-44">
           <span className="mb-1.5 block text-[11px] uppercase tracking-[0.16em] text-slate-400">Tri</span>
-          <select
+          <StandardSelect
             value={sort}
             onChange={(e) => setSort(e.target.value)}
             className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3"
@@ -278,7 +280,7 @@ export default function PublicMarketplaceSearchForm({
             <option value="newest">Plus récent</option>
             <option value="price_asc">Prix : croissant</option>
             <option value="price_desc">Prix : décroissant</option>
-          </select>
+          </StandardSelect>
         </label>
         <div className="flex gap-3 lg:pb-0.5">
           <button type="submit" className="cursor-pointer rounded-full bg-[#0063fe] px-5 py-3 text-sm font-semibold text-white">

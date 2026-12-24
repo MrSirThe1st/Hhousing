@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { useState } from "react";
 import { postPublic } from "../lib/api-client";
 import { validateDrcPhoneInput } from "../lib/phone-input";
@@ -119,7 +121,7 @@ export default function PublicListingApplicationForm({
         {/* Statut Pro & Poste - Row 3 */}
         <label className="col-span-1 block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
           <span className="mb-1 block">Statut pro</span>
-          <select
+          <StandardSelect
             value={employmentStatus}
             onChange={(event) => setEmploymentStatus(event.target.value)}
             className="w-full rounded-xl border border-slate-200/75 px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-100 outline-none transition font-normal normal-case tracking-normal bg-white"
@@ -130,7 +132,7 @@ export default function PublicListingApplicationForm({
             <option value="unemployed">Sans emploi</option>
             <option value="student">Étudiant(e)</option>
             <option value="retired">Retraité(e)</option>
-          </select>
+          </StandardSelect>
         </label>
 
         <label className="col-span-1 block text-[10px] font-bold text-slate-400 uppercase tracking-wider">

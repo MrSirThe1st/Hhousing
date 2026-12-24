@@ -1,5 +1,7 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+
 import UniversalLoadingState, { PendingButton } from "./universal-loading-state";
 import DateInput from "./date-input";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -123,40 +125,36 @@ export default function FinanceFilterForm({
             <label className={FILTER_LABEL_CLASS} htmlFor="finance-owner">
               Propriétaire
             </label>
-            <select
+            <SearchableSelect
+              label="Propriétaire"
               id="finance-owner"
               value={ownerId}
-              onChange={(event) => handleOwnerChange(event.target.value)}
               disabled={isPending}
-              className={FILTER_SELECT_CLASS}
-            >
-              <option value="">Tous les propriétaires</option>
-              {ownerOptions.map((owner) => (
-                <option key={owner.id} value={owner.id}>
-                  {owner.name}
-                </option>
-              ))}
-            </select>
+              placeholder={"Tous les propriétaires"}
+              onChange={(choice) => handleOwnerChange(choice)}
+              options={[
+                { value: "", label: "Tous les propriétaires" },
+                ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name }))
+              ]}
+            />
           </div>
         ) : null}
         <div className={FILTER_FIELD_GROW_CLASS}>
           <label className={FILTER_LABEL_CLASS} htmlFor="finance-property">
             Propriété
           </label>
-          <select
+          <SearchableSelect
+            label="Bien"
             id="finance-property"
             value={propertyId}
-            onChange={(event) => handlePropertyChange(event.target.value)}
             disabled={isPending}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="">Toutes les propriétés</option>
-            {propertyOptions.map((property) => (
-              <option key={property.id} value={property.id}>
-                {property.name}
-              </option>
-            ))}
-          </select>
+            placeholder={"Toutes les propriétés"}
+            onChange={(choice) => handlePropertyChange(choice)}
+            options={[
+              { value: "", label: "Toutes les propriétés" },
+              ...propertyOptions.map((property) => ({ value: property.id, label: property.name }))
+            ]}
+          />
         </div>
 
         <div className={FILTER_FIELD_DATE_CLASS}>

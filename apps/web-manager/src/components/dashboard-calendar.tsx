@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -357,7 +360,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
             </label>
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">Type</span>
-              <select
+              <StandardSelect
                 value={formState.eventType}
                 onChange={(event) => setFormState((current) => ({ ...current, eventType: event.target.value as CalendarFormState["eventType"] }))}
                 className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20"
@@ -365,7 +368,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                 <option value="custom">Custom</option>
                 <option value="inspection">Inspection</option>
                 <option value="reminder">Reminder</option>
-              </select>
+              </StandardSelect>
             </label>
             <label className="space-y-2 lg:col-span-2">
               <span className="text-sm font-medium text-slate-700">Description</span>
@@ -397,7 +400,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
             </label>
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">Objet lié</span>
-              <select
+              <StandardSelect
                 value={formState.relatedType}
                 onChange={(event) => setFormState((current) => ({ ...current, relatedType: event.target.value as CalendarFormState["relatedType"], relatedId: "" }))}
                 className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20"
@@ -406,21 +409,22 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                 <option value="property">Propriété</option>
                 <option value="unit">Unité</option>
                 <option value="tenant">Locataire</option>
-              </select>
+              </StandardSelect>
             </label>
             <label className="space-y-2">
               <span className="text-sm font-medium text-slate-700">Sélection</span>
-              <select
+              <SearchableSelect
+                label="Élément associé"
                 value={formState.relatedId}
-                onChange={(event) => setFormState((current) => ({ ...current, relatedId: event.target.value }))}
                 disabled={!formState.relatedType}
-                className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20 disabled:bg-slate-50 disabled:text-slate-400"
-              >
-                <option value="">Aucun</option>
-                {availableRelatedOptions.map((option) => (
-                  <option key={`${option.type}:${option.id}`} value={option.id}>{option.label}</option>
-                ))}
-              </select>
+                className="w-full"
+                placeholder={"Aucun"}
+                onChange={(choice) => setFormState((current) => ({ ...current, relatedId: choice }))}
+                options={[
+                  { value: "", label: "Aucun" },
+                  ...availableRelatedOptions.map((option) => ({ value: option.id, label: option.label }))
+                ]}
+              />
             </label>
           </div>
 
@@ -595,7 +599,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                       </label>
                       <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-slate-700">Type</span>
-                        <select
+                        <StandardSelect
                           value={editFormState.eventType}
                           onChange={(e) => setEditFormState((s) => ({ ...s, eventType: e.target.value as CalendarFormState["eventType"] }))}
                           className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20"
@@ -603,7 +607,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                           <option value="custom">Custom</option>
                           <option value="inspection">Inspection</option>
                           <option value="reminder">Reminder</option>
-                        </select>
+                        </StandardSelect>
                       </label>
                       <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-slate-700">Début</span>
@@ -626,7 +630,7 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                       </label>
                       <label className="block space-y-1.5">
                         <span className="text-sm font-medium text-slate-700">Objet lié</span>
-                        <select
+                        <StandardSelect
                           value={editFormState.relatedType}
                           onChange={(e) => setEditFormState((s) => ({ ...s, relatedType: e.target.value as CalendarFormState["relatedType"], relatedId: "" }))}
                           className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20"
@@ -635,21 +639,22 @@ export default function DashboardCalendar({ organizationId, currentUserId, entri
                           <option value="property">Propriété</option>
                           <option value="unit">Unité</option>
                           <option value="tenant">Locataire</option>
-                        </select>
+                        </StandardSelect>
                       </label>
                       {editFormState.relatedType ? (
                         <label className="block space-y-1.5">
                           <span className="text-sm font-medium text-slate-700">Sélection</span>
-                          <select
+                          <SearchableSelect
+                            label="Élément associé"
                             value={editFormState.relatedId}
-                            onChange={(e) => setEditFormState((s) => ({ ...s, relatedId: e.target.value }))}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm transition focus:border-[#0063fe] focus:outline-none focus:ring-2 focus:ring-[#0063fe]/20"
-                          >
-                            <option value="">Aucun</option>
-                            {availableEditRelatedOptions.map((option) => (
-                              <option key={`${option.type}:${option.id}`} value={option.id}>{option.label}</option>
-                            ))}
-                          </select>
+                            className="w-full"
+                            placeholder={"Aucun"}
+                            onChange={(choice) => setEditFormState((s) => ({ ...s, relatedId: choice }))}
+                            options={[
+                              { value: "", label: "Aucun" },
+                              ...availableEditRelatedOptions.map((option) => ({ value: option.id, label: option.label }))
+                            ]}
+                          />
                         </label>
                       ) : null}
                       {error ? <p className="text-xs text-rose-700">{error}</p> : null}

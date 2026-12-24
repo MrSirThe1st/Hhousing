@@ -1,5 +1,7 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+
 import { PendingButton } from "@/components/universal-loading-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -60,7 +62,7 @@ export default function ReportSaasPaymentButton({
     <div className="space-y-3">
       <label className="block text-xs font-medium text-slate-500">
         Méthode utilisée
-        <select
+        <StandardSelect
           value={method}
           onChange={(event) => setMethod(event.target.value as PlatformSaasPaymentMethod)}
           className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-[#0d1526] dark:text-white"
@@ -71,7 +73,7 @@ export default function ReportSaasPaymentButton({
             </option>
           ))}
           <option value="other">Autre</option>
-        </select>
+        </StandardSelect>
       </label>
       <PendingButton pending={busy}
         type="button"

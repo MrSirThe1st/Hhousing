@@ -1,5 +1,9 @@
 "use client";
 
+import { SelectionModal } from "./selection-modal";
+import { SearchableSelect } from "@/components/searchable-select";
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -129,6 +133,7 @@ export default function LeaseMoveInForm({
     [selectedProperty, moveInMode]
   );
 
+  const [unitPicker, setUnitPicker] = useState<{ propertyId: string; unitId: string } | null>(null);
   const [unitId, setUnitId] = useState<string>(initialUnitId ?? eligibleUnits[0]?.id ?? "");
   const selectedTenant = useMemo(
     () => tenants.find((tenant) => tenant.id === tenantId) ?? null,
@@ -500,38 +505,31 @@ export default function LeaseMoveInForm({
 
             <label className="block text-sm font-medium text-gray-700">
               <span className="mb-1.5 block">Bien</span>
-              <select
+              <SearchableSelect
+                label="Bien"
                 value={propertyId}
-                onChange={(event) => {
-                  const nextPropertyId = event.target.value;
+                className="w-full"
+                placeholder={"Sélectionner un bien"}
+                onChange={(choice) => {
+                  const nextPropertyId = choice;
                   const nextProperty = eligibleProperties.find((item) => item.property.id === nextPropertyId) ?? null;
                   setPropertyId(nextPropertyId);
                   setUnitId(nextProperty?.units.find((unit) => unit.status === "vacant" || (moveInMode === "existing_tenant" && unit.status === "occupied"))?.id ?? "");
                 }}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-              >
-                <option value="">Sélectionner un bien</option>
-                {eligibleProperties.map(({ property }) => (
-                  <option key={property.id} value={property.id}>{property.name}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Sélectionner un bien" },
+                  ...eligibleProperties.map(({ property }) => ({ value: property.id, label: property.name, description: [property.address, property.city].filter(Boolean).join(", ") }))
+                ]}
+              />
             </label>
             {selectedProperty?.property.propertyType === "multi_unit" ? (
-              <label className="block text-sm font-medium text-gray-700">
+              <div className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">{moveInMode === "existing_tenant" ? "Logement" : "Logement libre"}</span>
-                <select
-                  value={selectedUnitId}
-                  onChange={(event) => setUnitId(event.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-                >
-                  <option value="">{moveInMode === "existing_tenant" ? "Sélectionner un logement" : "Sélectionner un logement libre"}</option>
-                  {eligibleUnits.map((unit) => (
-                    <option key={unit.id} value={unit.id}>
-                      {unit.unitNumber}{unit.status === "occupied" ? " (occupée)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <button type="button" aria-haspopup="dialog" className="hh-combobox w-full text-left"
+                  onClick={() => setUnitPicker({ propertyId, unitId: selectedUnitId })}>
+                  <span className="block truncate">{selectedUnit ? `${selectedUnit.unitNumber} · ${formatMoney(selectedUnit.monthlyRentAmount, selectedUnit.currencyCode)}` : "Sélectionner un logement…"}</span>
+                </button>
+              </div>
             ) : (
               <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-600">
                 {eligibleUnits[0]
@@ -541,17 +539,51 @@ export default function LeaseMoveInForm({
             )}
             <label className="block text-sm font-medium text-gray-700">
               <span className="mb-1.5 block">Locataire</span>
-              <select
+              <SearchableSelect
+                label="Locataire"
                 value={tenantId}
-                onChange={(event) => { setConfirmedPhone(undefined); setTenantId(event.target.value); }}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-              >
-                <option value="">Sélectionner un locataire</option>
-                {tenants.map((tenant) => (
-                  <option key={tenant.id} value={tenant.id}>{tenant.fullName}</option>
-                ))}
-              </select>
+                className="w-full"
+                placeholder={"Sélectionner un locataire"}
+                onChange={(choice) => { setConfirmedPhone(undefined); setTenantId(choice); }}
+                options={[
+                  { value: "", label: "Sélectionner un locataire" },
+                  ...tenants.map((tenant) => ({ value: tenant.id, label: tenant.fullName, description: [tenant.email, tenant.phone].filter(Boolean).join(" · ") }))
+                ]}
+              />
             </label>
+            {unitPicker && (
+              <SelectionModal
+                title="Sélectionner un logement"
+                value={unitPicker.unitId}
+                onSelect={(unitId) => setUnitPicker({ ...unitPicker, unitId })}
+                onClose={() => setUnitPicker(null)}
+                onConfirm={() => {
+                  setPropertyId(unitPicker.propertyId);
+                  setUnitId(unitPicker.unitId);
+                  setUnitPicker(null);
+                }}
+                filters={<label className="block text-sm">
+                  <span className="mb-1 block">Bien</span>
+                  <StandardSelect className="w-full" value={unitPicker.propertyId}
+                    onChange={(event) => setUnitPicker({ propertyId: event.target.value, unitId: "" })}>
+                    {eligibleProperties.map(({ property }) => (
+                      <option key={property.id} value={property.id}>{property.name}</option>
+                    ))}
+                  </StandardSelect>
+                </label>}
+                options={(eligibleProperties.find(({ property }) => property.id === unitPicker.propertyId)?.units ?? [])
+                  .map((unit) => ({
+                    value: unit.id,
+                    label: unit.unitNumber,
+                    description: [
+                      unit.status === "vacant" ? "Libre" : unit.status === "occupied" ? "Occupé" : "Inactif",
+                      unit.monthlyRentAmount > 0 ? `Loyer : ${formatMoney(unit.monthlyRentAmount, unit.currencyCode)}` : "Loyer non renseigné",
+                      unit.floorNumber === 0 ? "Rez-de-chaussée" : unit.floorNumber != null ? `Étage ${unit.floorNumber}` : null
+                    ].filter(Boolean).join(" · "),
+                    disabled: unit.status !== "vacant" && !(moveInMode === "existing_tenant" && unit.status === "occupied")
+                  }))}
+              />
+            )}
             {selectedTenant ? (
               <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
                 <p>Téléphone : {selectedTenant.phone ?? "— manquant"}</p>
@@ -616,21 +648,21 @@ export default function LeaseMoveInForm({
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Devise</span>
-                <select
+                <StandardSelect
                   value={currencyCode}
                   onChange={(event) => setCurrencyCode(event.target.value)}
                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
                 >
                   <option value="CDF">CDF (Franc Congolais)</option>
                   <option value="USD">USD (Dollar Américain)</option>
-                </select>
+                </StandardSelect>
               </label>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Fréquence</span>
-                <select
+                <StandardSelect
                   value={paymentFrequency}
                   onChange={(event) => setPaymentFrequency(event.target.value as "monthly" | "quarterly" | "annually")}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
@@ -638,7 +670,7 @@ export default function LeaseMoveInForm({
                   <option value="monthly">Mensuel</option>
                   <option value="quarterly">Trimestriel</option>
                   <option value="annually">Annuel</option>
-                </select>
+                </StandardSelect>
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">
@@ -814,14 +846,14 @@ export default function LeaseMoveInForm({
                     </label>
                     <label className="block text-sm font-medium text-gray-700">
                       <span className="mb-1.5 block">Devise</span>
-                      <select
+                      <StandardSelect
                         value={row.currencyCode}
                         onChange={(event) => updateChargeRow(setDepositRows, row.id, "currencyCode", event.target.value)}
                         className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
                       >
                         <option value="CDF">CDF</option>
                         <option value="USD">USD</option>
-                      </select>
+                      </StandardSelect>
                     </label>
                   </div>
                 ))}
@@ -879,7 +911,7 @@ export default function LeaseMoveInForm({
                       </label>
                       <label className="block text-sm font-medium text-gray-700">
                         <span className="mb-1.5 block">Fréquence</span>
-                        <select
+                        <StandardSelect
                           value={row.frequency}
                           onChange={(event) => updateChargeRow(setOtherCharges, row.id, "frequency", event.target.value)}
                           className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
@@ -888,7 +920,7 @@ export default function LeaseMoveInForm({
                           <option value="monthly">Mensuelle</option>
                           <option value="quarterly">Trimestrielle</option>
                           <option value="annually">Annuelle</option>
-                        </select>
+                        </StandardSelect>
                       </label>
                       <button
                         type="button"

@@ -1,5 +1,8 @@
 "use client";
 
+import { StandardSelect } from "@/components/standard-select";
+import { SearchableSelect } from "@/components/searchable-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import EmptyState from "@/components/empty-state";
@@ -504,7 +507,7 @@ export default function ListingManagementPanel({
 
             <div className={FILTER_FIELD_CLASS}>
               <label className={FILTER_LABEL_CLASS}>Statut</label>
-              <select
+              <StandardSelect
                 value={listingStatusFilter}
                 onChange={(event) => setListingStatusFilter(event.target.value as "all" | "published" | "draft" | "not_configured")}
                 className={FILTER_SELECT_CLASS}
@@ -513,39 +516,33 @@ export default function ListingManagementPanel({
                 <option value="published">Publiée</option>
                 <option value="draft">Brouillon</option>
                 <option value="not_configured">Non configurée</option>
-              </select>
+              </StandardSelect>
             </div>
 
             <div className={FILTER_FIELD_CLASS}>
               <label className={FILTER_LABEL_CLASS}>Ville</label>
-              <select
+              <SearchableSelect
+                label="Ville"
                 value={listingCityFilter}
-                onChange={(event) => setListingCityFilter(event.target.value)}
-                className={FILTER_SELECT_CLASS}
-              >
-                <option value="all">Toutes les villes</option>
-                {listingCityOptions.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
+                onChange={(choice) => setListingCityFilter(choice)}
+                options={[
+                  { value: "all", label: "Toutes les villes" },
+                  ...listingCityOptions.map((city) => ({ value: city, label: city }))
+                ]}
+              />
             </div>
 
             <div className={FILTER_FIELD_CLASS}>
               <label className={FILTER_LABEL_CLASS}>Bien</label>
-              <select
+              <SearchableSelect
+                label="Bien"
                 value={listingPropertyFilter}
-                onChange={(event) => setListingPropertyFilter(event.target.value)}
-                className={FILTER_SELECT_CLASS}
-              >
-                <option value="all">Tous les biens</option>
-                {listingPropertyOptions.map((property) => (
-                  <option key={property.id} value={property.id}>
-                    {property.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(choice) => setListingPropertyFilter(choice)}
+                options={[
+                  { value: "all", label: "Tous les biens" },
+                  ...listingPropertyOptions.map((property) => ({ value: property.id, label: property.name }))
+                ]}
+              />
             </div>
           </div>
 

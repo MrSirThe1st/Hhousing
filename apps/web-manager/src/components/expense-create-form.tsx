@@ -1,5 +1,8 @@
 "use client";
 
+import { SearchableSelect } from "@/components/searchable-select";
+import { StandardSelect } from "@/components/standard-select";
+
 import { requestFailed } from "@/components/request-feedback";
 import { PendingButton } from "@/components/universal-loading-state";
 import UiIcon from "@/components/ui-icon";
@@ -229,36 +232,37 @@ export default function ExpenseCreateForm({
 
         <label className="block text-sm font-medium text-gray-700">
           <span className="mb-1.5 block">Propriété</span>
-          <select
+          <SearchableSelect
+            label="Bien"
             value={form.propertyId}
-            onChange={(event) => setForm((current) => ({ ...current, propertyId: event.target.value, unitId: "" }))}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-          >
-            <option value="">Générale organisation</option>
-            {propertyOptions.map((property) => (
-              <option key={property.id} value={property.id}>{property.name}</option>
-            ))}
-          </select>
+            className="w-full"
+            placeholder={"Générale organisation"}
+            onChange={(choice) => setForm((current) => ({ ...current, propertyId: choice, unitId: "" }))}
+            options={[
+              { value: "", label: "Générale organisation" },
+              ...propertyOptions.map((property) => ({ value: property.id, label: property.name }))
+            ]}
+          />
         </label>
 
         <label className="block text-sm font-medium text-gray-700">
           <span className="mb-1.5 block">Portée</span>
-          <select
+          <SearchableSelect
+            label="Logement"
             value={form.unitId}
-            onChange={(event) => setForm((current) => ({ ...current, unitId: event.target.value }))}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             disabled={form.propertyId.length === 0}
-          >
-            <option value="">{form.propertyId.length === 0 ? "Choisir une propriété d’abord" : "Toute la propriété"}</option>
-            {(propertyUnitOptions.find((item) => item.propertyId === form.propertyId)?.units ?? []).map((unit) => (
-              <option key={unit.id} value={unit.id}>Unité {unit.label}</option>
-            ))}
-          </select>
+            className="w-full"
+            onChange={(choice) => setForm((current) => ({ ...current, unitId: choice }))}
+            options={[
+              { value: "", label: form.propertyId.length === 0 ? "Choisir une propriété d’abord" : "Toute la propriété" },
+              ...(propertyUnitOptions.find((item) => item.propertyId === form.propertyId)?.units ?? []).map((unit) => ({ value: unit.id, label: ["Unité ", unit.label].join("").trim() }))
+            ]}
+          />
         </label>
 
         <label className="block text-sm font-medium text-gray-700">
           <span className="mb-1.5 block">Catégorie</span>
-          <select
+          <StandardSelect
             value={form.category}
             onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as ExpenseCategory }))}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -266,7 +270,7 @@ export default function ExpenseCreateForm({
             {CATEGORY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
-          </select>
+          </StandardSelect>
         </label>
 
         <label className="block text-sm font-medium text-gray-700">
@@ -304,7 +308,7 @@ export default function ExpenseCreateForm({
 
         <label className="block text-sm font-medium text-gray-700">
           <span className="mb-1.5 block">Devise</span>
-          <select
+          <StandardSelect
             value={form.currencyCode}
             onChange={(event) => setForm((current) => ({ ...current, currencyCode: event.target.value }))}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
@@ -312,7 +316,7 @@ export default function ExpenseCreateForm({
           >
             <option value="CDF">CDF (Franc Congolais)</option>
             <option value="USD">USD (Dollar Américain)</option>
-          </select>
+          </StandardSelect>
         </label>
 
         <label className="block text-sm font-medium text-gray-700 md:col-span-2">
