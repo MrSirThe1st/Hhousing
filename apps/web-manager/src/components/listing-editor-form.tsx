@@ -766,7 +766,7 @@ return (
               {[
                 ["showAddress", "Adresse"],
                 ["showRent", "Loyer"],
-                ["showDeposit", "Caution"],
+                ["showDeposit", "Garantie"],
                 ["showAmenities", "Équipements"],
                 ["showFeatures", "Caractéristiques"],
                 ["showBedrooms", "Chambres"],

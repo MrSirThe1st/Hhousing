@@ -198,7 +198,7 @@ export default function PropertyCreateForm({
       }
       const depositAmount = Number(propertyForm.depositAmount);
       if (!Number.isFinite(depositAmount) || depositAmount < 0) {
-        return "Le dépôt de garantie doit être un nombre supérieur ou égal à zéro.";
+        return "Le garantie locative doit être un nombre supérieur ou égal à zéro.";
       }
       if (!propertyForm.currencyCode.trim()) {
         return "Choisissez la devise du loyer.";
@@ -713,7 +713,7 @@ export default function PropertyCreateForm({
                 />
               </label>
               <label className="block">
-                <PropertyFieldLabel icon="shield-check" label="Dépôt de garantie" />
+                <PropertyFieldLabel icon="shield-check" label="Garantie locative" />
                 <input
                   type="number"
                   min="0"
@@ -889,7 +889,7 @@ export default function PropertyCreateForm({
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">Dépôt de garantie</dt>
+                    <dt className="text-slate-500">Garantie locative</dt>
                     <dd className="text-right font-medium text-[#010a19]">
                       {formatMoney(propertyForm.depositAmount, propertyForm.currencyCode)}
                     </dd>
@@ -939,7 +939,7 @@ export default function PropertyCreateForm({
                             {" · "}
                             {unit.sizeSqm.toLocaleString("fr-FR")} m²
                             {" · "}
-                            dépôt de garantie {formatMoney(String(unit.depositAmount), unit.currencyCode)}
+                            garantie locative {formatMoney(String(unit.depositAmount), unit.currencyCode)}
                             {unit.useClass === "residential" && unit.bedroomCount !== null
                               ? ` · ${unit.bedroomCount} ch.`
                               : ""}

@@ -195,7 +195,7 @@ export default function UnitCreateForm({
 
     const depositAmount = Number(unitForm.depositAmount);
     if (!Number.isFinite(depositAmount) || depositAmount < 0) {
-      setError("La caution doit être un nombre supérieur ou égal à zéro.");
+      setError("La garantie locative doit être un nombre supérieur ou égal à zéro.");
       setUnitBusy(false);
       return;
     }
@@ -380,12 +380,12 @@ export default function UnitCreateForm({
             />
           </label>
           <label className="block text-sm font-medium text-gray-700">
-            <UnitFieldLabel icon="deposit" label="Caution" />
+            <UnitFieldLabel icon="deposit" label="Garantie locative" />
             <input
               value={unitForm.depositAmount}
               onChange={(event) => setUnitForm((previous) => ({ ...previous, depositAmount: event.target.value }))}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal"
-              placeholder="Caution"
+              placeholder="Garantie locative"
               inputMode="decimal"
               required
             />

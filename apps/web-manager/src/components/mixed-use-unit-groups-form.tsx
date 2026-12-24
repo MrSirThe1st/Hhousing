@@ -173,7 +173,7 @@ function GroupDrawer({ upper, initial, index, adding, onSave, onCancel }: {
               />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-gray-700">Dépôt de garantie</span>
+              <span className="mb-1.5 block text-sm font-medium text-gray-700">Garantie locative</span>
               <input
                 type="number"
                 min="0"
@@ -344,7 +344,7 @@ function MixedUseCategorySection({
               <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-3 text-slate-600">
                 <p>{group.unitCount} par niveau · {group.floors.map(floorName).join(", ") || "—"}</p>
                 <p>Surface · {group.sizeSqm ? `${group.sizeSqm} m²` : "—"}</p>
-                <p>Dépôt de garantie · {group.depositAmount ? `${group.depositAmount} ${group.currencyCode}` : "—"}</p>
+                <p>Garantie locative · {group.depositAmount ? `${group.depositAmount} ${group.currencyCode}` : "—"}</p>
                 {useClass === "residential" && <p>Chambres · {group.bedroomCount || "—"} · Salles de bain · {group.bathroomCount || "—"}</p>}
                 {extras.length > 0 && <p>{extras.join(", ")}</p>}
               </div>

@@ -69,7 +69,7 @@ describe("lease communication", () => {
     expect((await communicateLease(session, "lease")).map(n => n.status)).toEqual(["sent", "sent"]);
     const body = f.email.mock.calls[0][0].body;
     for (const value of ["Marie &lt;Test&gt;", "Agence", "123", "A4", "Avenue des Fleurs", "21/10/2026",
-      "850 USD", "trimestriel", "100 USD", "partiellement réglé", unpublished]) expect(body).toContain(value);
+      "850 USD", "trimestriel", "Garantie locative — 100 USD — partiellement réglée", unpublished]) expect(body).toContain(value);
     expect(f.createTenantInvitation).not.toHaveBeenCalled();
     expect(f.whatsapp.mock.calls[0][0].activationLink).toBe("");
   });

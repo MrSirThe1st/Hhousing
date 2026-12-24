@@ -9,7 +9,7 @@ function formatPaymentKind(paymentKind: PaymentKind): string {
     case "rent":
       return "Loyer";
     case "deposit":
-      return "Caution";
+      return "Garantie";
     case "prorated_rent":
       return "Loyer partiel";
     case "fee":

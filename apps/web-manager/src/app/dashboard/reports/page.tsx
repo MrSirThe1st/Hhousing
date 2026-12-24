@@ -27,7 +27,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Rapports</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Encaissements, dépenses, créances et cautions issus du grand livre, du {data.filters.from} au {data.filters.to}.
+            Encaissements, dépenses, créances et garanties locatives issus du grand livre, du {data.filters.from} au {data.filters.to}.
             Devise de reporting : {data.reportingCurrency}. Les totaux consolidés convertissent les devises avec les taux historiques. Les montants comptabilisés restent groupés par devise.
           </p>
         </div>
@@ -83,16 +83,16 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps): P
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.receivable.opening} size="sm" /></div>
         </article>
         <article className="hh-card hh-kpi">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions d&apos;ouverture</p>
+          <p className="text-xs uppercase tracking-wide text-slate-500">Garanties locatives d&apos;ouverture</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.opening} size="sm" /></div>
         </article>
         <article className="hh-card hh-kpi">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions reçues / remboursées</p>
+          <p className="text-xs uppercase tracking-wide text-slate-500">Garanties locatives reçues / remboursées</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodCredits} size="sm" /></div>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.periodDebits} size="sm" tone="muted" /></div>
         </article>
         <article className="hh-card hh-kpi">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions de clôture (passif)</p>
+          <p className="text-xs uppercase tracking-wide text-slate-500">Garanties locatives de clôture (passif)</p>
           <div className="mt-2"><CurrencyTotalStack totals={data.statement.deposits.closing} size="sm" /></div>
         </article>
       </div>

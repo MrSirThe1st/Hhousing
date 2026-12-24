@@ -735,7 +735,7 @@ export async function runSeed(client) {
         due_date: toDateOnly(start),
         paid_date: toDateOnly(start),
         status: "paid",
-        note: "Caution",
+        note: "Garantie locative",
         payment_kind: "deposit",
         billing_frequency: "one_time",
         charge_period: null,

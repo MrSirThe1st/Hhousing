@@ -128,7 +128,7 @@ export function validateGroup(group: MixedUseUnitGroupFormState, categoryLabel: 
 
   const depositAmount = parseRequiredNonNegativeNumber(group.depositAmount);
   if (depositAmount === null) {
-    return `${groupLabel} : le dépôt de garantie doit être un nombre supérieur ou égal à zéro.`;
+    return `${groupLabel} : la garantie locative doit être un nombre supérieur ou égal à zéro.`;
   }
 
   if (!group.currencyCode.trim()) {

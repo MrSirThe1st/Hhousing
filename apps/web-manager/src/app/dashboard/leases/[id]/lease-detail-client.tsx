@@ -245,7 +245,7 @@ export default function LeaseDetailClient({
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-400">Montants</h2>
           <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
             <div><p className="text-xs text-slate-500">Loyer mensuel</p><p className="mt-0.5 text-sm font-medium text-[#010a19]">{lease.monthlyRentAmount.toLocaleString("fr-FR")} {lease.currencyCode}</p></div>
-            <div><p className="text-xs text-slate-500">Caution</p><p className="mt-0.5 text-sm font-medium text-[#010a19]">{lease.depositAmount.toLocaleString("fr-FR")} {lease.currencyCode}</p></div>
+            <div><p className="text-xs text-slate-500">Garantie locative</p><p className="mt-0.5 text-sm font-medium text-[#010a19]">{lease.depositAmount.toLocaleString("fr-FR")} {lease.currencyCode}</p></div>
             <div><p className="text-xs text-slate-500">Méthode de signature</p><p className="mt-0.5 text-sm font-medium text-[#010a19]">{lease.signingMethod ? (SIGNING_METHOD_LABELS[lease.signingMethod] ?? lease.signingMethod) : "—"}</p></div>
             <div><p className="text-xs text-slate-500">Signé le</p><p className="mt-0.5 text-sm font-medium text-[#010a19]">{lease.signedAt ?? "—"}</p></div>
           </div>

@@ -20,7 +20,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Revenus</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Loyers encaissés sur les 12 derniers mois. Filtrez une maison pour voir ce qu&apos;elle a rapporté. Les cautions ne sont pas comptées comme revenu.
+          Loyers encaissés sur les 12 derniers mois. Filtrez une maison pour voir ce qu&apos;elle a rapporté. Les garanties locatives ne sont pas comptées comme revenu.
         </p>
       </div>
 
@@ -44,7 +44,7 @@ export default async function RevenuesPage({ searchParams }: RevenuesPageProps):
         <div className="hidden h-10 w-px self-center bg-slate-200 sm:block" />
 
         <div className="min-w-[9rem]">
-          <p className="text-xs uppercase tracking-wide text-slate-500">Cautions reçues (période)</p>
+          <p className="text-xs uppercase tracking-wide text-slate-500">Garanties locatives reçues (période)</p>
           <div className="mt-2">
             <CurrencyTotalStack totals={dataset.depositLiabilityTotals} tone="muted" />
           </div>

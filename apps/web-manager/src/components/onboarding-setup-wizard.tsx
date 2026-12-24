@@ -184,7 +184,7 @@ export default function OnboardingSetupWizard({
                 {[
                   { title: "Ajouter un bien", detail: "Adresse, loyer et devise (CDF ou USD)." },
                   { title: "Ajouter un locataire", detail: "Nom et téléphone WhatsApp." },
-                  { title: "Enregistrer le bail", detail: "Qui habite où, loyer et caution." }
+                  { title: "Enregistrer le bail", detail: "Qui habite où, loyer et garantie locative." }
                 ].map((item, index) => (
                   <div
                     key={item.title}
@@ -269,7 +269,7 @@ export default function OnboardingSetupWizard({
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Enregistrez le bail</h2>
                 <p className="mt-2 text-sm text-slate-600">
-                  Reliez le locataire au logement : loyer, dates et caution.
+                  Reliez le locataire au logement : loyer, dates et garantie locative.
                 </p>
               </div>
               {progress.leaseCount > 0 ? (
@@ -287,7 +287,7 @@ export default function OnboardingSetupWizard({
                   className="w-full rounded-xl border border-[#0063fe] bg-[#0063fe]/5 px-4 py-4 text-left transition hover:bg-[#0063fe]/10 disabled:opacity-60"
                 >
                   <p className="font-semibold text-[#010a19]">Ouvrir l&apos;assistant bail</p>
-                  <p className="mt-1 text-sm text-slate-600">Qui → où → loyer → caution → confirmer.</p>
+                  <p className="mt-1 text-sm text-slate-600">Qui → où → loyer → garantie locative → confirmer.</p>
                 </button>
               )}
               {progress.propertyCount === 0 || progress.tenantCount === 0 ? (

@@ -2012,3 +2012,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Use one confirmation modal for property assignments from Par bien, Catalogue, and Mes artisans. Creating a private provider remains a separate action.
 - Impact: The existing assignment endpoint, property scope, and permissions are unchanged.
 - Tests: TypeScript and 15 isolated Chromium assertions passed with mocked requests, covering confirmation, cancellation, duplicate prevention, failures, and private provider creation.
+
+---
+
+## 2026-12-24
+- Type: Frontend and French copy
+- Description: Prefill the move-in guarantee amount and currency from the selected unit. Keep manual edits until the unit changes. Use « Garantie locative » in French deposit labels and move-in communications.
+- Impact: The existing deposit fields, posting logic and CSV field names are unchanged. A legacy default payment note is localized at display time.
+- Tests: Web TypeScript, 26 focused tests and 10 isolated Chromium checks with mocked requests passed.

@@ -41,9 +41,16 @@ const STATUS_LABELS: Record<PaymentStatus, string> = {
   cancelled: "Annulé"
 };
 
+function displayPaymentNote(payment: Pick<Payment, "paymentKind" | "note">): string | null {
+  if (payment.paymentKind === "deposit" && payment.note?.trim().toLowerCase() === "caution") {
+    return "Garantie locative";
+  }
+  return payment.note;
+}
+
 const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   rent: "Loyer",
-  deposit: "Caution",
+  deposit: "Garantie locative",
   prorated_rent: "Loyer partiel",
   fee: "Frais",
   other: "Autre"
@@ -163,7 +170,7 @@ export default function PaymentManagementPanel({
         payment.tenantId,
         payment.leaseId,
         payment.chargePeriod,
-        payment.note,
+        displayPaymentNote(payment),
         lease?.tenantFullName,
         lease?.id
       ]
@@ -806,7 +813,7 @@ export default function PaymentManagementPanel({
                   },
                   {
                     header: "Note",
-                    render: (payment) => <span className="text-gray-500">{payment.note ?? "—"}</span>
+                    render: (payment) => <span className="text-gray-500">{displayPaymentNote(payment) ?? "—"}</span>
                   },
                   {
                     header: "Actions",
@@ -840,7 +847,7 @@ export default function PaymentManagementPanel({
                     </div>
                     {payment.note && (
                       <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded-md italic">
-                        Note: {payment.note}
+                        Note: {displayPaymentNote(payment)}
                       </p>
                     )}
                     <div className="flex justify-between items-center pt-2 border-t border-slate-100">

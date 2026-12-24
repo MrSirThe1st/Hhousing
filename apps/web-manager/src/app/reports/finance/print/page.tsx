@@ -111,7 +111,7 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
 
         <section className="mt-6 grid gap-4 md:grid-cols-4">
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Revenus (hors dépôts)</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Revenus (hors garanties locatives)</p>
             <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(revenueDataset.revenueTotals)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
@@ -134,16 +134,16 @@ export default async function PrintReportPage({ searchParams }: PrintReportPageP
             <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.receivable.opening)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions d&apos;ouverture</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Garanties locatives d&apos;ouverture</p>
             <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.deposits.opening)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions reçues / remboursées</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Garanties locatives reçues / remboursées</p>
             <p className="mt-2 text-sm font-semibold">{formatCurrencySummary(statement.deposits.periodCredits)}</p>
             <p className="mt-1 text-sm text-gray-600">{formatCurrencySummary(statement.deposits.periodDebits)}</p>
           </article>
           <article className="rounded-xl border border-gray-200 p-4">
-            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Cautions de clôture</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-gray-400">Garanties locatives de clôture</p>
             <p className="mt-2 text-lg font-semibold">{formatCurrencySummary(statement.deposits.closing)}</p>
           </article>
         </section>

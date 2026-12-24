@@ -107,7 +107,7 @@ export const OPERATION_FEATURES = [
     id: "leases",
     title: "Contrats et locataires, un seul flux",
     description:
-      "De l'affectation au bail actif : créez le contrat, suivez dépôt et échéances, et gardez le dossier locataire complet au même endroit.",
+      "De l'affectation au bail actif : créez le contrat, suivez la garantie locative et les échéances, et gardez le dossier locataire complet au même endroit.",
     items: [
       "Biens, logements et baux liés",
       "Invitations locataires",

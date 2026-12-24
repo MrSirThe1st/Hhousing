@@ -37,8 +37,8 @@ export default function ReportingCurrencyConsolidated({
     ["Performance nette consolidée", conversion.performanceNet],
     ["Créances d'ouverture consolidées", conversion.receivableOpening],
     ["Créances de clôture consolidées", conversion.receivableClosing],
-    ["Cautions d'ouverture consolidées", conversion.depositsOpening],
-    ["Cautions de clôture consolidées", conversion.depositsClosing]
+    ["Garanties locatives d'ouverture consolidées", conversion.depositsOpening],
+    ["Garanties locatives de clôture consolidées", conversion.depositsClosing]
   ] as const;
 
   return (

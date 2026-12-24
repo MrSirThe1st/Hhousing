@@ -151,7 +151,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
   function goNextFromDeposit(): void {
     if (disposition === "partial_retention") {
       if (retentionAmount <= 0 || retentionAmount >= depositHeldAmount) {
-        setError("Pour une retenue partielle, indiquez un montant entre 0 et le dépôt.");
+        setError("Pour une retenue partielle, indiquez un montant entre 0 et le montant de la garantie locative.");
         return;
       }
     }
@@ -186,7 +186,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
       <div className="flex gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
         <span className={step === "departure" ? "text-[#0063fe]" : ""}>1. Départ</span>
         <span>/</span>
-        <span className={step === "deposit" ? "text-[#0063fe]" : ""}>2. Caution</span>
+        <span className={step === "deposit" ? "text-[#0063fe]" : ""}>2. Garantie</span>
         <span>/</span>
         <span className={step === "summary" ? "text-[#0063fe]" : ""}>3. Résumé</span>
       </div>
@@ -288,12 +288,12 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
 
       {step === "deposit" ? (
         <section className="hh-card space-y-4">
-          <h2 className="text-lg font-semibold text-[#010a19]">Caution</h2>
+          <h2 className="text-lg font-semibold text-[#010a19]">Garantie locative</h2>
 
           {depositContext ? (
             <div className="space-y-1 rounded-lg bg-slate-50 px-4 py-3 text-sm">
               <p>
-                Caution enregistrée:{" "}
+                Garantie locative enregistrée:{" "}
                 <span className="font-semibold">{formatMoney(depositContext.paidDepositAmount, currencyCode)}</span>
               </p>
               {depositContext.leaseDepositAmount !== depositContext.paidDepositAmount ? (
@@ -326,7 +326,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#010a19]">Situation du dépôt</p>
+            <p className="text-sm font-semibold text-[#010a19]">Situation de la garantie locative</p>
             <div className="mt-2 space-y-2">
               {([
                 ["full_refund", "À rembourser"],
@@ -417,7 +417,7 @@ export default function MoveOutFlowClient({ id, initialLease }: MoveOutFlowClien
             {(showLeaseEndDate ? leaseEndDate : departureEffectiveDate) !== departureEffectiveDate ? (
               <div className="flex justify-between gap-4"><dt className="text-slate-500">Fin du bail</dt><dd className="font-medium">{leaseEndDate}</dd></div>
             ) : null}
-            <div className="flex justify-between gap-4"><dt className="text-slate-500">Caution</dt><dd className="font-medium">{formatMoney(depositHeldAmount, currencyCode)}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-slate-500">Garantie locative</dt><dd className="font-medium">{formatMoney(depositHeldAmount, currencyCode)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-slate-500">Retenue</dt><dd className="font-medium">{formatMoney(effectiveRetention, currencyCode)}</dd></div>
             <div className="flex justify-between gap-4 border-t border-slate-100 pt-3"><dt className="text-slate-500">Montant à rembourser</dt><dd className="text-base font-semibold">{formatMoney(refundAmount, currencyCode)}</dd></div>
           </dl>

@@ -22,7 +22,7 @@ type WizardStep = "who" | "rent" | "deposit" | "confirm";
 const WIZARD_STEPS: Array<{ id: WizardStep; label: string }> = [
   { id: "who", label: "Qui ?" },
   { id: "rent", label: "Loyer" },
-  { id: "deposit", label: "Caution" },
+  { id: "deposit", label: "Garantie" },
   { id: "confirm", label: "Confirmer" }
 ];
 
@@ -40,7 +40,7 @@ interface ChargeRowState {
 function createChargeRow(chargeType: ChargeType, currencyCode = "CDF"): ChargeRowState {
   return {
     id: `${chargeType}_${Math.random().toString(36).slice(2, 8)}`,
-    label: chargeType === "deposit" ? "Caution" : "",
+    label: chargeType === "deposit" ? "Garantie locative" : "",
     amount: "",
     currencyCode,
     frequency: chargeType === "deposit" ? "one_time" : "monthly",
@@ -138,14 +138,16 @@ export default function LeaseMoveInForm({
     ? eligibleUnits[0]
     : eligibleUnits.find((unit) => unit.id === unitId);
   const selectedUnitId = selectedUnit?.id ?? "";
-  const rentSourceId = useRef("");
+  const leaseDefaultsUnitId = useRef("");
 
   useEffect(() => {
     // A refresh can replace the unit object without changing the negotiated lease.
-    if (rentSourceId.current === selectedUnitId) return;
-    rentSourceId.current = selectedUnitId;
+    if (leaseDefaultsUnitId.current === selectedUnitId) return;
+    leaseDefaultsUnitId.current = selectedUnitId;
     if (!selectedUnit) {
       setMonthlyRentAmount("");
+      setDepositRows([createChargeRow("deposit")]);
+      setExternalDepositAmount("");
       return;
     }
 
@@ -153,7 +155,10 @@ export default function LeaseMoveInForm({
     const amount = selectedUnit.monthlyRentAmount;
     setMonthlyRentAmount(Number.isFinite(amount) && amount > 0 ? String(amount) : "");
     setCurrencyCode(selectedUnit.currencyCode);
-    setDepositRows((previous) => previous.map((row) => ({ ...row, currencyCode: selectedUnit.currencyCode })));
+    const deposit = selectedUnit.depositAmount;
+    const depositAmount = Number.isFinite(deposit) && deposit > 0 ? String(deposit) : "";
+    setDepositRows([{ ...createChargeRow("deposit", selectedUnit.currencyCode), amount: depositAmount }]);
+    setExternalDepositAmount(depositAmount);
     setOtherCharges((previous) => previous.map((row) => ({ ...row, currencyCode: selectedUnit.currencyCode })));
   }, [selectedUnit, selectedUnitId]);
 
@@ -241,17 +246,17 @@ export default function LeaseMoveInForm({
       if (depositAlreadyPaid) {
         const externalAmount = Number(externalDepositAmount);
         if (!Number.isFinite(externalAmount) || externalAmount <= 0) {
-          return "Indiquez le montant de la caution déjà payée.";
+          return "Indiquez le montant de la garantie locative déjà payée.";
         }
         return null;
       }
 
       const filledDeposits = depositRows.filter((row) => row.label.trim().length > 0 && row.amount.trim().length > 0);
       if (filledDeposits.length === 0) {
-        return "Ajoutez au moins une caution, ou indiquez qu'elle est déjà payée.";
+        return "Ajoutez au moins une garantie locative, ou indiquez qu'elle est déjà payée.";
       }
       if (filledDeposits.some((row) => !Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0)) {
-        return "Chaque caution doit avoir un montant positif.";
+        return "Chaque garantie locative doit avoir un montant positif.";
       }
 
       const filledExtras = otherCharges.filter((row) => row.label.trim().length > 0 && row.amount.trim().length > 0);
@@ -725,9 +730,9 @@ export default function LeaseMoveInForm({
         {step === "deposit" ? (
           <section className="hh-card space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-[#010a19]">Caution</h2>
+              <h2 className="text-lg font-semibold text-[#010a19]">Garantie locative</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Indiquez le montant et si la caution est déjà reçue ou encore à encaisser.
+                Indiquez le montant et si la garantie locative est déjà reçue ou encore à encaisser.
               </p>
             </div>
 
@@ -754,7 +759,7 @@ export default function LeaseMoveInForm({
                 }`}
               >
                 <p className="font-semibold text-[#010a19]">À encaisser</p>
-                <p className="mt-1 text-sm text-slate-600">Créer une caution à marquer comme payée plus tard.</p>
+                <p className="mt-1 text-sm text-slate-600">Créer une garantie locative à marquer comme payée plus tard.</p>
               </button>
             </div>
 
@@ -768,7 +773,11 @@ export default function LeaseMoveInForm({
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
                     placeholder="Montant"
                     inputMode="decimal"
+                    aria-describedby="external-guarantee-currency"
                   />
+                  <span id="external-guarantee-currency" className="mt-1 block text-xs text-slate-500">
+                    Devise du bail : {currencyCode}
+                  </span>
                 </label>
                 <label className="block text-sm font-medium text-gray-700">
                   <span className="mb-1.5 block">Note (facultative)</span>
@@ -790,7 +799,7 @@ export default function LeaseMoveInForm({
                         value={row.label}
                         onChange={(event) => updateChargeRow(setDepositRows, row.id, "label", event.target.value)}
                         className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-                        placeholder="Caution"
+                        placeholder="Garantie"
                       />
                     </label>
                     <label className="block text-sm font-medium text-gray-700">
@@ -943,7 +952,7 @@ export default function LeaseMoveInForm({
                 <dd className="text-right font-medium text-[#010a19]">{formatDisplayDate(recurringStartDate)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Caution</dt>
+                <dt className="text-slate-500">Garantie locative</dt>
                 <dd className="text-right font-medium text-[#010a19]">{depositSummary}</dd>
               </div>
               {moveInMode === "existing_tenant" && skipFirstRent ? (

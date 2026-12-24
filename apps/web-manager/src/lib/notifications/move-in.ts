@@ -28,8 +28,8 @@ export function moveInBody(lease: Lease, org: Organization, tenant: Tenant, labe
   balance: number | null, link?: string) {
   const money = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) + " " + lease.currencyCode;
   const contact = [org.contactEmail, org.contactPhone, org.contactWhatsapp, org.address].filter(Boolean).join(" · ");
-  const deposit = !lease.depositAmount ? "aucun dépôt prévu" : balance === null ? "statut indisponible" : balance <= 0
-    ? "aucun versement enregistré" : balance >= lease.depositAmount ? "réglé" : "partiellement réglé";
+  const deposit = !lease.depositAmount ? "aucune garantie prévue" : balance === null ? "statut indisponible" : balance <= 0
+    ? "aucun versement enregistré" : balance >= lease.depositAmount ? "réglée" : "partiellement réglée";
   const frequency = { monthly: "mensuel", quarterly: "trimestriel", annually: "annuel" }[lease.paymentFrequency];
   const downloads = tenantDownloads();
   const urls = [downloads.apple, downloads.google].filter((url): url is string => !!url);
@@ -43,7 +43,7 @@ export function moveInBody(lease: Lease, org: Organization, tenant: Tenant, labe
       "Début du bail — " + date(lease.startDate),
       "Loyer mensuel — " + money(lease.monthlyRentAmount) + " · Paiement " + frequency,
       "Début des paiements — " + date(lease.paymentStartDate) + " · Jour d’échéance — " + lease.dueDayOfMonth,
-      "Dépôt de garantie — " + money(lease.depositAmount) + " — " + deposit,
+      "Garantie locative — " + money(lease.depositAmount) + " — " + deposit,
       "Pour connaître les modalités de règlement, contactez votre gestionnaire."
     ].filter(Boolean).map(escape),
     link ? '<a href="' + escape(link) + '">Activez votre compte Mon Espace</a> et choisissez votre mot de passe.' :
