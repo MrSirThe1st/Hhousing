@@ -74,7 +74,7 @@ export default function PrestatairesCataloguePanel({
         setError(result.error ?? "Affectation impossible");
         return;
       }
-      setMessage("Prestataire ajouté au bien.");
+      setMessage("Prestataire affecté au bien.");
       setChoosingFor(null);
       if (!propertyId) {
         syncPropertyId(targetPropertyId);
@@ -127,7 +127,7 @@ export default function PrestatairesCataloguePanel({
 
       {choosingFor ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="font-medium">Choisir un bien</p>
+          <p className="font-medium">Affecter à un bien</p>
           <p className="mt-1 text-amber-800/80 dark:text-amber-200/80">
             Sélectionnez le bien auquel affecter ce prestataire.
           </p>
@@ -198,7 +198,7 @@ export default function PrestatairesCataloguePanel({
                           onClick={() => onAddClick(provider.id)}
                           className="hh-btn hh-btn-ghost hh-btn-sm"
                         >
-                          <UiIcon name="plus" /> Ajouter au bien
+                          <UiIcon name="plus" /> Affecter à un bien
                         </PendingButton>
                       )}
                     </td>

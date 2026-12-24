@@ -140,7 +140,7 @@ export default function PrestatairesParBienPanel({
             onClick={() => setAssignOpen(true)}
             className="hh-btn hh-btn-primary"
           >
-            <UiIcon name="plus" /> Ajouter un prestataire
+            <UiIcon name="plus" /> Affecter un prestataire
           </button>
         ) : null}
       </div>
@@ -171,7 +171,7 @@ export default function PrestatairesParBienPanel({
                       onClick={() => setAssignOpen(true)}
                       className="hh-btn hh-btn-ghost hh-btn-sm mt-3"
                     >
-                      <UiIcon name="plus" /> Ajouter
+                      <UiIcon name="plus" /> Affecter un prestataire
                     </button>
                   ) : null}
                 </td>
@@ -192,7 +192,7 @@ export default function PrestatairesParBienPanel({
                         onClick={() => void onUnassign(provider.id)}
                         className="text-xs font-medium text-red-600 hover:underline disabled:opacity-60"
                       >
-                        Retirer
+                        Retirer du bien
                       </PendingButton>
                     ) : null}
                   </td>
@@ -206,6 +206,10 @@ export default function PrestatairesParBienPanel({
       <PrestatairesAssignModal
         open={assignOpen}
         onClose={() => setAssignOpen(false)}
+        onAssigned={() => {
+          setError(null);
+          setMessage("Prestataire affecté au bien.");
+        }}
         propertyId={selectedPropertyId}
         propertyName={selectedProperty?.name}
         platformProviders={platformProviders}

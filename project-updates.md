@@ -1990,3 +1990,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Send French tenancy confirmation after activation, reuse the existing account and document workflows, and show channel acceptance, skips, failures and targeted retries. Require confirmation for the WhatsApp phone fallback. Hide unpublished downloads.
 - Impact: No financial writes, schema or acceptance changes. Signed lease copies are explicitly identified at upload. Configure the server retry secret and approved French WhatsApp templates as documented in docs/tenant-move-in-communications.md. Interrupted sends with unknown outcome require provider verification.
 - Tests: Web-manager typecheck and 33 targeted tests passed with mocked notification providers. No real messages, migration, push or deployment.
+
+---
+
+## 2026-12-24
+- Type: Frontend (Artisans et services)
+- Description: Clarify labels for provider creation, property assignment, removal, and record deletion. Show assignment confirmation after a successful request.
+- Impact: Copy and feedback in the five provider panels and modals. Existing requests and permissions are unchanged.
+- Tests: Targeted action-label and handler checks, TypeScript, and Git whitespace checks passed.

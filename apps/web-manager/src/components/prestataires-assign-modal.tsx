@@ -12,6 +12,7 @@ type AssignTab = "catalogue" | "mine";
 interface PrestatairesAssignModalProps {
   open: boolean;
   onClose: () => void;
+  onAssigned: () => void;
   propertyId: string;
   propertyName?: string;
   platformProviders: ServiceProviderWithCategory[];
@@ -22,6 +23,7 @@ interface PrestatairesAssignModalProps {
 export default function PrestatairesAssignModal({
   open,
   onClose,
+  onAssigned,
   propertyId,
   propertyName,
   platformProviders,
@@ -67,6 +69,7 @@ export default function PrestatairesAssignModal({
         return;
       }
       setSelectedId(null);
+      onAssigned();
       onClose();
       router.refresh();
     } catch {
@@ -82,7 +85,7 @@ export default function PrestatairesAssignModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Ajouter un prestataire"
+      aria-label="Affecter un prestataire"
     >
       <div
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-[#0d1526]"
@@ -91,7 +94,7 @@ export default function PrestatairesAssignModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-semibold text-[#010a19] dark:text-white">
-              Ajouter un prestataire
+              Affecter un prestataire
             </h2>
             <p className="mt-0.5 text-sm text-slate-500">
               {propertyName ? `Bien : ${propertyName}` : "Choisir dans le catalogue ou vos prestataires"}
@@ -200,7 +203,7 @@ export default function PrestatairesAssignModal({
             disabled={pending || !selectedId}
             className="hh-btn hh-btn-primary"
           >
-            Confirmer
+            Affecter au bien
           </PendingButton>
         </div>
       </div>

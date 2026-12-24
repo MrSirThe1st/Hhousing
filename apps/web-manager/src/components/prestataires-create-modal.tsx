@@ -136,7 +136,7 @@ export default function PrestatairesCreateModal({
                         handleClose();
                       }}
                     >
-                      <UiIcon name="plus" /> Ajouter à un bien
+                      <UiIcon name="plus" /> Affecter à un bien
                     </button>
                   ) : (
                     <a

@@ -100,7 +100,7 @@ export default function PrestatairesMesPanel({
   }
 
   async function onDelete(providerId: string): Promise<void> {
-    if (!confirm("Supprimer ce prestataire ?")) {
+    if (!confirm("Supprimer le prestataire ?")) {
       return;
     }
     setPending(true);
@@ -126,7 +126,7 @@ export default function PrestatairesMesPanel({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <label className="block text-sm sm:min-w-55">
-          <span className="mb-1 block text-slate-600 dark:text-slate-300">Bien cible (pour Affecter)</span>
+          <span className="mb-1 block text-slate-600 dark:text-slate-300">Bien cible pour l’affectation</span>
           <select
             value={propertyId}
             onChange={(event) => syncPropertyId(event.target.value)}
@@ -160,7 +160,7 @@ export default function PrestatairesMesPanel({
 
       {choosingFor ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="font-medium">Choisir un bien</p>
+          <p className="font-medium">Affecter à un bien</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
             <select
               className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 dark:border-amber-700 dark:bg-[#0d1526]"
@@ -211,7 +211,7 @@ export default function PrestatairesMesPanel({
                       onClick={() => setCreateOpen(true)}
                       className="hh-btn hh-btn-ghost hh-btn-sm mt-3"
                     >
-                      <UiIcon name="plus" /> Ajouter
+                      <UiIcon name="plus" /> Ajouter un prestataire
                     </button>
                   ) : null}
                 </td>
@@ -238,7 +238,7 @@ export default function PrestatairesMesPanel({
                             onClick={() => onAffecter(provider.id)}
                             className="text-xs font-medium text-[#0063fe] hover:underline disabled:opacity-60"
                           >
-                            Affecter
+                            Affecter à un bien
                           </PendingButton>
                         )
                       ) : null}
@@ -248,7 +248,7 @@ export default function PrestatairesMesPanel({
                           onClick={() => void onDelete(provider.id)}
                           className="hh-btn hh-btn-ghost hh-btn-sm hh-btn-destructive"
                         >
-                          <UiIcon name="trash-2" /> Supprimer
+                          <UiIcon name="trash-2" /> Supprimer le prestataire
                         </PendingButton>
                       ) : null}
                     </td>
