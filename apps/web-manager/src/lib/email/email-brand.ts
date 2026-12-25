@@ -1,4 +1,5 @@
 import type { Brand, Organization } from "@hhousing/domain";
+import { z } from "zod";
 
 /** Tokens for branded outbound email copy and From display name. */
 export type EmailBrandTokens = {
@@ -55,9 +56,25 @@ export async function resolveEmailBrandTokens(input: {
   }
 }
 
-export function formatResendFromAddress(fromEmail: string, fromName: string): string {
-  const safeName = fromName.replace(/[\r\n<>]/g, "").trim() || DEFAULT_EMAIL_BRAND.fromName;
-  return `${safeName} <${fromEmail}>`;
+const senderEmailSchema = z.string().email();
+
+export function formatResendFromAddress(configuredSender: string, brandName?: string): string {
+  if (/[\r\n]/.test(configuredSender)) throw new Error("RESEND_INVALID_FROM_ADDRESS");
+
+  const sender = configuredSender.trim();
+  const formatted = sender.match(/^([^<>]*)<\s*([^<>]+?)\s*>$/);
+  // Older configurations can also contain "Display Name address@example.com".
+  const legacy = formatted ? null : sender.match(/^([^@<>]+)\s+([^\s<>]+@[^\s<>]+)$/);
+  const address = senderEmailSchema.safeParse(formatted?.[2] ?? legacy?.[2] ?? sender);
+  if (!address.success) throw new Error("RESEND_INVALID_FROM_ADDRESS");
+
+  const configuredName = formatted?.[1] ?? legacy?.[1] ?? "";
+  const cleanName = (name: string) => name.replace(/[\u0000-\u001f\u007f<>]/g, "").trim();
+  const displayName = cleanName(brandName ?? "") || cleanName(configuredName) || DEFAULT_EMAIL_BRAND.fromName;
+  const quotedName = displayName.match(/^"(.*)"$/);
+  const name = quotedName ? quotedName[1].replace(/\\(["\\])/g, "$1") : displayName;
+  const safeName = /["\\(),:;@.\[\]]/.test(name) ? `"${name.replace(/["\\]/g, "\\$&")}"` : name;
+  return `${safeName || DEFAULT_EMAIL_BRAND.fromName} <${address.data}>`;
 }
 
 export function buildBrandedEmailSubjects(displayName: string): {

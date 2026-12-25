@@ -2036,3 +2036,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Center shared animated loaders in the viewport, shell content area or local section according to their scope.
 - Impact: Inline and button placement, animation assets, skeletons and maintenance mode are unchanged.
 - Tests: TypeScript and 29 positioning assertions per viewport passed in isolated Chromium desktop and 390-pixel layouts. Admin and owner screenshots reviewed.
+
+---
+
+## 2026-12-25
+- Type: Transactional email
+- Description: Normalize Resend sender configuration to one display name and mailbox, including existing formatted values and brand overrides. Apply the same formatter to demo requests.
+- Impact: Haraka and Orbit brand resolution is unchanged. Invalid sender values fail before the provider request.
+- Tests: TypeScript and 26 focused tests passed. Resend requests were mocked.

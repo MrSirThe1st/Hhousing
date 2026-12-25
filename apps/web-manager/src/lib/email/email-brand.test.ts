@@ -61,6 +61,13 @@ describe("email brand tokens", () => {
     );
   });
 
+  it("preserves the configured display name when there is no brand override", () => {
+    expect(formatResendFromAddress('  "Orbit, Inc." < sender@example.com >  ')).toBe(
+      '"Orbit, Inc." <sender@example.com>'
+    );
+    expect(formatResendFromAddress(" sender@example.com ")).toBe("Haraka Property <sender@example.com>");
+  });
+
   it("exposes Haraka interim defaults", () => {
     expect(DEFAULT_EMAIL_BRAND.displayName).toBe("Haraka Property");
   });

@@ -4,6 +4,7 @@ import {
   formatDemoSlotForDisplay,
   isValidDemoSlot
 } from "../../../lib/demo-booking";
+import { formatResendFromAddress } from "../../../lib/email/email-brand";
 import { jsonResponse } from "../shared";
 
 type DemoRequestBody = {
@@ -124,7 +125,7 @@ export async function POST(request: Request): Promise<Response> {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        from: fromEmail,
+        from: formatResendFromAddress(fromEmail),
         to: [toEmail],
         reply_to: data.email,
         subject: `Demande de démo — ${data.fullName} — ${scheduledLabel}`,

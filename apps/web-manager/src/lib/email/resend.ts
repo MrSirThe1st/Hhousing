@@ -280,9 +280,7 @@ async function sendEmail(params: {
 }): Promise<void> {
   const { apiKey, fromEmail } = createResendClient();
   const resolvedFromEmail = params.fromEmailOverride?.trim() || fromEmail;
-  const from = params.fromName
-    ? formatResendFromAddress(resolvedFromEmail, params.fromName)
-    : resolvedFromEmail;
+  const from = formatResendFromAddress(resolvedFromEmail, params.fromName);
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
