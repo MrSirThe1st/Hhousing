@@ -51,12 +51,14 @@ export const CORE_MODULE_COVERAGE: readonly CoreModuleCoverage[] = [
     apiRoutePrefixes: [
       "/api/payments",
       "/api/invoices",
+      "/api/receipts",
       "/api/expenses",
       "/api/exchange-rates"
     ],
     dashboardPathPrefixes: [
       "/dashboard/payments",
       "/dashboard/invoices",
+      "/dashboard/receipts",
       "/dashboard/expenses",
       "/dashboard/revenues"
     ],

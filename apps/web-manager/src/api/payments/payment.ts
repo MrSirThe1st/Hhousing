@@ -26,6 +26,7 @@ import { requirePermission } from "../organizations/permissions";
 import { logOperatorAuditEvent } from "../audit-log";
 import { tryNotifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
 import type { notifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
+import { tryNotifyPaymentReceipt } from "../../lib/notifications/payment-receipt-notification";
 import {
   postLedgerAfterPaymentCreated,
   postLedgerAfterPaymentMarkedPaid
@@ -369,6 +370,22 @@ export async function markPaymentPaid(
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Payment not found or already cancelled" }
     };
+  }
+
+  if (payment.status === "paid" && deps.tenantRepository && deps.invoiceRepository) {
+    const organization = deps.organizationRepository
+      ? await deps.organizationRepository.getOrganizationById(payment.organizationId)
+      : null;
+    await tryNotifyPaymentReceipt({
+      payment,
+      invoice: syncResult?.invoice ?? null,
+      organizationId: payment.organizationId,
+      tenantId: payment.tenantId,
+      invoiceRepository: deps.invoiceRepository,
+      tenantRepository: deps.tenantRepository,
+      organizationRepository: deps.organizationRepository,
+      organization
+    });
   }
 
   if (

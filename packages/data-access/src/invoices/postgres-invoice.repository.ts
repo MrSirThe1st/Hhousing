@@ -1152,6 +1152,31 @@ export function createPostgresInvoiceRepository(client: InvoiceQueryable): Invoi
       return result.rows[0] ? mapInvoice(result.rows[0]) : null;
     },
 
+    async listInvoicePaymentApplications(organizationId: string): Promise<InvoicePaymentApplication[]> {
+      const result = await client.query<InvoicePaymentApplicationRow>(
+        `select ${APPLICATION_SELECT_COLUMNS}
+         from invoice_payment_applications
+         where organization_id = $1
+         order by applied_at desc, created_at desc`,
+        [organizationId]
+      );
+      return result.rows.map(mapApplication);
+    },
+
+    async getInvoicePaymentApplicationByPaymentId(
+      paymentId: string,
+      organizationId: string
+    ): Promise<InvoicePaymentApplication | null> {
+      const result = await client.query<InvoicePaymentApplicationRow>(
+        `select ${APPLICATION_SELECT_COLUMNS}
+         from invoice_payment_applications
+         where organization_id = $1 and payment_id = $2
+         limit 1`,
+        [organizationId, paymentId]
+      );
+      return result.rows[0] ? mapApplication(result.rows[0]) : null;
+    },
+
     async getInvoiceDetail(invoiceId: string, organizationId: string): Promise<InvoiceDetailRecord | null> {
       const invoice = await this.getInvoiceById(invoiceId, organizationId);
       if (!invoice) {

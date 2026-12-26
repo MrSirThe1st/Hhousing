@@ -73,5 +73,9 @@ describe("invoice document brand accent", () => {
     expect(html).toContain("--brand: #0F766E");
     expect(html).toContain("--brand-soft: #0F766E");
     expect(html).toContain("Immeuble Demo");
+    expect(html).toContain("Facture");
+    expect(html).toContain("Facturé à");
+    expect(html).not.toContain("Bill To");
+    expect(html).not.toContain(">Invoice<");
   });
 });

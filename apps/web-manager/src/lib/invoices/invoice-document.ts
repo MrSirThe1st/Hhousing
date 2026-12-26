@@ -283,7 +283,7 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
   </head>
   <body>
     <article class="sheet">
-      <h1 class="top-title">Invoice</h1>
+      <h1 class="top-title">Facture</h1>
 
       <section class="identity">
         <div>
@@ -298,33 +298,33 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
 
       <section class="meta-grid">
         <div>
-          <p class="bill-title">Bill To</p>
+          <p class="bill-title">Facturé à</p>
           <p class="bill-name">${escapeHtml(context.tenantName)}</p>
           ${context.tenantEmail ? `<p class="small">${escapeHtml(context.tenantEmail)}</p>` : ""}
         </div>
 
         <div class="invoice-facts">
-          <div class="fact"><span class="fact-label">Invoice No. :</span><span class="fact-value">${escapeHtml(invoice.invoiceNumber)}</span></div>
-          <div class="fact"><span class="fact-label">Issue Date :</span><span class="fact-value">${escapeHtml(context.issueDateLabel)}</span></div>
-          <div class="fact"><span class="fact-label">Due Date :</span><span class="fact-value">${escapeHtml(context.dueDateLabel)}</span></div>
-          <div class="fact"><span class="fact-label">Reference :</span><span class="fact-value">${escapeHtml(invoice.id.slice(0, 8).toUpperCase())}</span></div>
+          <div class="fact"><span class="fact-label">N° de facture :</span><span class="fact-value">${escapeHtml(invoice.invoiceNumber)}</span></div>
+          <div class="fact"><span class="fact-label">Date d'émission :</span><span class="fact-value">${escapeHtml(context.issueDateLabel)}</span></div>
+          <div class="fact"><span class="fact-label">Date d'échéance :</span><span class="fact-value">${escapeHtml(context.dueDateLabel)}</span></div>
+          <div class="fact"><span class="fact-label">Référence :</span><span class="fact-value">${escapeHtml(invoice.id.slice(0, 8).toUpperCase())}</span></div>
           ${context.paymentMethodLabel
-            ? `<div class="fact"><span class="fact-label">Payment method :</span><span class="fact-value">${escapeHtml(context.paymentMethodLabel)}</span></div>`
+            ? `<div class="fact"><span class="fact-label">Mode de paiement :</span><span class="fact-value">${escapeHtml(context.paymentMethodLabel)}</span></div>`
             : ""}
         </div>
       </section>
 
       <section class="summary-strip">
         <div class="summary-cell summary-cell--violet">
-          <p class="summary-label">Invoice No.</p>
+          <p class="summary-label">N° de facture</p>
           <p class="summary-value">${escapeHtml(invoice.invoiceNumber)}</p>
         </div>
         <div class="summary-cell summary-cell--violet">
-          <p class="summary-label">Issue date</p>
+          <p class="summary-label">Date d'émission</p>
           <p class="summary-value">${escapeHtml(context.issueDateLabel)}</p>
         </div>
         <div class="summary-cell summary-cell--violet">
-          <p class="summary-label">Due date</p>
+          <p class="summary-label">Date d'échéance</p>
           <p class="summary-value">${escapeHtml(context.dueDateLabel)}</p>
         </div>
         <div class="summary-cell summary-cell--dark">
@@ -338,9 +338,9 @@ export function buildInvoiceDocumentHtml(context: InvoiceDocumentContext): strin
           <thead>
             <tr>
               <th>Description</th>
-              <th>Quantity</th>
-              <th>Unit price (${escapeHtml(invoice.currencyCode)})</th>
-              <th>Amount (${escapeHtml(invoice.currencyCode)})</th>
+              <th>Quantité</th>
+              <th>Prix unitaire (${escapeHtml(invoice.currencyCode)})</th>
+              <th>Montant (${escapeHtml(invoice.currencyCode)})</th>
             </tr>
           </thead>
           <tbody>
@@ -422,20 +422,20 @@ export function buildInvoiceEmailHtml(input: {
   return `
     <div style="font-family:Arial,sans-serif;max-width:760px;margin:0 auto;padding:24px;color:#0f172a;background:#f3f4f6;">
       <div style="background:#fff;border:1px solid #d1d5db;padding:20px;">
-        <h1 style="margin:0 0 14px;font-size:28px;line-height:1.2;color:#111827;">Invoice</h1>
+        <h1 style="margin:0 0 14px;font-size:28px;line-height:1.2;color:#111827;">Facture</h1>
         <p style="margin:0 0 10px;color:#374151;font-size:14px;">Bonjour ${escapeHtml(input.tenantName)}, votre facture émise par ${escapeHtml(orgName)} est disponible ci-dessous.</p>
 
         <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #d1d5db;margin:14px 0;">
           <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
-            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Invoice No.</p>
+            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">N° de facture</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(input.invoiceNumber)}</p>
           </div>
           <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
-            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Issue date</p>
+            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Date d'émission</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(issueDateLabel)}</p>
           </div>
           <div style="background:${escapeHtml(accentSoft)};color:#fff;padding:10px 12px;">
-            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Due date</p>
+            <p style="margin:0 0 4px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.9;">Date d'échéance</p>
             <p style="margin:0;font-size:13px;font-weight:700;">${escapeHtml(input.dueDateLabel)}</p>
           </div>
           <div style="background:#2b2f38;color:#fff;padding:10px 12px;">
@@ -448,9 +448,9 @@ export function buildInvoiceEmailHtml(input: {
           <thead>
             <tr style="background:#2b2f38;color:#fff;">
               <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:600;">Description</th>
-              <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:600;">Quantity</th>
-              <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:600;">Unit price</th>
-              <th style="text-align:right;padding:9px 10px;font-size:11px;font-weight:600;">Amount</th>
+              <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:600;">Quantité</th>
+              <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:600;">Prix unitaire</th>
+              <th style="text-align:right;padding:9px 10px;font-size:11px;font-weight:600;">Montant</th>
             </tr>
           </thead>
           <tbody>

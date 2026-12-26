@@ -7,8 +7,6 @@ import { filterLeasesByScope, getScopedPortfolioData } from "../../../lib/operat
 import ReadOnlyBanner from "../../../components/read-only-banner";
 import { requireFinancePageAccess } from "../../../lib/require-finance-page-access";
 import InvoiceManagementPanel from "../../../components/invoice-management-panel";
-import { getNow } from "../../../lib/time";
-
 export default async function InvoicesPage(): Promise<React.ReactElement> {
   const { session, access } = await requireFinancePageAccess();
 
@@ -22,7 +20,7 @@ export default async function InvoicesPage(): Promise<React.ReactElement> {
         leaseId: null,
         status: null,
         emailStatus: null,
-        year: String(getNow().getFullYear()),
+        year: null,
         session
       },
       {

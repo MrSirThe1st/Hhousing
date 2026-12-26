@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Invoice } from "@hhousing/domain";
 
-const { dispatchDualChannelNotificationMock, sendRawHtmlEmailFromEnvMock } = vi.hoisted(() => ({
-  dispatchDualChannelNotificationMock: vi.fn(),
+const { deliverReceiptChannelOnceMock, sendRawHtmlEmailFromEnvMock } = vi.hoisted(() => ({
+  deliverReceiptChannelOnceMock: vi.fn(),
   sendRawHtmlEmailFromEnvMock: vi.fn()
 }));
 
-vi.mock("./dispatch", () => ({
-  dispatchDualChannelNotification: dispatchDualChannelNotificationMock
+vi.mock("./receipt-history", () => ({
+  deliverReceiptChannelOnce: deliverReceiptChannelOnceMock
 }));
 
 vi.mock("../email/resend", () => ({
@@ -18,6 +18,10 @@ vi.mock("../whatsapp/payment-confirmation", () => ({
   createPaymentConfirmationWhatsAppSenderFromEnv: vi.fn(() => undefined),
   formatPaymentAmountLabel: (amount: number) => amount.toFixed(2),
   buildPaymentConcerningLabel: () => "Avril 2026"
+}));
+
+vi.mock("./channels", () => ({
+  getDefaultNotificationChannels: () => ["email", "whatsapp"]
 }));
 
 import { notifyPaidInvoice } from "./paid-invoice-notification";
@@ -33,7 +37,7 @@ const invoice: Invoice = {
   invoiceSequence: 12,
   invoiceNumber: "FAC-2026-00012",
   invoiceType: "monthly",
-  period: "Avril 2026",
+  period: "2026-04",
   issueDate: "2026-04-01",
   dueDate: "2026-04-10",
   currencyCode: "CDF",
@@ -54,13 +58,14 @@ const invoice: Invoice = {
 describe("notifyPaidInvoice", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    dispatchDualChannelNotificationMock.mockResolvedValue({
-      results: [{ channel: "email", status: "sent" }]
-    });
+    deliverReceiptChannelOnceMock.mockImplementation(async (input: { channel: string; send: () => Promise<string> }) => ({
+      channel: input.channel,
+      status: await input.send()
+    }));
     sendRawHtmlEmailFromEnvMock.mockResolvedValue(undefined);
   });
 
-  it("sends the paid invoice email through the dual-channel dispatcher", async () => {
+  it("sends the settled-period quittance without creating a financial entry", async () => {
     const sendPaymentConfirmationWhatsApp = vi.fn().mockResolvedValue(undefined);
 
     await notifyPaidInvoice(
@@ -86,23 +91,45 @@ describe("notifyPaidInvoice", () => {
       }
     );
 
-    expect(dispatchDualChannelNotificationMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sendEmail: expect.any(Function),
-        sendWhatsApp: expect.any(Function)
-      })
-    );
-
-    const dispatchArgs = dispatchDualChannelNotificationMock.mock.calls[0]?.[0] as {
-      sendEmail: () => Promise<void>;
-    };
-    await dispatchArgs.sendEmail();
-
     expect(sendRawHtmlEmailFromEnvMock).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "jean@example.com",
-        subject: "Facture FAC-2026-00012"
+        subject: "Quittance de loyer QUI-FAC-2026-00012"
       })
     );
+    expect(sendPaymentConfirmationWhatsApp).toHaveBeenCalled();
+  });
+
+  it("does not resend a channel that already succeeded", async () => {
+    deliverReceiptChannelOnceMock.mockImplementation(async (input: { channel: string }) => ({
+      channel: input.channel,
+      status: "sent"
+    }));
+
+    await notifyPaidInvoice(
+      {
+        organizationId: "org-1",
+        paymentId: "payment-1",
+        paymentAmount: 500,
+        invoice,
+        tenant: {
+          id: "tenant-1",
+          fullName: "Jean Dupont",
+          email: "jean@example.com",
+          phone: "+243700000000",
+          whatsappNumber: null,
+          whatsappOptIn: true
+        },
+        organization: null,
+        createMessageId: () => "msg-1",
+        retryFailed: true
+      },
+      {
+        sendEmail: sendRawHtmlEmailFromEnvMock,
+        sendPaymentConfirmationWhatsApp: vi.fn()
+      }
+    );
+
+    expect(sendRawHtmlEmailFromEnvMock).not.toHaveBeenCalled();
   });
 });

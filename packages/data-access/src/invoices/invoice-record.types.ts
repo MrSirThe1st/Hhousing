@@ -130,6 +130,12 @@ export interface InvoiceRepository {
   ): Promise<ArrearsAgingInvoiceInput[]>;
   getInvoiceById(invoiceId: string, organizationId: string): Promise<Invoice | null>;
   getInvoiceDetail(invoiceId: string, organizationId: string): Promise<InvoiceDetailRecord | null>;
+  /** Read-only applications for receipt derivation. Does not post ledger rows. */
+  listInvoicePaymentApplications(organizationId: string): Promise<InvoicePaymentApplication[]>;
+  getInvoicePaymentApplicationByPaymentId(
+    paymentId: string,
+    organizationId: string
+  ): Promise<InvoicePaymentApplication | null>;
   /**
    * NHO-32: void invoice — unwind applications, credit amount_paid, zero balances,
    * void invoice-owned ledger charge + applied payment settlement posts (voidEntry).

@@ -17,6 +17,7 @@ import { getWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import TableSkeleton from "./table-skeleton";
 import ActionMenu from "./action-menu";
 import { buildInvoiceDocumentContext, buildInvoiceDocumentHtml } from "../lib/invoices/invoice-document";
+import { formatInvoiceMoney, summarizeInvoicesByCurrency } from "../lib/invoices/invoice-summary";
 import {
   FILTER_BAR_CLASS,
   FILTER_DATE_CLASS,
@@ -69,6 +70,7 @@ export default function InvoiceManagementPanel({
   const [leaseFilter, setLeaseFilter] = useState<string>("all");
   const [dueDateFrom, setDueDateFrom] = useState("");
   const [dueDateTo, setDueDateTo] = useState("");
+  const [yearFilter, setYearFilter] = useState<string>("all");
   const [busyInvoiceId, setBusyInvoiceId] = useState<string | null>(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [detail, setDetail] = useState<GetInvoiceDetailOutput | null>(null);
@@ -128,10 +130,20 @@ export default function InvoiceManagementPanel({
     [leases]
   );
 
+  const invoiceYears = useMemo(() => {
+    return [...new Set(invoices.map((invoice) => String(invoice.invoiceYear)))].sort((left, right) =>
+      right.localeCompare(left)
+    );
+  }, [invoices]);
+
   const filteredInvoices = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLocaleLowerCase("fr");
 
     return invoices.filter((invoice) => {
+      if (yearFilter !== "all" && String(invoice.invoiceYear) !== yearFilter) {
+        return false;
+      }
+
       if (statusFilter !== "all" && invoice.status !== statusFilter) {
         return false;
       }
@@ -171,23 +183,12 @@ export default function InvoiceManagementPanel({
 
       return searchable.includes(normalizedSearch);
     });
-  }, [dueDateFrom, dueDateTo, emailStatusFilter, invoices, leaseFilter, leaseMap, searchTerm, statusFilter]);
+  }, [dueDateFrom, dueDateTo, emailStatusFilter, invoices, leaseFilter, leaseMap, searchTerm, statusFilter, yearFilter]);
 
-  const summary = useMemo(() => {
-    const outstanding = filteredInvoices
-      .filter((invoice) => invoice.status !== "void")
-      .reduce((sum, invoice) => sum + Math.max(0, invoice.totalAmount - invoice.amountPaid), 0);
-    const visibleLeaseIds = new Set(filteredInvoices.map((invoice) => invoice.leaseId));
-    const creditTotal = credits
-      .filter((credit) => visibleLeaseIds.has(credit.leaseId))
-      .reduce((sum, credit) => sum + credit.creditAmount, 0);
-
-    return {
-      outstanding,
-      creditTotal,
-      netDue: Math.max(0, outstanding - creditTotal)
-    };
-  }, [credits, filteredInvoices]);
+  const summary = useMemo(
+    () => summarizeInvoicesByCurrency(filteredInvoices, credits),
+    [credits, filteredInvoices]
+  );
 
   function resetFilters(): void {
     setSearchTerm("");
@@ -196,6 +197,7 @@ export default function InvoiceManagementPanel({
     setLeaseFilter("all");
     setDueDateFrom("");
     setDueDateTo("");
+    setYearFilter("all");
   }
 
   async function loadInvoiceDetail(invoiceId: string): Promise<void> {
@@ -298,8 +300,8 @@ export default function InvoiceManagementPanel({
 
       <div className="workspace-heading">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Reçus</h1>
-          <p className="text-sm text-slate-500">Reçus de loyer par bail et période. Indépendants de la saisie des paiements.</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Factures</h1>
+          <p className="text-sm text-slate-500">Factures de loyer par contrat de bail et période. L&apos;émission reste distincte de la saisie des paiements.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
           <div>
@@ -359,6 +361,21 @@ export default function InvoiceManagementPanel({
               ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
             ]}
           />
+        </div>
+        <div className={FILTER_FIELD_CLASS}>
+          <label className={FILTER_LABEL_CLASS}>Année</label>
+          <StandardSelect
+            value={yearFilter}
+            onChange={(event) => setYearFilter(event.target.value)}
+            className={FILTER_SELECT_CLASS}
+          >
+            <option value="all">Toutes</option>
+            {invoiceYears.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </StandardSelect>
         </div>
         <div className={FILTER_FIELD_CLASS}>
           <label className={FILTER_LABEL_CLASS}>Statut</label>
@@ -425,31 +442,40 @@ export default function InvoiceManagementPanel({
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-8 border-b border-slate-200 pb-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Encours</p>
-          <p className="text-xl font-semibold text-slate-900">
-            {summary.outstanding.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
-          </p>
-        </div>
-
-        <div className="h-6 w-px bg-slate-200" />
-
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Avoirs</p>
-          <p className="text-xl font-semibold text-slate-900">
-            {summary.creditTotal.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
-          </p>
-        </div>
-
-        <div className="h-6 w-px bg-slate-200" />
-
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">Net à encaisser</p>
-          <p className="text-xl font-semibold text-slate-900">
-            {summary.netDue.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
-          </p>
-        </div>
+      <div className="space-y-3 border-b border-slate-200 pb-3">
+        {summary.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-8">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Encours</p>
+              <p className="text-xl font-semibold text-slate-900">0</p>
+            </div>
+          </div>
+        ) : (
+          summary.map((row) => (
+            <div key={row.currencyCode} className="flex flex-wrap items-center gap-8">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Encours {row.currencyCode}</p>
+                <p className="text-xl font-semibold text-slate-900">
+                  {formatInvoiceMoney(row.outstanding, row.currencyCode)}
+                </p>
+              </div>
+              <div className="h-6 w-px bg-slate-200" />
+              <div>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Avoirs {row.currencyCode}</p>
+                <p className="text-xl font-semibold text-slate-900">
+                  {formatInvoiceMoney(row.creditTotal, row.currencyCode)}
+                </p>
+              </div>
+              <div className="h-6 w-px bg-slate-200" />
+              <div>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Net à encaisser {row.currencyCode}</p>
+                <p className="text-xl font-semibold text-slate-900">
+                  {formatInvoiceMoney(row.netDue, row.currencyCode)}
+                </p>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       <section className="space-y-3">
@@ -503,13 +529,13 @@ export default function InvoiceManagementPanel({
                         <td className="px-5 py-4 text-slate-600">{invoice.period ?? "Ponctuelle"}</td>
                         <td className="px-5 py-4 text-slate-600">{formatDate(invoice.dueDate)}</td>
                         <td className="hh-number px-5 py-4 text-right font-medium text-[#010a19]">
-                          {invoice.totalAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
+                          {formatInvoiceMoney(invoice.totalAmount, invoice.currencyCode)}
                         </td>
                         <td className="px-5 py-4 text-right text-slate-700">
-                          {invoice.amountPaid.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
+                          {formatInvoiceMoney(invoice.amountPaid, invoice.currencyCode)}
                         </td>
                         <td className="hh-number px-5 py-4 text-right text-slate-700">
-                          {remaining.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}
+                          {formatInvoiceMoney(remaining, invoice.currencyCode)}
                         </td>
                         <td className="px-5 py-4">
                           <StatusBadge tone={invoice.status === "paid" ? "positive" : invoice.status === "void" ? "neutral" : "pending"}>{STATUS_LABELS[invoice.status]}</StatusBadge>
@@ -579,7 +605,7 @@ export default function InvoiceManagementPanel({
                 <section className="rounded-xl border border-gray-300 bg-[#f4f5f7] p-4">
                   <article className="mx-auto w-full max-w-215 border border-gray-300 bg-white p-6">
                     <div className="mb-6 flex items-start justify-between gap-4">
-                      <h3 className="text-3xl font-semibold tracking-[-0.02em] text-[#121826]">Invoice</h3>
+                      <h3 className="text-3xl font-semibold tracking-[-0.02em] text-[#121826]">Facture</h3>
                       {organization?.logoUrl ? (
                         <img
                           src={organization.logoUrl}
@@ -599,30 +625,30 @@ export default function InvoiceManagementPanel({
                         {organization?.address ? <p>{organization.address}</p> : null}
                         {organization?.contactEmail ? <p>{organization.contactEmail}</p> : null}
                         {organization?.contactPhone ? <p>{organization.contactPhone}</p> : null}
-                        <p className="mt-3 font-semibold text-[#121826]">Bill To</p>
+                        <p className="mt-3 font-semibold text-[#121826]">Facturé à</p>
                         <p>{getTenantName(detail.invoice)}</p>
                         {leaseMap.get(detail.invoice.leaseId)?.tenantEmail ? <p>{leaseMap.get(detail.invoice.leaseId)?.tenantEmail}</p> : null}
                       </div>
 
                       <div className="space-y-1 text-right">
-                        <p><span className="text-gray-500">Invoice No. :</span> <span className="font-semibold text-[#121826]">{detail.invoice.invoiceNumber}</span></p>
-                        <p><span className="text-gray-500">Issue Date :</span> <span className="font-semibold text-[#121826]">{formatDate(detail.invoice.issueDate)}</span></p>
-                        <p><span className="text-gray-500">Due Date :</span> <span className="font-semibold text-[#121826]">{formatDate(detail.invoice.dueDate)}</span></p>
-                        <p><span className="text-gray-500">Reference :</span> <span className="font-semibold text-[#121826]">{detail.invoice.id.slice(0, 8).toUpperCase()}</span></p>
+                        <p><span className="text-gray-500">N° de facture :</span> <span className="font-semibold text-[#121826]">{detail.invoice.invoiceNumber}</span></p>
+                        <p><span className="text-gray-500">Date d&apos;émission :</span> <span className="font-semibold text-[#121826]">{formatDate(detail.invoice.issueDate)}</span></p>
+                        <p><span className="text-gray-500">Date d&apos;échéance :</span> <span className="font-semibold text-[#121826]">{formatDate(detail.invoice.dueDate)}</span></p>
+                        <p><span className="text-gray-500">Référence :</span> <span className="font-semibold text-[#121826]">{detail.invoice.id.slice(0, 8).toUpperCase()}</span></p>
                       </div>
                     </div>
 
                     <div className="mb-3 grid grid-cols-2 overflow-hidden border border-gray-400 text-xs md:grid-cols-4">
                       <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Invoice No.</p>
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">N° de facture</p>
                         <p className="font-semibold">{detail.invoice.invoiceNumber}</p>
                       </div>
                       <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Issue date</p>
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Date d&apos;émission</p>
                         <p className="font-semibold">{formatDate(detail.invoice.issueDate)}</p>
                       </div>
                       <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Due date</p>
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Date d&apos;échéance</p>
                         <p className="font-semibold">{formatDate(detail.invoice.dueDate)}</p>
                       </div>
                       <div className="bg-[#2b2f38] p-2 text-white">
@@ -635,9 +661,9 @@ export default function InvoiceManagementPanel({
                       <thead className="bg-[#2b2f38] text-white">
                         <tr>
                           <th className="px-3 py-2 text-left font-medium">Description</th>
-                          <th className="px-3 py-2 text-left font-medium">Quantity</th>
-                          <th className="px-3 py-2 text-left font-medium">Unit price</th>
-                          <th className="px-3 py-2 text-right font-medium">Amount</th>
+                          <th className="px-3 py-2 text-left font-medium">Quantité</th>
+                          <th className="px-3 py-2 text-left font-medium">Prix unitaire</th>
+                          <th className="px-3 py-2 text-right font-medium">Montant</th>
                         </tr>
                       </thead>
                       <tbody>

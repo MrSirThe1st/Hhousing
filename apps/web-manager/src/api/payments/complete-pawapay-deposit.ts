@@ -11,6 +11,7 @@ import { getNow } from "../../lib/time";
 import { logOperatorAuditEvent } from "../audit-log";
 import { tryNotifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
 import type { notifyPaidInvoice } from "../../lib/notifications/paid-invoice-notification";
+import { tryNotifyPaymentReceipt } from "../../lib/notifications/payment-receipt-notification";
 import { paymentChargePeriod } from "../finance/finance-write-transaction";
 import { postLedgerAfterPaymentMarkedPaid } from "../finance/post-payment-ledger";
 
@@ -50,6 +51,20 @@ export async function finalizePaidPayment(params: {
       paidDate: paidPayment.paidDate ?? params.paidDate,
       period: paymentChargePeriod(paidPayment)
     });
+
+  const organization = params.organizationRepository
+    ? await params.organizationRepository.getOrganizationById(paidPayment.organizationId)
+    : null;
+  await tryNotifyPaymentReceipt({
+    payment: paidPayment,
+    invoice: syncResult.invoice,
+    organizationId: paidPayment.organizationId,
+    tenantId: paidPayment.tenantId,
+    invoiceRepository: params.invoiceRepository,
+    tenantRepository: params.tenantRepository,
+    organizationRepository: params.organizationRepository,
+    organization
+  });
 
   if (params.notifyPaidInvoice && !syncResult.unmatched && syncResult.invoice) {
     await tryNotifyPaidInvoice({

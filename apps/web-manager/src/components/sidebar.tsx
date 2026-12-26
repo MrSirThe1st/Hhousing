@@ -98,7 +98,8 @@ export default function Sidebar({
         { href: "/dashboard/expenses", label: "Dépenses", icon: "expenses" },
         { href: "/dashboard/reports", label: "Rapports", icon: "reports" },
         { href: "/dashboard/payments", label: "Paiements", icon: "payments", badgeCount: badgeCounts.payments },
-        { href: "/dashboard/invoices", label: "Reçus", icon: "payments" }
+        { href: "/dashboard/invoices", label: "Factures", icon: "payments" },
+        { href: "/dashboard/receipts", label: "Reçus", icon: "payments" }
       ]
     },
     {
