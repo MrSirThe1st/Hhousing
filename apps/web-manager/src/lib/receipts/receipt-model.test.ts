@@ -3,6 +3,7 @@ import type { Invoice, InvoicePaymentApplication, Payment } from "@hhousing/doma
 import {
   buildPaymentReceiptRecord,
   buildQuittanceRecord,
+  paymentMatchesInvoicePeriod,
   paymentReceiptReference,
   quittanceReference
 } from "./receipt-model";
@@ -94,10 +95,15 @@ describe("receipt model", () => {
       propertyName: "Résidence Horizon",
       unitLabel: "A-12",
       application: null,
-      invoice: null
+      invoice
     });
 
     expect(receipt?.validity).toBe("cancelled");
+    expect(receipt?.amount).toBe(40);
+    expect(receipt?.currencyCode).toBe("USD");
+    expect(receipt?.paidDate).toBe("2026-04-06");
+    expect(receipt?.allocationLabel).toContain("Affectation annulée");
+    expect(receipt?.allocationLabel).toContain("INV-2026-000004");
   });
 
   it("issues a quittance only when the invoice is fully settled", () => {
@@ -134,5 +140,11 @@ describe("receipt model", () => {
     });
 
     expect(quittance?.validity).toBe("cancelled");
+  });
+
+  it("matches a manual payment to the invoice period from the due date", () => {
+    expect(
+      paymentMatchesInvoicePeriod({ ...payment, chargePeriod: null, dueDate: "2026-04-05" }, invoice)
+    ).toBe(true);
   });
 });

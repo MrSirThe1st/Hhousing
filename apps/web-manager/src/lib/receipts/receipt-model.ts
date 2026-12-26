@@ -122,10 +122,16 @@ export function buildAllocationLabel(input: {
   if (input.payment.paymentKind === "deposit") {
     return "Garantie locative (hors règlement de loyer)";
   }
+  const period = input.invoice?.period ?? "facture ponctuelle";
+  if (input.payment.status === "cancelled" && input.invoice) {
+    const applied = input.application
+      ? ` · ${input.application.appliedAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${input.invoice.currencyCode}`
+      : "";
+    return `Affectation annulée · ${input.invoice.invoiceNumber} · ${period}${applied}`;
+  }
   if (!input.application || !input.invoice) {
     return "Non affecté à une facture";
   }
-  const period = input.invoice.period ?? "facture ponctuelle";
   return `${input.invoice.invoiceNumber} · ${period} · ${input.application.appliedAmount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${input.invoice.currencyCode}`;
 }
 
@@ -164,7 +170,7 @@ export function buildPaymentReceiptRecord(input: {
       invoice: input.invoice
     }),
     invoiceNumber: input.invoice?.invoiceNumber ?? null,
-    invoicePeriod: input.invoice?.period ?? input.payment.chargePeriod,
+    invoicePeriod: input.invoice?.period ?? paymentPeriodKey(input.payment),
     appliedAmount: input.application?.appliedAmount ?? null,
     fx: input.application && input.invoice
       ? fxSnapshotFromApplication(input.application, input.invoice.currencyCode)
@@ -189,6 +195,7 @@ export function buildQuittanceRecord(input: {
   unitLabel: string;
   applications: readonly InvoicePaymentApplication[];
   cancelledAfterSettlement?: boolean;
+  settlementDateFallback?: string | null;
 }): QuittanceRecord | null {
   const validity = input.cancelledAfterSettlement
     ? "cancelled"
@@ -213,7 +220,7 @@ export function buildQuittanceRecord(input: {
     propertyName: input.propertyName,
     unitLabel: input.unitLabel,
     period: input.invoice.period,
-    paidAt: input.invoice.paidAt,
+    paidAt: input.invoice.paidAt ?? input.settlementDateFallback ?? null,
     amount: input.invoice.totalAmount,
     currencyCode: input.invoice.currencyCode,
     fxLines: input.applications
@@ -226,12 +233,16 @@ export function invoicePeriodKey(invoice: Invoice): string | null {
   return invoice.period;
 }
 
+export function paymentPeriodKey(payment: Pick<Payment, "chargePeriod" | "dueDate">): string {
+  return payment.chargePeriod ?? payment.dueDate.slice(0, 7);
+}
+
 export function paymentMatchesInvoicePeriod(payment: Payment, invoice: Invoice): boolean {
   if (payment.leaseId !== invoice.leaseId) {
     return false;
   }
-  if (invoice.period && payment.chargePeriod) {
-    return payment.chargePeriod === invoice.period;
+  if (!invoice.period) {
+    return false;
   }
-  return false;
+  return paymentPeriodKey(payment) === invoice.period;
 }

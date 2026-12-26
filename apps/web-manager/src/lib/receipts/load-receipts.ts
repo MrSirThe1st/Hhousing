@@ -6,6 +6,7 @@ import {
   buildQuittanceRecord,
   parseReceiptId,
   paymentMatchesInvoicePeriod,
+  paymentPeriodKey,
   type PaymentReceiptRecord,
   type QuittanceRecord,
   type ReceiptRecord
@@ -62,6 +63,11 @@ export async function loadReceiptCatalog(input: {
       .filter((application) => invoiceMap.has(application.invoiceId))
       .map((application) => [application.paymentId, application])
   );
+  const invoiceByLeasePeriod = new Map(
+    scopedInvoices
+      .filter((invoice) => invoice.period && invoice.status !== "void")
+      .map((invoice) => [`${invoice.leaseId}:${invoice.period}`, invoice])
+  );
   const applicationsByInvoiceId = new Map<string, typeof applications>();
   for (const application of applications) {
     if (!invoiceMap.has(application.invoiceId)) {
@@ -78,7 +84,11 @@ export async function loadReceiptCatalog(input: {
       continue;
     }
     const application = applicationByPaymentId.get(payment.id) ?? null;
-    const invoice = application ? invoiceMap.get(application.invoiceId) ?? null : null;
+    const invoice = application
+      ? invoiceMap.get(application.invoiceId) ?? null
+      : payment.status === "cancelled"
+        ? invoiceByLeasePeriod.get(`${payment.leaseId}:${paymentPeriodKey(payment)}`) ?? null
+        : null;
     const lease = leaseMap.get(payment.leaseId);
     const labels = propertyUnitLabels(input.scoped, lease);
     const receipt = buildPaymentReceiptRecord({
@@ -102,17 +112,34 @@ export async function loadReceiptCatalog(input: {
   for (const invoice of scopedInvoices) {
     const lease = leaseMap.get(invoice.leaseId);
     const labels = propertyUnitLabels(input.scoped, lease);
+    const matchingCancelledPayments = cancelledPayments.filter((payment) =>
+      paymentMatchesInvoicePeriod(payment, invoice)
+    );
+    const cancelledCoverage = matchingCancelledPayments
+      .filter((payment) => payment.currencyCode === invoice.currencyCode)
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const hasCrossCurrencyCancelledPayment = matchingCancelledPayments.some(
+      (payment) => payment.currencyCode !== invoice.currencyCode
+    );
     const cancelledAfterSettlement =
       invoice.status !== "paid" &&
       invoice.status !== "void" &&
-      cancelledPayments.some((payment) => paymentMatchesInvoicePeriod(payment, invoice));
+      matchingCancelledPayments.length > 0 &&
+      (invoice.amountPaid + cancelledCoverage >= invoice.totalAmount || hasCrossCurrencyCancelledPayment);
+    const settlementDateFallback =
+      matchingCancelledPayments
+        .map((payment) => payment.paidDate)
+        .filter((paidDate): paidDate is string => Boolean(paidDate))
+        .sort()
+        .at(-1) ?? null;
     const quittance = buildQuittanceRecord({
       invoice,
       tenantName: lease?.tenantFullName ?? "Locataire",
       propertyName: labels.propertyName,
       unitLabel: labels.unitLabel,
       applications: applicationsByInvoiceId.get(invoice.id) ?? [],
-      cancelledAfterSettlement
+      cancelledAfterSettlement,
+      settlementDateFallback
     });
     if (quittance) {
       quittances.push(quittance);
