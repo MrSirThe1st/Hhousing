@@ -70,6 +70,12 @@ export default async function InvoicesPage(): Promise<React.ReactElement> {
       <div id="invoices-container">
         <InvoiceManagementPanel
           invoices={invoices}
+          writable={access.financesWritable}
+          properties={scopedPortfolio.properties.map(({ property, units }) => ({
+            id: property.id,
+            name: property.name,
+            units: units.map(({ id, unitNumber }) => ({ id, label: unitNumber }))
+          }))}
           leases={leases}
           credits={scopedCredits}
           organization={organization}

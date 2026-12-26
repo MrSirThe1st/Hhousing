@@ -6,24 +6,24 @@ import StatusBadge from "@/components/status-badge";
 import ActionMenu from "@/components/action-menu";
 import { SearchableSelect } from "@/components/searchable-select";
 import { StandardSelect } from "@/components/standard-select";
-import { PendingButton } from "@/components/universal-loading-state";
+import CreateSuccessBanner from "./create-success-banner";
+import ResponsiveTable from "./responsive-table";
+import { FinancialDocumentDialog } from "./financial-document-dialog";
+import { ALL_DOCUMENT_PERIODS, FinancialDocumentFilters, DocumentFilterPopover, documentDateMatches, type DocumentPeriod } from "./financial-document-filters";
+import { normalizeSelectionSearch } from "./selection-options";
 import { postWithAuth } from "../lib/api-client";
 import { requestFailed } from "@/components/request-feedback";
-import {
-  FILTER_BAR_CLASS,
-  FILTER_FIELD_ACTION_CLASS,
-  FILTER_FIELD_CLASS,
-  FILTER_FIELD_GROW_CLASS,
-  FILTER_INPUT_CLASS,
-  FILTER_LABEL_CLASS,
-  FILTER_RESET_BUTTON_CLASS,
-  FILTER_SELECT_CLASS
-} from "../lib/filter-field-classes";
 import { formatReceiptMoney } from "../lib/receipts/receipt-labels";
 import type { PaymentReceiptRecord, QuittanceRecord, ReceiptRecord } from "../lib/receipts/receipt-model";
 import { frenchDate } from "../lib/display-date";
 
 type ReceiptTab = "payment" | "quittance";
+type ReceiptFilters = { validity: string; lease: string };
+const CLEAR_FILTERS: ReceiptFilters = { validity: "", lease: "" };
+
+function receiptDate(receipt: ReceiptRecord): string | null {
+  return receipt.kind === "payment" ? receipt.paidDate : receipt.paidAt;
+}
 
 export default function ReceiptManagementPanel({
   paymentReceipts,
@@ -36,8 +36,9 @@ export default function ReceiptManagementPanel({
 }): React.ReactElement {
   const [tab, setTab] = useState<ReceiptTab>("payment");
   const [searchTerm, setSearchTerm] = useState("");
-  const [validityFilter, setValidityFilter] = useState<"all" | "valid" | "cancelled">("all");
-  const [leaseFilter, setLeaseFilter] = useState("all");
+  const [period, setPeriod] = useState<DocumentPeriod>(ALL_DOCUMENT_PERIODS);
+  const [filters, setFilters] = useState(CLEAR_FILTERS);
+  const [draftFilters, setDraftFilters] = useState(CLEAR_FILTERS);
   const [selected, setSelected] = useState<ReceiptRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -45,39 +46,25 @@ export default function ReceiptManagementPanel({
 
   const source = tab === "payment" ? paymentReceipts : quittances;
   const leaseOptions = useMemo(() => {
-    const seen = new Map<string, string>();
+    const seen = new Map<string, { value: string; label: string; description: string }>();
     for (const receipt of [...paymentReceipts, ...quittances]) {
-      seen.set(receipt.leaseId, receipt.tenantName);
+      seen.set(receipt.leaseId, { value: receipt.leaseId, label: receipt.tenantName,
+        description: [receipt.propertyName, receipt.unitLabel].filter(Boolean).join(" · ") });
     }
-    return [...seen.entries()];
+    return [...seen.values()];
   }, [paymentReceipts, quittances]);
 
   const filtered = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLocaleLowerCase("fr");
-    return source.filter((receipt) => {
-      if (validityFilter !== "all" && receipt.validity !== validityFilter) {
-        return false;
-      }
-      if (leaseFilter !== "all" && receipt.leaseId !== leaseFilter) {
-        return false;
-      }
-      if (!normalizedSearch) {
-        return true;
-      }
-      const haystack = [
-        receipt.reference,
-        receipt.tenantName,
-        receipt.propertyName,
-        receipt.unitLabel,
-        receipt.kind === "payment" ? receipt.invoiceNumber : receipt.invoiceNumber,
-        receipt.kind === "payment" ? receipt.invoicePeriod : receipt.period
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" ")
-        .toLocaleLowerCase("fr");
-      return haystack.includes(normalizedSearch);
-    });
-  }, [leaseFilter, searchTerm, source, validityFilter]);
+    const query = normalizeSelectionSearch(searchTerm);
+    return source.filter(receipt =>
+      (!filters.validity || receipt.validity === filters.validity)
+      && (!filters.lease || receipt.leaseId === filters.lease)
+      && documentDateMatches(receiptDate(receipt), period)
+      && normalizeSelectionSearch([receipt.reference, receipt.tenantName, receipt.propertyName,
+        receipt.unitLabel, receipt.invoiceNumber, receipt.kind === "payment" ? receipt.invoicePeriod : receipt.period
+      ].join(" ")).includes(query)
+    );
+  }, [filters, period, searchTerm, source]);
 
   function receiptPath(receipt: ReceiptRecord): string {
     return receipt.kind === "payment"
@@ -85,16 +72,13 @@ export default function ReceiptManagementPanel({
       : `/api/receipts/quittance/${encodeURIComponent(receipt.invoiceId)}`;
   }
 
-  function previewReceipt(receipt: ReceiptRecord): void {
-    window.open(`${receiptPath(receipt)}/preview`, "_blank", "noopener,noreferrer");
-  }
-
   function printReceipt(receipt: ReceiptRecord): void {
-    const popup = window.open(`${receiptPath(receipt)}/preview`, "_blank", "noopener,noreferrer,width=980,height=760");
+    const popup = window.open(`${receiptPath(receipt)}/preview`, "_blank", "width=980,height=760");
     if (!popup) {
       setError("Impossible d'ouvrir la fenêtre d'impression. Vérifiez le bloqueur de pop-up.");
       return;
     }
+    popup.opener = null;
     popup.onload = () => {
       popup.focus();
       popup.print();
@@ -106,6 +90,7 @@ export default function ReceiptManagementPanel({
   }
 
   async function resendReceipt(receipt: ReceiptRecord): Promise<void> {
+    if (!writable || busyId) return;
     if (receipt.validity !== "valid") {
       setError("Ce document n'est plus valable et ne peut pas être renvoyé.");
       return;
@@ -122,18 +107,38 @@ export default function ReceiptManagementPanel({
     setMessage(`Renvoi demandé pour ${receipt.reference}. Les canaux déjà réussis ne sont pas dupliqués.`);
   }
 
+  const title = (receipt: ReceiptRecord) => <div className="min-w-0">
+    <button type="button" onClick={() => setSelected(receipt)}
+      className="block max-w-full truncate font-semibold text-[var(--brand-primary,var(--color-primary))] hover:underline" title={receipt.reference}>{receipt.reference}</button>
+    <p className="text-sm text-slate-500 dark:text-slate-400">{receipt.tenantName}</p>
+  </div>;
+  const property = (receipt: ReceiptRecord) => [receipt.propertyName, receipt.unitLabel].filter(Boolean).join(" · ") || "—";
+  const date = (receipt: ReceiptRecord) => frenchDate(receiptDate(receipt)?.slice(0, 10) ?? "") || "—";
+  const amount = (receipt: ReceiptRecord) => formatReceiptMoney(receipt.amount, receipt.currencyCode);
+  const validity = (receipt: ReceiptRecord) => <StatusBadge tone={receipt.validity === "valid" ? "positive" : "neutral"}>
+    {receipt.validity === "valid" ? "Valide" : receipt.kind === "payment" ? "Annulé" : "Annulée"}
+  </StatusBadge>;
+  const menu = (receipt: ReceiptRecord, inPreview = false) => <ActionMenu floating pending={busyId === receipt.id}
+    items={[
+      ...(inPreview ? [] : [{ icon: "eye" as const, label: "Aperçu", onSelect: () => setSelected(receipt) }]),
+      { icon: "download", label: "Télécharger le PDF", onSelect: () => downloadPdf(receipt) },
+      { label: "Imprimer", onSelect: () => printReceipt(receipt) },
+      { label: "Renvoyer", disabled: !writable || receipt.validity !== "valid" || Boolean(busyId),
+        onSelect: () => { void resendReceipt(receipt); } }
+    ]} />;
+
   return (
-    <div className="workspace-page space-y-6">
+    <div className="workspace-page space-y-5">
       <div className="workspace-heading">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Reçus</h1>
-          <p className="text-sm text-slate-500">
-            Reçus de paiement générés à partir des encaissements confirmés, et quittances lorsque la période est entièrement réglée.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Reçus</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Reçus de paiement et quittances de loyer.</p>
         </div>
       </div>
+      {message && <CreateSuccessBanner message={message} />}
+      {error && <p role="alert" className="hh-error">{error}</p>}
 
-      <div className="hh-tabs">
+      <div className="hh-tabs" role="group" aria-label="Type de justificatif">
         <button type="button" aria-pressed={tab === "payment"} onClick={() => setTab("payment")}>
           Reçus de paiement ({paymentReceipts.length})
         </button>
@@ -142,183 +147,57 @@ export default function ReceiptManagementPanel({
         </button>
       </div>
 
-      <div className={FILTER_BAR_CLASS}>
-        <div className={FILTER_FIELD_GROW_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Rechercher</label>
-          <input
-            type="search"
-            aria-label="Rechercher · Référence, locataire, bien ou période"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Référence, locataire, bien ou période"
-            className={FILTER_INPUT_CLASS}
-          />
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Locataire</label>
-          <SearchableSelect
-            label="Locataire"
-            value={leaseFilter}
-            onChange={(choice) => setLeaseFilter(choice)}
-            options={[
-              { value: "all", label: "Tous les locataires" },
-              ...leaseOptions.map(([leaseId, tenantName]) => ({ value: leaseId, label: tenantName }))
-            ]}
-          />
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Validité</label>
-          <StandardSelect
-            value={validityFilter}
-            onChange={(event) => setValidityFilter(event.target.value as "all" | "valid" | "cancelled")}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Tous</option>
-            <option value="valid">Valides</option>
-            <option value="cancelled">Annulés</option>
-          </StandardSelect>
-        </div>
-        <div className={FILTER_FIELD_ACTION_CLASS}>
-          <label className={`${FILTER_LABEL_CLASS} invisible`} aria-hidden>
-            Actions
+      <FinancialDocumentFilters search={searchTerm} onSearch={setSearchTerm}
+        placeholder="Référence, locataire ou bien" period={period} onPeriod={setPeriod}
+        periodLabel="Période de paiement"
+        secondary={<DocumentFilterPopover count={Object.values(filters).filter(Boolean).length}
+          onOpen={() => setDraftFilters(filters)} onApply={() => setFilters(draftFilters)}
+          onReset={() => setFilters(CLEAR_FILTERS)}>
+          <div>
+            <label htmlFor="receipt-lease" className="mb-1 block text-sm">Locataire</label>
+            <SearchableSelect id="receipt-lease" label="Locataire" value={draftFilters.lease}
+              onChange={lease => setDraftFilters(current => ({ ...current, lease }))}
+              options={[{ value: "", label: "Tous les locataires" }, ...leaseOptions]}
+              placeholder="Tous les locataires" />
+          </div>
+          <label className="block text-sm">
+            <span className="mb-1 block">Validité</span>
+            <StandardSelect className="w-full" value={draftFilters.validity}
+              onChange={event => setDraftFilters(current => ({ ...current, validity: event.target.value }))}>
+              <option value="">Tous les statuts</option>
+              <option value="valid">Valides</option>
+              <option value="cancelled">Annulés</option>
+            </StandardSelect>
           </label>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm("");
-              setValidityFilter("all");
-              setLeaseFilter("all");
-            }}
-            className={`w-full ${FILTER_RESET_BUTTON_CLASS}`}
-          >
-            Réinitialiser
-          </button>
-        </div>
-      </div>
+        </DocumentFilterPopover>}
+      />
 
-      {message ? (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{message}</div>
-      ) : null}
-      {error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : null}
+      <ResponsiveTable framed data={filtered} keyExtractor={receipt => receipt.id}
+        emptyState={<EmptyState kind={source.length ? "filtered" : "empty"}
+          title={source.length ? "Aucun résultat" : tab === "payment" ? "Aucun reçu de paiement" : "Aucune quittance"} />}
+        columns={[
+          { header: "Justificatif", render: title },
+          { header: "Bien / logement", render: property },
+          { header: "Date", render: date },
+          { header: "Montant", className: "text-right", render: receipt => <span className="font-semibold">{amount(receipt)}</span> },
+          { header: "Statut", render: validity },
+          { header: "Actions", className: "text-right", render: receipt => menu(receipt) }
+        ]}
+        renderMobileCard={receipt => <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">{title(receipt)}{menu(receipt)}</div>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{property(receipt)} · {date(receipt)}</p>
+          <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold tabular-nums">{amount(receipt)}</span>{validity(receipt)}</div>
+        </div>}
+      />
 
-      {filtered.length === 0 ? (
-        <EmptyState
-          kind={source.length ? "filtered" : "empty"}
-          title={source.length ? "Aucun résultat" : tab === "payment" ? "Aucun reçu de paiement" : "Aucune quittance"}
-        />
-      ) : (
-        <div className="hh-table-frame overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="hh-table">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                <tr>
-                  <th className="px-5 py-3 text-left">Référence</th>
-                  <th className="px-5 py-3 text-left">Locataire</th>
-                  <th className="px-5 py-3 text-left">Bien / logement</th>
-                  <th className="px-5 py-3 text-left">Date</th>
-                  <th className="hh-number px-5 py-3 text-right">Montant</th>
-                  <th className="px-5 py-3 text-left">Statut</th>
-                  <th className="hh-row-actions px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {filtered.map((receipt) => (
-                  <tr
-                    key={receipt.id}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/80"
-                    tabIndex={0}
-                    onClick={() => setSelected(receipt)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelected(receipt);
-                      }
-                    }}
-                  >
-                    <td className="px-5 py-4 font-medium text-[#010a19]">{receipt.reference}</td>
-                    <td className="px-5 py-4 text-slate-600">{receipt.tenantName}</td>
-                    <td className="px-5 py-4 text-slate-600">{receipt.propertyName} · {receipt.unitLabel}</td>
-                    <td className="px-5 py-4 text-slate-600">
-                      {frenchDate(receipt.kind === "payment" ? receipt.paidDate : receipt.paidAt ?? "")}
-                    </td>
-                    <td className="hh-number px-5 py-4 text-right font-medium text-[#010a19]">
-                      {formatReceiptMoney(receipt.amount, receipt.currencyCode)}
-                    </td>
-                    <td className="px-5 py-4">
-                      <StatusBadge tone={receipt.validity === "valid" ? "positive" : "neutral"}>
-                        {receipt.validity === "valid" ? "Valide" : "Annulé"}
-                      </StatusBadge>
-                    </td>
-                    <td className="hh-row-actions px-5 py-4 text-right">
-                      <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
-                        <ActionMenu
-                          pending={busyId === receipt.id}
-                          items={[
-                            { icon: "eye", label: "Aperçu", onSelect: () => previewReceipt(receipt) },
-                            { icon: "download", label: "Télécharger le PDF", onSelect: () => downloadPdf(receipt) },
-                            { label: "Imprimer", onSelect: () => printReceipt(receipt) },
-                            {
-                              label: "Renvoyer",
-                              disabled: !writable || receipt.validity !== "valid" || busyId === receipt.id,
-                              onSelect: () => {
-                                void resendReceipt(receipt);
-                              }
-                            }
-                          ]}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {selected ? (
-        <div className="fixed inset-0 z-60 bg-[#010a19]/45 p-4 md:p-8">
-          <div className="ml-auto h-full w-full max-w-3xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-[#010a19]">
-                  {selected.kind === "payment" ? "Reçu de paiement" : "Quittance de loyer"}
-                </h2>
-                <p className="text-sm text-gray-500">{selected.reference}</p>
-              </div>
-              <button type="button" onClick={() => setSelected(null)} className="hh-btn hh-btn-outline hh-btn-sm">
-                Fermer
-              </button>
-            </div>
-            <iframe
-              title={`Aperçu ${selected.reference}`}
-              src={`${receiptPath(selected)}/preview`}
-              className="h-[520px] w-full rounded-lg border border-slate-200"
-            />
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" className="hh-btn hh-btn-outline" onClick={() => printReceipt(selected)}>
-                Imprimer
-              </button>
-              <button type="button" className="hh-btn hh-btn-outline" onClick={() => downloadPdf(selected)}>
-                Télécharger le PDF
-              </button>
-              <PendingButton
-                pending={busyId === selected.id}
-                type="button"
-                className="hh-btn hh-btn-primary"
-                disabled={!writable || selected.validity !== "valid" || busyId === selected.id}
-                onClick={() => {
-                  void resendReceipt(selected);
-                }}
-              >
-                Renvoyer
-              </PendingButton>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {selected && <FinancialDocumentDialog wide
+        title={selected.kind === "payment" ? "Reçu de paiement" : "Quittance de loyer"}
+        onClose={() => setSelected(null)}>
+        <p className="mb-2 break-words text-sm text-slate-500 dark:text-slate-400">{selected.reference}</p>
+        <div className="mb-3 flex justify-end">{menu(selected, true)}</div>
+        <iframe title={`Aperçu ${selected.reference}`} src={`${receiptPath(selected)}/preview`}
+          className="h-[60dvh] w-full rounded-lg border border-slate-200 dark:border-slate-700" />
+      </FinancialDocumentDialog>}
     </div>
   );
 }

@@ -2,6 +2,8 @@ import type { Invoice, LeaseCreditBalance } from "@hhousing/domain";
 
 export interface InvoiceCurrencySummary {
   currencyCode: string;
+  billed: number;
+  collected: number;
   outstanding: number;
   creditTotal: number;
   netDue: number;
@@ -11,7 +13,7 @@ export function summarizeInvoicesByCurrency(
   invoices: readonly Invoice[],
   credits: readonly LeaseCreditBalance[]
 ): InvoiceCurrencySummary[] {
-  const outstandingByCurrency = new Map<string, number>();
+  const totalsByCurrency = new Map<string, { billed: number; collected: number; outstanding: number }>();
   const visibleLeaseIds = new Set<string>();
 
   for (const invoice of invoices) {
@@ -19,11 +21,11 @@ export function summarizeInvoicesByCurrency(
     if (invoice.status === "void") {
       continue;
     }
-    const remaining = Math.max(0, invoice.totalAmount - invoice.amountPaid);
-    outstandingByCurrency.set(
-      invoice.currencyCode,
-      (outstandingByCurrency.get(invoice.currencyCode) ?? 0) + remaining
-    );
+    const totals = totalsByCurrency.get(invoice.currencyCode) ?? { billed: 0, collected: 0, outstanding: 0 };
+    totals.billed += invoice.totalAmount;
+    totals.collected += invoice.amountPaid;
+    totals.outstanding += Math.max(0, invoice.totalAmount - invoice.amountPaid);
+    totalsByCurrency.set(invoice.currencyCode, totals);
   }
 
   const creditByCurrency = new Map<string, number>();
@@ -38,20 +40,20 @@ export function summarizeInvoicesByCurrency(
   }
 
   const currencyCodes = new Set([
-    ...outstandingByCurrency.keys(),
+    ...totalsByCurrency.keys(),
     ...creditByCurrency.keys()
   ]);
 
   return [...currencyCodes]
     .sort((left, right) => left.localeCompare(right, "fr"))
     .map((currencyCode) => {
-      const outstanding = outstandingByCurrency.get(currencyCode) ?? 0;
+      const totals = totalsByCurrency.get(currencyCode) ?? { billed: 0, collected: 0, outstanding: 0 };
       const creditTotal = creditByCurrency.get(currencyCode) ?? 0;
       return {
         currencyCode,
-        outstanding,
+        ...totals,
         creditTotal,
-        netDue: Math.max(0, outstanding - creditTotal)
+        netDue: Math.max(0, totals.outstanding - creditTotal)
       };
     });
 }

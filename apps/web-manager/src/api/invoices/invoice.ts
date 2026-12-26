@@ -12,7 +12,7 @@ import {
   parseListInvoicesFilter,
   parseVoidInvoiceInput
 } from "@hhousing/api-contracts";
-import { buildPeriodInvoiceDraft, resolveMonthlyRentForPeriod } from "@hhousing/domain";
+import { buildPeriodInvoiceDraft, resolveMonthlyRentForPeriod, type Lease, type PeriodInvoiceDraft } from "@hhousing/domain";
 import type { InvoiceRepository, TenantLeaseRepository } from "@hhousing/data-access";
 import { logOperatorAuditEvent } from "../audit-log";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
@@ -225,6 +225,57 @@ export interface IssueInvoiceDeps {
   todayIsoDate?: () => string;
 }
 
+/** Reads the same lease terms and charge templates for preview and issuance. */
+export async function loadPeriodInvoiceDraft(
+  lease: Pick<Lease, "id" | "organizationId" | "monthlyRentAmount" | "currencyCode" | "dueDayOfMonth">,
+  period: string,
+  leaseRepository: Pick<TenantLeaseRepository, "listLeaseChargeTemplates" | "listLeaseEconomicTerms">
+): Promise<ApiResult<PeriodInvoiceDraft>> {
+  const chargeTemplates = await leaseRepository.listLeaseChargeTemplates(
+    lease.id,
+    lease.organizationId
+  );
+
+  // NHO-34: resolve rent from effective-dated terms for the period (history preserved).
+  let monthlyRent = lease.monthlyRentAmount;
+  try {
+    const terms = await leaseRepository.listLeaseEconomicTerms(
+      lease.id,
+      lease.organizationId
+    );
+    monthlyRent = resolveMonthlyRentForPeriod({
+      period,
+      fallbackMonthlyRent: lease.monthlyRentAmount,
+      terms
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "LEASE_ECONOMIC_TERMS_SCHEMA_NOT_READY") {
+      // 0077 not applied — fall back to leases.monthly_rent_amount for draft build.
+      // Amend API itself returns 503; issuance remains usable with current lease rent.
+      monthlyRent = lease.monthlyRentAmount;
+    } else {
+      throw error;
+    }
+  }
+
+  try {
+    return {
+      success: true,
+      data: buildPeriodInvoiceDraft({
+        monthlyRent,
+        currencyCode: lease.currencyCode,
+        dueDay: lease.dueDayOfMonth,
+        period,
+        chargeTemplates
+      })
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "INVALID_DRAFT";
+    return { success: false, code: "VALIDATION_ERROR", error: message };
+  }
+}
+
 /**
  * NHO-30 issue-before-collect. Persists invoice + lines and posts (or links)
  * the ledger charge. Requires migration 0073 applied in the target DB.
@@ -267,50 +318,11 @@ export async function issueInvoice(
     };
   }
 
-  const chargeTemplates = await deps.leaseRepository.listLeaseChargeTemplates(
-    lease.id,
-    sessionResult.data.organizationId
-  );
-
-  // NHO-34: resolve rent from effective-dated terms for the period (history preserved).
-  let monthlyRent = lease.monthlyRentAmount;
-  try {
-    const terms = await deps.leaseRepository.listLeaseEconomicTerms(
-      lease.id,
-      sessionResult.data.organizationId
-    );
-    monthlyRent = resolveMonthlyRentForPeriod({
-      period: parsed.data.period,
-      fallbackMonthlyRent: lease.monthlyRentAmount,
-      terms
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message === "LEASE_ECONOMIC_TERMS_SCHEMA_NOT_READY") {
-      // 0077 not applied — fall back to leases.monthly_rent_amount for draft build.
-      // Amend API itself returns 503; issuance remains usable with current lease rent.
-      monthlyRent = lease.monthlyRentAmount;
-    } else {
-      throw error;
-    }
+  const draftResult = await loadPeriodInvoiceDraft(lease, parsed.data.period, deps.leaseRepository);
+  if (!draftResult.success) {
+    return { status: 400, body: draftResult };
   }
-
-  let draft;
-  try {
-    draft = buildPeriodInvoiceDraft({
-      monthlyRent,
-      currencyCode: lease.currencyCode,
-      dueDay: lease.dueDayOfMonth,
-      period: parsed.data.period,
-      chargeTemplates
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "INVALID_DRAFT";
-    return {
-      status: 400,
-      body: { success: false, code: "VALIDATION_ERROR", error: message }
-    };
-  }
+  const draft = draftResult.data;
 
   const issueDate =
     parsed.data.issueDate ??

@@ -19,10 +19,12 @@ interface ActionMenuProps {
   pending?: boolean;
   align?: "left" | "right";
   triggerLabel?: string;
+  floating?: boolean;
 }
 
-export default function ActionMenu({ items, pending = false, align = "right", triggerLabel }: ActionMenuProps): React.ReactElement {
+export default function ActionMenu({ items, pending = false, align = "right", triggerLabel, floating = false }: ActionMenuProps): React.ReactElement {
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -40,6 +42,41 @@ export default function ActionMenu({ items, pending = false, align = "right", tr
       document.removeEventListener("mousedown", handlePointerDown);
     };
   }, [open]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    const trigger = rootRef.current?.querySelector("button");
+    if (!open || !floating || !panel || !trigger || typeof panel.showPopover !== "function") return;
+
+    panel.showPopover();
+    function position() {
+      if (!panel || !trigger) return;
+      const anchor = trigger.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      const left = align === "left" ? anchor.left : anchor.right - bounds.width;
+      const top = anchor.bottom + bounds.height + 8 > innerHeight
+        ? anchor.top - bounds.height - 6 : anchor.bottom + 6;
+      panel.style.left = `${Math.max(8, Math.min(left, innerWidth - bounds.width - 8))}px`;
+      panel.style.top = `${Math.max(8, top)}px`;
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      trigger?.focus();
+    }
+    position();
+    panel.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", position, true);
+    return () => {
+      panel.hidePopover();
+      panel.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", position);
+      document.removeEventListener("scroll", position, true);
+    };
+  }, [align, floating, open]);
 
   const panelPositionClassName = align === "left" ? "left-0" : "right-0";
 
@@ -59,13 +96,14 @@ export default function ActionMenu({ items, pending = false, align = "right", tr
       </PendingButton>
 
       {open ? (
-        <div className={`absolute ${panelPositionClassName} z-50 mt-2 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg`}>
+        <div ref={panelRef} popover={floating ? "manual" : undefined}
+          className={`${floating ? "fixed inset-auto m-0 max-w-[calc(100vw-1rem)]" : `absolute ${panelPositionClassName} mt-2`} z-50 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900`}>
           {items.map((item) => {
             const content = <>{item.icon && <UiIcon name={item.icon} />}{item.label}</>;
             const className = `hh-menu-item w-full px-4 py-2.5 text-left text-sm transition ${
               item.tone === "danger"
                 ? "text-red-600 hover:bg-red-50"
-                : "text-slate-700 hover:bg-slate-50"
+                : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
             } ${item.disabled ? "cursor-not-allowed opacity-60" : ""}`;
 
             if (item.href && !item.disabled) {

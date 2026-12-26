@@ -2056,3 +2056,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Normalize Resend sender configuration to one display name and mailbox, including existing formatted values and brand overrides. Apply the same formatter to demo requests.
 - Impact: Haraka and Orbit brand resolution is unchanged. Invalid sender values fail before the provider request.
 - Tests: TypeScript and 26 focused tests passed. Resend requests were mocked.
+
+---
+
+## 2026-12-26
+- Type: Finance UI
+- Description: Simplify Factures and Reçus with shared period and secondary filters, responsive tables and contextual actions. Invoice issuance opens a modal with a scoped read-only draft preview and explicit confirmation.
+- Impact: Preview and issuance use the same calculation. Invoice totals remain separate by currency. Ledger posting, receipt history, notification endpoints and maintenance mode are unchanged.
+- Tests: TypeScript, 34 focused tests and 18 Chromium checks each at desktop and 390-pixel widths passed. Browser requests were mocked.

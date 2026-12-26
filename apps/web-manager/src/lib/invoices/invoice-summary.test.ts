@@ -80,8 +80,8 @@ describe("summarizeInvoicesByCurrency", () => {
     );
 
     expect(summary).toEqual([
-      { currencyCode: "CDF", outstanding: 150000, creditTotal: 5000, netDue: 145000 },
-      { currencyCode: "USD", outstanding: 60, creditTotal: 10, netDue: 50 }
+      { currencyCode: "CDF", billed: 200000, collected: 50000, outstanding: 150000, creditTotal: 5000, netDue: 145000 },
+      { currencyCode: "USD", billed: 100, collected: 40, outstanding: 60, creditTotal: 10, netDue: 50 }
     ]);
   });
 });

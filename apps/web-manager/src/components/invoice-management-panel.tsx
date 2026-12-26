@@ -4,32 +4,23 @@ import { SearchableSelect } from "@/components/searchable-select";
 import { StandardSelect } from "@/components/standard-select";
 
 import { requestFailed } from "@/components/request-feedback";
-import { PendingButton } from "@/components/universal-loading-state";
+import CreateSuccessBanner from "./create-success-banner";
+import { InvoiceIssueDialog } from "./invoice-issue-dialog";
+import ResponsiveTable from "./responsive-table";
+import { ALL_DOCUMENT_PERIODS, FinancialDocumentFilters, DocumentFilterPopover, documentDateMatches, type DocumentPeriod } from "./financial-document-filters";
+import { normalizeSelectionSearch } from "./selection-options";
 import EmptyState from "@/components/empty-state";
 import StatusBadge from "@/components/status-badge";
 import UiIcon from "@/components/ui-icon";
-import DateInput from "./date-input";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { GetInvoiceDetailOutput, LeaseWithTenantView } from "@hhousing/api-contracts";
+import type { GetInvoiceDetailOutput, IssueInvoiceOutput, LeaseWithTenantView } from "@hhousing/api-contracts";
 import type { Invoice, LeaseCreditBalance, Organization } from "@hhousing/domain";
-import { getWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
+import { getWithAuth, patchWithAuth } from "../lib/api-client";
 import TableSkeleton from "./table-skeleton";
 import ActionMenu from "./action-menu";
 import { buildInvoiceDocumentContext, buildInvoiceDocumentHtml } from "../lib/invoices/invoice-document";
 import { formatInvoiceMoney, summarizeInvoicesByCurrency } from "../lib/invoices/invoice-summary";
-import {
-  FILTER_BAR_CLASS,
-  FILTER_DATE_CLASS,
-  FILTER_FIELD_ACTION_CLASS,
-  FILTER_FIELD_CLASS,
-  FILTER_FIELD_DATE_CLASS,
-  FILTER_FIELD_GROW_CLASS,
-  FILTER_INPUT_CLASS,
-  FILTER_LABEL_CLASS,
-  FILTER_RESET_BUTTON_CLASS,
-  FILTER_SELECT_CLASS
-} from "../lib/filter-field-classes";
 import posthog from "posthog-js";
 
 type InvoiceManagementPanelProps = {
@@ -38,11 +29,13 @@ type InvoiceManagementPanelProps = {
   credits: LeaseCreditBalance[];
   organization: Organization | null;
   brandPrimaryColor?: string | null;
+  writable: boolean;
+  properties: { id: string; name: string; units: { id: string; label: string }[] }[];
 };
 
 
 const STATUS_LABELS: Record<Invoice["status"], string> = {
-  issued: "Émise",
+  issued: "Impayée",
   partial: "Partielle",
   paid: "Payée",
   void: "Annulée"
@@ -56,34 +49,35 @@ const EMAIL_LABELS: Record<Invoice["emailStatus"], string> = {
   failed: "Échec"
 };
 
+const INVOICE_TABS = [
+  ["all", "Toutes"], ["issued", "Impayées"], ["partial", "Partielles"], ["paid", "Payées"], ["void", "Annulées"]
+] as const;
+
+type InvoiceFilters = { property: string; lease: string; currency: string; email: string };
+const EMPTY_FILTERS: InvoiceFilters = { property: "", lease: "", currency: "", email: "" };
+
 export default function InvoiceManagementPanel({
   invoices,
   leases,
   credits,
   organization,
-  brandPrimaryColor = null
+  brandPrimaryColor = null,
+  writable,
+  properties
 }: InvoiceManagementPanelProps): React.ReactElement {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<Invoice["status"] | "all">("all");
-  const [emailStatusFilter, setEmailStatusFilter] = useState<Invoice["emailStatus"] | "all">("all");
-  const [leaseFilter, setLeaseFilter] = useState<string>("all");
-  const [dueDateFrom, setDueDateFrom] = useState("");
-  const [dueDateTo, setDueDateTo] = useState("");
-  const [yearFilter, setYearFilter] = useState<string>("all");
+  const [period, setPeriod] = useState<DocumentPeriod>(ALL_DOCUMENT_PERIODS);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
+  const [issuing, setIssuing] = useState(false);
   const [busyInvoiceId, setBusyInvoiceId] = useState<string | null>(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [detail, setDetail] = useState<GetInvoiceDetailOutput | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [issueLeaseId, setIssueLeaseId] = useState<string>("");
-  const [issuePeriod, setIssuePeriod] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-  });
-  const [issueBusy, setIssueBusy] = useState(false);
-
   function formatDate(dateStr: string): string {
     return new Date(dateStr).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
   }
@@ -111,11 +105,12 @@ export default function InvoiceManagementPanel({
     });
     const documentHtml = buildInvoiceDocumentHtml(context);
 
-    const popup = window.open("", "_blank", "noopener,noreferrer,width=980,height=760");
+    const popup = window.open("", "_blank", "width=980,height=760");
     if (!popup) {
       setError("Impossible d'ouvrir la fenêtre d'impression. Vérifiez le bloqueur de pop-up.");
       return;
     }
+    popup.opener = null;
     popup.document.open();
     popup.document.write(documentHtml);
     popup.document.close();
@@ -130,75 +125,33 @@ export default function InvoiceManagementPanel({
     [leases]
   );
 
-  const invoiceYears = useMemo(() => {
-    return [...new Set(invoices.map((invoice) => String(invoice.invoiceYear)))].sort((left, right) =>
-      right.localeCompare(left)
-    );
-  }, [invoices]);
+  const unitMap = useMemo(() => new Map(properties.flatMap(property => property.units.map(unit =>
+    [unit.id, { propertyId: property.id, propertyName: property.name, unitLabel: unit.label }] as const
+  ))), [properties]);
 
-  const filteredInvoices = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLocaleLowerCase("fr");
-
-    return invoices.filter((invoice) => {
-      if (yearFilter !== "all" && String(invoice.invoiceYear) !== yearFilter) {
-        return false;
-      }
-
-      if (statusFilter !== "all" && invoice.status !== statusFilter) {
-        return false;
-      }
-
-      if (emailStatusFilter !== "all" && invoice.emailStatus !== emailStatusFilter) {
-        return false;
-      }
-
-      if (leaseFilter !== "all" && invoice.leaseId !== leaseFilter) {
-        return false;
-      }
-
-      if (dueDateFrom && invoice.dueDate < dueDateFrom) {
-        return false;
-      }
-
-      if (dueDateTo && invoice.dueDate > dueDateTo) {
-        return false;
-      }
-
-      if (!normalizedSearch) {
-        return true;
-      }
-
+  const leasesWithLabels = leases.map(lease => {
+    const unit = unitMap.get(lease.unitId);
+    return { value: lease.id, label: lease.tenantFullName,
+      description: [unit?.propertyName, unit?.unitLabel, lease.tenantEmail].filter(Boolean).join(" · ") };
+  });
+  const currencies = [...new Set(invoices.map(invoice => invoice.currencyCode))].sort();
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const matchingInvoices = useMemo(() => {
+    const query = normalizeSelectionSearch(searchTerm);
+    return invoices.filter(invoice => {
       const lease = leaseMap.get(invoice.leaseId);
-      const searchable = [
-        invoice.invoiceNumber,
-        invoice.period,
-        invoice.tenantId,
-        invoice.leaseId,
-        lease?.tenantFullName,
-        lease?.id
-      ]
-        .filter((value): value is string => Boolean(value))
-        .join(" ")
-        .toLocaleLowerCase("fr");
-
-      return searchable.includes(normalizedSearch);
+      const unit = lease && unitMap.get(lease.unitId);
+      return (!filters.property || unit?.propertyId === filters.property)
+        && (!filters.lease || invoice.leaseId === filters.lease)
+        && (!filters.currency || invoice.currencyCode === filters.currency)
+        && (!filters.email || invoice.emailStatus === filters.email)
+        && documentDateMatches(invoice.dueDate, period)
+        && normalizeSelectionSearch([invoice.invoiceNumber, invoice.period, invoice.tenantId,
+          invoice.leaseId, lease?.tenantFullName, unit?.propertyName, unit?.unitLabel].join(" ")).includes(query);
     });
-  }, [dueDateFrom, dueDateTo, emailStatusFilter, invoices, leaseFilter, leaseMap, searchTerm, statusFilter, yearFilter]);
-
-  const summary = useMemo(
-    () => summarizeInvoicesByCurrency(filteredInvoices, credits),
-    [credits, filteredInvoices]
-  );
-
-  function resetFilters(): void {
-    setSearchTerm("");
-    setStatusFilter("all");
-    setEmailStatusFilter("all");
-    setLeaseFilter("all");
-    setDueDateFrom("");
-    setDueDateTo("");
-    setYearFilter("all");
-  }
+  }, [filters, invoices, leaseMap, period, searchTerm, unitMap]);
+  const filteredInvoices = matchingInvoices.filter(invoice => statusFilter === "all" || invoice.status === statusFilter);
+  const summary = summarizeInvoicesByCurrency(matchingInvoices, credits);
 
   async function loadInvoiceDetail(invoiceId: string): Promise<void> {
     setSelectedInvoiceId(invoiceId);
@@ -215,54 +168,18 @@ export default function InvoiceManagementPanel({
     setDetailLoading(false);
   }
 
-  async function handleIssueInvoice(): Promise<void> {
-    if (!issueLeaseId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(issuePeriod)) {
-      setError("Sélectionnez un bail et une période (AAAA-MM).");
-      return;
-    }
-
-    const organizationId = organization?.id;
-    if (!organizationId) {
-      setError("Organisation introuvable.");
-      return;
-    }
-
-    setIssueBusy(true);
-    setError(null);
-    setMessage(null);
-
-    const result = await postWithAuth<{
-      invoice: Invoice;
-      legacyChargeLinked: boolean;
-      ledgerChargeEventId: number | null;
-    }>("/api/invoices", {
-      organizationId,
-      leaseId: issueLeaseId,
-      period: issuePeriod
-    }).catch(requestFailed);
-
-    if (!result.success) {
-      setError(result.error);
-      setIssueBusy(false);
-      return;
-    }
-
+  function handleIssued(result: IssueInvoiceOutput, period: string): void {
     posthog.capture("invoice_issued", {
-      period: issuePeriod,
-      legacy_charge_linked: result.data.legacyChargeLinked
+      period,
+      legacy_charge_linked: result.legacyChargeLinked
     });
-
-    const linkedNote = result.data.legacyChargeLinked
-      ? " (charge legacy liée, pas de double écriture)"
-      : "";
-    setMessage(
-      `Facture ${result.data.invoice.invoiceNumber} émise pour ${issuePeriod}${linkedNote}.`
-    );
-    setIssueBusy(false);
+    setMessage(`Facture ${result.invoice.invoiceNumber} émise pour ${period}.`);
+    setIssuing(false);
     router.refresh();
   }
 
   async function handleVoidInvoice(invoiceId: string, reasonInput: string): Promise<void> {
+    if (!writable) return;
     const reason = reasonInput.trim();
     if (reason.length < 3) {
       setError("Le motif d'annulation doit contenir au moins 3 caractères.");
@@ -295,288 +212,132 @@ export default function InvoiceManagementPanel({
     router.refresh();
   }
 
-  return (
-    <div className="workspace-page space-y-6">
+  const invoiceMenu = (invoice: Invoice) => <ActionMenu floating pending={busyInvoiceId === invoice.id}
+    items={[
+      { icon: "eye", label: "Voir la facture", onSelect: () => { void loadInvoiceDetail(invoice.id); } },
+      { icon: "download", label: "Télécharger", onSelect: () => downloadInvoiceDocument(invoice) },
+      ...(writable ? [{
+        label: "Annuler la facture", tone: "danger" as const, disabled: invoice.status === "void",
+        onSelect: () => {
+          const reason = window.prompt("Motif d’annulation");
+          if (reason) void handleVoidInvoice(invoice.id, reason);
+        }
+      }] : [])
+    ]} />;
+  const invoiceTitle = (invoice: Invoice) => <div>
+    <button type="button" className="font-semibold text-[var(--brand-primary,var(--color-primary))] hover:underline" onClick={() => void loadInvoiceDetail(invoice.id)}>
+      {invoice.invoiceNumber}
+    </button>
+    <p className="text-sm text-slate-500 dark:text-slate-400">{getTenantName(invoice)}</p>
+  </div>;
+  const amounts = (invoice: Invoice) => <div>
+    <p className="font-semibold tabular-nums">{formatInvoiceMoney(invoice.totalAmount, invoice.currencyCode)}</p>
+    {invoice.status !== "void" && <p className="text-xs text-slate-500 dark:text-slate-400">
+      Solde {formatInvoiceMoney(Math.max(0, invoice.totalAmount - invoice.amountPaid), invoice.currencyCode)}
+    </p>}
+  </div>;
+  const statuses = (invoice: Invoice) => <div>
+    <StatusBadge tone={invoice.status === "paid" ? "positive" : invoice.status === "void" ? "neutral" : "pending"}>
+      {STATUS_LABELS[invoice.status]}
+    </StatusBadge>
+    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">E-mail · {EMAIL_LABELS[invoice.emailStatus]}</p>
+  </div>;
 
+  return (
+    <div className="workspace-page space-y-5">
       <div className="workspace-heading">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#010a19]">Factures</h1>
-          <p className="text-sm text-slate-500">Factures de loyer par contrat de bail et période. L&apos;émission reste distincte de la saisie des paiements.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Factures de loyer et suivi des règlements.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
-          <div>
-            <label className={FILTER_LABEL_CLASS}>Bail</label>
-            <SearchableSelect
-              label="Contrat de bail"
-              value={issueLeaseId}
-              placeholder={"Choisir…"}
-              onChange={(choice) => setIssueLeaseId(choice)}
-              options={[
-                { value: "", label: "Choisir…" },
-                ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
-              ]}
-            />
-          </div>
-          <div>
-            <label className={FILTER_LABEL_CLASS}>Période</label>
-            <input
-              type="month"
-              value={issuePeriod}
-              onChange={(event) => setIssuePeriod(event.target.value)}
-              className={FILTER_DATE_CLASS}
-            />
-          </div>
-          <PendingButton pending={issueBusy}
-            type="button"
-            onClick={() => {
-              void handleIssueInvoice();
-            }}
-            disabled={issueBusy || !issueLeaseId}
-            className="hh-btn hh-btn-primary"
-          >
-            Émettre
-          </PendingButton>
-        </div>
+        {writable && organization && <button type="button" className="hh-btn hh-btn-primary"
+          onClick={() => { setMessage(null); setError(null); setIssuing(true); }}>
+          <UiIcon name="plus" /> Émettre une facture
+        </button>}
       </div>
 
-      <div className={FILTER_BAR_CLASS}>
-        <div className={FILTER_FIELD_GROW_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Rechercher</label>
-          <input
-            type="search" aria-label="Rechercher · Numéro, locataire, période ou bail"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Numéro, locataire, période ou bail"
-            className={FILTER_INPUT_CLASS}
-          />
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Bail</label>
-          <SearchableSelect
-            label="Contrat de bail"
-            value={leaseFilter}
-            onChange={(choice) => setLeaseFilter(choice)}
-            options={[
-              { value: "all", label: "Tous les baux" },
-              ...leases.map((lease) => ({ value: lease.id, label: lease.tenantFullName }))
-            ]}
-          />
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Année</label>
-          <StandardSelect
-            value={yearFilter}
-            onChange={(event) => setYearFilter(event.target.value)}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Toutes</option>
-            {invoiceYears.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
+      {message && <CreateSuccessBanner message={message} />}
+      {error && <p role="alert" className="hh-error">{error}</p>}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {([["Total facturé", "billed"], ["Encaissé", "collected"], ["Reste à encaisser", "outstanding"]] as const).map(([label, metric]) => (
+          <section key={metric} className="hh-card min-w-0">
+            <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</h2>
+            {summary.length === 0 ? <p className="mt-2 text-xl font-semibold">—</p> : summary.map(row => (
+              <div key={row.currencyCode} className="mt-2">
+                <p className="break-words text-xl font-semibold tabular-nums">{formatInvoiceMoney(row[metric], row.currencyCode)}</p>
+                {metric === "outstanding" && row.creditTotal > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Avoirs {formatInvoiceMoney(row.creditTotal, row.currencyCode)} · Net {formatInvoiceMoney(row.netDue, row.currencyCode)}
+                </p>}
+              </div>
             ))}
-          </StandardSelect>
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Statut</label>
-          <StandardSelect
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as Invoice["status"] | "all")}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Tous</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </StandardSelect>
-        </div>
-        <div className={FILTER_FIELD_CLASS}>
-          <label className={FILTER_LABEL_CLASS}>Email</label>
-          <StandardSelect
-            value={emailStatusFilter}
-            onChange={(event) => setEmailStatusFilter(event.target.value as Invoice["emailStatus"] | "all")}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="all">Tous</option>
-            {Object.entries(EMAIL_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </StandardSelect>
-        </div>
-        <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS} htmlFor="invoice-dueDateFrom">Du</label>
-          <DateInput
-            id="invoice-dueDateFrom" value={dueDateFrom}
-            onChange={(event) => setDueDateFrom(event.target.value)}
-            className={FILTER_DATE_CLASS}
-          />
-        </div>
-        <div className={FILTER_FIELD_DATE_CLASS}>
-          <label className={FILTER_LABEL_CLASS} htmlFor="invoice-dueDateTo">Au</label>
-          <DateInput
-            id="invoice-dueDateTo" value={dueDateTo}
-            onChange={(event) => setDueDateTo(event.target.value)}
-            className={FILTER_DATE_CLASS}
-          />
-        </div>
-        <div className={FILTER_FIELD_ACTION_CLASS}>
-          <label className={`${FILTER_LABEL_CLASS} invisible`} aria-hidden>
-            Actions
+          </section>
+        ))}
+      </div>
+
+      <FinancialDocumentFilters search={searchTerm} onSearch={setSearchTerm}
+        placeholder="N° de facture, locataire ou bien" period={period} onPeriod={setPeriod}
+        periodLabel="Période d’échéance"
+        secondary={<DocumentFilterPopover count={activeFilterCount}
+          onOpen={() => setDraftFilters(filters)}
+          onApply={() => setFilters(draftFilters)} onReset={() => setFilters(EMPTY_FILTERS)}>
+          <div>
+            <label htmlFor="invoice-property" className="mb-1 block text-sm">Bien</label>
+            <SearchableSelect id="invoice-property" label="Bien" value={draftFilters.property}
+              onChange={property => setDraftFilters(current => ({ ...current, property }))}
+              options={[{ value: "", label: "Tous les biens" }, ...properties.map(property => ({ value: property.id, label: property.name }))]}
+              placeholder="Tous les biens" />
+          </div>
+          <div>
+            <label htmlFor="invoice-lease" className="mb-1 block text-sm">Contrat de bail</label>
+            <SearchableSelect id="invoice-lease" label="Contrat de bail" value={draftFilters.lease}
+              onChange={lease => setDraftFilters(current => ({ ...current, lease }))}
+              options={[{ value: "", label: "Tous les contrats de bail" }, ...leasesWithLabels]}
+              placeholder="Tous les contrats de bail" />
+          </div>
+          <label className="block text-sm">
+            <span className="mb-1 block">Devise</span>
+            <StandardSelect className="w-full" value={draftFilters.currency}
+              onChange={event => setDraftFilters(current => ({ ...current, currency: event.target.value }))}>
+              <option value="">Toutes les devises</option>
+              {currencies.map(code => <option key={code}>{code}</option>)}
+            </StandardSelect>
           </label>
-          <button type="button" onClick={resetFilters} className={`w-full ${FILTER_RESET_BUTTON_CLASS}`}>
-            Réinitialiser
-          </button>
-        </div>
+          <label className="block text-sm">
+            <span className="mb-1 block">Statut d’envoi</span>
+            <StandardSelect className="w-full" value={draftFilters.email}
+              onChange={event => setDraftFilters(current => ({ ...current, email: event.target.value }))}>
+              <option value="">Tous les statuts d’envoi</option>
+              {Object.entries(EMAIL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </StandardSelect>
+          </label>
+        </DocumentFilterPopover>}
+      />
+
+      <div className="hh-tabs" role="group" aria-label="Statut des factures">
+        {INVOICE_TABS.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value}
+          onClick={() => setStatusFilter(value)}>{label}</button>)}
       </div>
 
-
-
-      {message ? (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">{message}</div>
-      ) : null}
-      {error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-      ) : null}
-
-      <div className="space-y-3 border-b border-slate-200 pb-3">
-        {summary.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-8">
-            <div>
-              <p className="text-xs uppercase tracking-wide text-slate-500">Encours</p>
-              <p className="text-xl font-semibold text-slate-900">0</p>
-            </div>
+      <ResponsiveTable framed data={filteredInvoices} keyExtractor={invoice => invoice.id}
+        emptyState={<EmptyState kind={invoices.length ? "filtered" : "empty"} title={invoices.length ? "Aucun résultat" : "Aucune facture"} />}
+        columns={[
+          { header: "Facture", render: invoiceTitle },
+          { header: "Échéance", render: invoice => <div>{formatDate(invoice.dueDate)}<p className="text-xs text-slate-500">{invoice.period ?? "Ponctuelle"}</p></div> },
+          { header: "Montant", className: "text-right", render: amounts },
+          { header: "Statut", render: statuses },
+          { header: "Actions", className: "text-right", render: invoiceMenu }
+        ]}
+        renderMobileCard={invoice => <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">{invoiceTitle(invoice)}{invoiceMenu(invoice)}</div>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>{amounts(invoice)}<p className="text-xs text-slate-500">Échéance {formatDate(invoice.dueDate)}</p></div>
+            {statuses(invoice)}
           </div>
-        ) : (
-          summary.map((row) => (
-            <div key={row.currencyCode} className="flex flex-wrap items-center gap-8">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">Encours {row.currencyCode}</p>
-                <p className="text-xl font-semibold text-slate-900">
-                  {formatInvoiceMoney(row.outstanding, row.currencyCode)}
-                </p>
-              </div>
-              <div className="h-6 w-px bg-slate-200" />
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">Avoirs {row.currencyCode}</p>
-                <p className="text-xl font-semibold text-slate-900">
-                  {formatInvoiceMoney(row.creditTotal, row.currencyCode)}
-                </p>
-              </div>
-              <div className="h-6 w-px bg-slate-200" />
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">Net à encaisser {row.currencyCode}</p>
-                <p className="text-xl font-semibold text-slate-900">
-                  {formatInvoiceMoney(row.netDue, row.currencyCode)}
-                </p>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold text-[#010a19]">Journal des factures</h2>
-          <p className="mt-1 text-sm text-slate-500">Suivi des statuts de facture et d&apos;email.</p>
-        </div>
-
-        {filteredInvoices.length === 0 ? (
-          <EmptyState kind={invoices.length ? "filtered" : "empty"} title={invoices.length ? "Aucun résultat" : "Aucune facture"} />
-        ) : (
-          <div className="hh-table-frame overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="hh-table">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3 text-left">N°</th>
-                    <th className="px-5 py-3 text-left">Locataire</th>
-                    <th className="px-5 py-3 text-left">Période</th>
-                    <th className="px-5 py-3 text-left">Échéance</th>
-                    <th className="hh-number px-5 py-3 text-right">Total</th>
-                    <th className="px-5 py-3 text-right">Payé</th>
-                    <th className="hh-number px-5 py-3 text-right">Solde</th>
-                    <th className="px-5 py-3 text-left">Statut</th>
-                    <th className="px-5 py-3 text-left">Email</th>
-                    <th className="hh-row-actions px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {filteredInvoices.map((invoice) => {
-                    const lease = leaseMap.get(invoice.leaseId);
-                    const remaining = Math.max(0, invoice.totalAmount - invoice.amountPaid);
-
-                    return (
-                      <tr
-                        key={invoice.id}
-                        className="cursor-pointer transition-colors hover:bg-slate-50/80"
-                        tabIndex={0}
-                        onClick={() => {
-                          void loadInvoiceDetail(invoice.id);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            void loadInvoiceDetail(invoice.id);
-                          }
-                        }}
-                      >
-                        <td className="px-5 py-4 font-medium text-[#010a19]">{invoice.invoiceNumber}</td>
-                        <td className="px-5 py-4 text-slate-600">{lease?.tenantFullName ?? "—"}</td>
-                        <td className="px-5 py-4 text-slate-600">{invoice.period ?? "Ponctuelle"}</td>
-                        <td className="px-5 py-4 text-slate-600">{formatDate(invoice.dueDate)}</td>
-                        <td className="hh-number px-5 py-4 text-right font-medium text-[#010a19]">
-                          {formatInvoiceMoney(invoice.totalAmount, invoice.currencyCode)}
-                        </td>
-                        <td className="px-5 py-4 text-right text-slate-700">
-                          {formatInvoiceMoney(invoice.amountPaid, invoice.currencyCode)}
-                        </td>
-                        <td className="hh-number px-5 py-4 text-right text-slate-700">
-                          {formatInvoiceMoney(remaining, invoice.currencyCode)}
-                        </td>
-                        <td className="px-5 py-4">
-                          <StatusBadge tone={invoice.status === "paid" ? "positive" : invoice.status === "void" ? "neutral" : "pending"}>{STATUS_LABELS[invoice.status]}</StatusBadge>
-                        </td>
-                        <td className="px-5 py-4">
-                          <StatusBadge tone={invoice.emailStatus === "sent" ? "positive" : invoice.emailStatus === "failed" ? "negative" : invoice.emailStatus === "queued" ? "pending" : "neutral"}>{EMAIL_LABELS[invoice.emailStatus]}</StatusBadge>
-                        </td>
-                        <td className="hh-row-actions px-5 py-4 text-right">
-                          <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
-                            <ActionMenu pending={busyInvoiceId === invoice.id && !selectedInvoiceId}
-                              items={[
-                                {
-                                  icon: "download", label: "Télécharger",
-                                  onSelect: () => {
-                                    downloadInvoiceDocument(invoice);
-                                  }
-                                },
-                                {
-                                  label: busyInvoiceId === invoice.id ? "Annulation..." : "Annuler la facture",
-                                  tone: "danger",
-                                  disabled: invoice.status === "void" || busyInvoiceId === invoice.id,
-                                  onSelect: () => {
-                                    const reason = window.prompt("Motif d'annulation");
-                                    if (reason) {
-                                      void handleVoidInvoice(invoice.id, reason);
-                                    }
-                                  }
-                                }
-                              ]}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </section>
+        </div>}
+      />
+      {issuing && organization && <InvoiceIssueDialog organizationId={organization.id} options={leasesWithLabels}
+        onClose={() => setIssuing(false)} onIssued={handleIssued} />}
 
       {selectedInvoiceId ? (
         <div className="fixed inset-0 z-60 bg-[#010a19]/45 p-4 md:p-8">
@@ -614,7 +375,7 @@ export default function InvoiceManagementPanel({
                         />
                       ) : (
                         <div className="text-right">
-                          <p className="text-lg font-semibold text-[#3a40f6]">{getCompanyName()}</p>
+                          <p className="text-lg font-semibold text-[var(--brand-primary,var(--color-primary))]">{getCompanyName()}</p>
                         </div>
                       )}
                     </div>
@@ -639,16 +400,16 @@ export default function InvoiceManagementPanel({
                     </div>
 
                     <div className="mb-3 grid grid-cols-2 overflow-hidden border border-gray-400 text-xs md:grid-cols-4">
-                      <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">N° de facture</p>
+                      <div className="bg-[var(--brand-primary,var(--color-primary))] p-2 text-white">
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-white/85">N° de facture</p>
                         <p className="font-semibold">{detail.invoice.invoiceNumber}</p>
                       </div>
-                      <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Date d&apos;émission</p>
+                      <div className="bg-[var(--brand-primary,var(--color-primary))] p-2 text-white">
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-white/85">Date d&apos;émission</p>
                         <p className="font-semibold">{formatDate(detail.invoice.issueDate)}</p>
                       </div>
-                      <div className="bg-[#5f5ff6] p-2 text-white">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-blue-100">Date d&apos;échéance</p>
+                      <div className="bg-[var(--brand-primary,var(--color-primary))] p-2 text-white">
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-white/85">Date d&apos;échéance</p>
                         <p className="font-semibold">{formatDate(detail.invoice.dueDate)}</p>
                       </div>
                       <div className="bg-[#2b2f38] p-2 text-white">
@@ -695,7 +456,7 @@ export default function InvoiceManagementPanel({
                     </div>
                   </article>
                   <div className="mt-4 flex justify-end" onClick={(event) => event.stopPropagation()}>
-                    <ActionMenu pending={busyInvoiceId === detail.invoice.id}
+                    <ActionMenu floating pending={busyInvoiceId === detail.invoice.id}
                       items={[
                         {
                           icon: "download", label: "Télécharger",
@@ -706,7 +467,7 @@ export default function InvoiceManagementPanel({
                         {
                           label: busyInvoiceId === detail.invoice.id ? "Annulation..." : "Annuler la facture",
                           tone: "danger",
-                          disabled: detail.invoice.status === "void" || busyInvoiceId === detail.invoice.id,
+                          disabled: !writable || detail.invoice.status === "void" || busyInvoiceId === detail.invoice.id,
                           onSelect: () => {
                             const reason = window.prompt("Motif d'annulation");
                             if (reason) {
