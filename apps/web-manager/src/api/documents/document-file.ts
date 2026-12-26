@@ -1,5 +1,6 @@
 import type { ApiResult, AuthSession } from "@hhousing/api-contracts";
 import { Permission } from "@hhousing/api-contracts";
+import type { DocumentVersion } from "@hhousing/domain";
 import type { DocumentRepository } from "@hhousing/data-access";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
@@ -17,11 +18,14 @@ export interface ResolveDocumentFileRequest {
   session: AuthSession | null;
   scopedPortfolio: ScopedPortfolioData;
   expiresInSeconds?: number;
+  version?: number;
+  download?: boolean;
 }
 
 export interface ResolveDocumentFileDeps {
   repository: DocumentRepository;
   teamFunctionsRepository: TeamPermissionRepository;
+  findVersion?: (documentId: string, organizationId: string, version: number) => Promise<DocumentVersion | null>;
   createSignedUrl?: typeof createSignedStorageUrl;
 }
 
@@ -49,7 +53,7 @@ export async function resolveOperatorDocumentFile(
 
   const organizationId = sessionResult.data.organizationId ?? "";
   const document = await deps.repository.getDocumentById(request.documentId, organizationId);
-  if (!document) {
+  if (!document || document.organizationId !== organizationId) {
     return {
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Document not found" }
@@ -63,7 +67,18 @@ export async function resolveOperatorDocumentFile(
     };
   }
 
-  const objectPath = extractStorageObjectPath(document.fileUrl, DOCUMENTS_BUCKET);
+  const file = request.version === undefined
+    ? document : await deps.findVersion?.(document.id, organizationId, request.version);
+  if (!file || !isDocumentAttachmentInScope(file.attachmentType, file.attachmentId, request.scopedPortfolio)) {
+    return { status: 404, body: { success: false, code: "NOT_FOUND", error: "Document not found" } };
+  }
+
+  let objectPath: string | null;
+  try {
+    objectPath = extractStorageObjectPath(file.fileUrl, DOCUMENTS_BUCKET);
+  } catch {
+    objectPath = null;
+  }
   if (!objectPath) {
     return {
       status: 422,
@@ -87,13 +102,14 @@ export async function resolveOperatorDocumentFile(
     const signedUrl = await createSignedUrl({
       bucket: DOCUMENTS_BUCKET,
       objectPath,
-      expiresInSeconds: request.expiresInSeconds ?? 60
+      expiresInSeconds: request.expiresInSeconds ?? 60,
+      ...(request.download ? { download: file.fileName } : {})
     });
 
     return {
       status: 302,
       redirectUrl: signedUrl,
-      fileName: document.fileName
+      fileName: file.fileName
     };
   } catch (error) {
     return {

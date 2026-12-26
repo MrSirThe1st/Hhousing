@@ -14,6 +14,7 @@ export interface CreateDocumentInput {
 export type CreateDocumentOutput = Document;
 
 export interface ListDocumentsFilter {
+  includeArchived?: boolean;
   organizationId: string;
   attachmentType?: DocumentAttachmentType;
   attachmentId?: string;

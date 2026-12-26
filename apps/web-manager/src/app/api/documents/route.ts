@@ -8,6 +8,7 @@ import { rejectIfApiPathModuleNotEntitled } from "../../../api/entitlements/requ
 import { extractAuthSessionFromCookies } from "../../../auth/session-adapter";
 import {
   filterDocumentsByScope,
+  documentMatchesContext,
   getScopedPortfolioData,
   isDocumentAttachmentInScope
 } from "../../../lib/operator-scope-portfolio";
@@ -127,11 +128,14 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
+  const attachmentType = searchParams.get("attachmentType");
+  const attachmentId = searchParams.get("attachmentId");
+  const inherited = Boolean(attachmentId && ["property", "tenant", "unit"].some(type => type === attachmentType));
   const result = await listDocuments(
     {
       organizationId: searchParams.get("organizationId"),
-      attachmentType: searchParams.get("attachmentType"),
-      attachmentId: searchParams.get("attachmentId"),
+      attachmentType: inherited ? null : attachmentType,
+      attachmentId: inherited ? null : attachmentId,
       documentType: searchParams.get("documentType"),
       session
     },
@@ -147,6 +151,9 @@ export async function GET(request: Request): Promise<Response> {
       success: true,
       data: {
         documents: filterDocumentsByScope(result.body.data.documents, scopedPortfolio)
+          .filter(document => !inherited || documentMatchesContext(
+            document, attachmentType as "property" | "tenant" | "unit", attachmentId!, scopedPortfolio
+          ))
       }
     });
   }

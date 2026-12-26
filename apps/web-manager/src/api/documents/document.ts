@@ -13,6 +13,8 @@ import {
 } from "@hhousing/api-contracts";
 import type { DocumentRepository } from "@hhousing/data-access";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
+import { isWorkspaceDocumentKey } from "../../lib/document-workspace";
+import { extractStorageObjectPath, assertObjectPathInOrganization } from "../../lib/storage/documents-storage-paths";
 import { logOperatorAuditEvent } from "../audit-log";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 
@@ -66,10 +68,25 @@ export async function createDocument(
     };
   }
 
+  let objectPath: string | null;
+  try {
+    objectPath = extractStorageObjectPath(parsed.data.fileUrl);
+  } catch {
+    objectPath = null;
+  }
+  const organizationId = sessionResult.data.organizationId;
+  if (!objectPath || !assertObjectPathInOrganization(objectPath, organizationId)
+      || (objectPath.startsWith(`${organizationId}/workspace/`) && !isWorkspaceDocumentKey(objectPath, organizationId, "new"))) {
+    return { status: 400, body: { success: false, code: "VALIDATION_ERROR", error: "Fichier invalide." } };
+  }
+
   const document = await deps.repository.createDocument({
     id: deps.createId(),
     organizationId: parsed.data.organizationId,
     fileName: parsed.data.fileName,
+    title: parsed.data.title,
+    description: parsed.data.description,
+    expiresOn: parsed.data.expiresOn,
     fileUrl: parsed.data.fileUrl,
     fileSize: parsed.data.fileSize,
     mimeType: parsed.data.mimeType,
@@ -100,6 +117,7 @@ export interface ListDocumentsRequest {
   attachmentType: string | null;
   attachmentId: string | null;
   documentType: string | null;
+  includeArchived?: boolean;
   session: AuthSession | null;
 }
 
@@ -154,7 +172,7 @@ export async function listDocuments(
     };
   }
 
-  const documents = await deps.repository.listDocuments(parsed.data);
+  const documents = await deps.repository.listDocuments({ ...parsed.data, includeArchived: request.includeArchived });
 
   return { status: 200, body: { success: true, data: { documents } } };
 }
@@ -212,7 +230,7 @@ export async function deleteDocument(
   await logOperatorAuditEvent({
     organizationId: sessionResult.data.organizationId,
     actorMemberId: sessionResult.data.memberships.find((membership) => membership.organizationId === sessionResult.data.organizationId)?.id ?? null,
-    actionKey: "operations.document.deleted",
+    actionKey: "operations.document.archived",
     entityType: "document",
     entityId: parsed.data.documentId,
     metadata: {}

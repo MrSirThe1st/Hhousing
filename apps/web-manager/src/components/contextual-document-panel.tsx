@@ -203,7 +203,7 @@ export default function ContextualDocumentPanel({
   }
 
   async function handleDelete(documentId: string): Promise<void> {
-    if (!confirm("Supprimer ce document ?")) return;
+    if (!confirm("Archiver ce document ?")) return;
 
     setDeleting(documentId);
     setError(null);
@@ -215,7 +215,7 @@ export default function ContextualDocumentPanel({
       return;
     }
 
-    setMessage("Document supprimé.");
+    setMessage("Document archivé.");
     setDeleting(null);
     if (sessionInfo) await fetchDocuments(sessionInfo.organizationId);
     router.refresh();
@@ -345,7 +345,10 @@ export default function ContextualDocumentPanel({
                     <ActionMenu pending={deleting === doc.id}
                       items={[
                         { label: "Ouvrir", href: documentAuthenticatedFileHref(doc.id) },
-                        { icon: "trash-2", label: deleting === doc.id ? "Suppression..." : "Supprimer", onSelect: () => { void handleDelete(doc.id); }, tone: "danger", disabled: deleting === doc.id }
+                        ...(doc.attachmentType === attachmentType && doc.attachmentId === attachmentId
+                          ? [{ label: deleting === doc.id ? "Archivage…" : "Archiver", onSelect: () => { void handleDelete(doc.id); },
+                            disabled: deleting === doc.id }]
+                          : [])
                       ]}
                     />
                   </td>

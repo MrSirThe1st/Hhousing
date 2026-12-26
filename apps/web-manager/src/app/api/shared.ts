@@ -32,7 +32,6 @@ import {
   type InvoiceRepository,
   type ExpenseRepository,
   type MaintenanceRequestRepository,
-  type DocumentRepository,
   type EmailTemplateRepository,
   type MessageRepository,
   type ListingRepository,
@@ -113,7 +112,7 @@ export function createMaintenanceRepo(): MaintenanceRequestRepository {
   return createMaintenanceRequestRepositoryFromEnv(process.env);
 }
 
-export function createDocumentRepo(): DocumentRepository {
+export function createDocumentRepo() {
   return createDocumentRepositoryFromEnv(process.env);
 }
 

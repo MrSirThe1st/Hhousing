@@ -34,6 +34,7 @@ export async function createSignedStorageUrl(input: {
   bucket?: string;
   objectPath: string;
   expiresInSeconds?: number;
+  download?: string;
   client?: SupabaseClient;
 }): Promise<string> {
   const client = input.client ?? createSupabaseServiceRoleClient();
@@ -42,7 +43,7 @@ export async function createSignedStorageUrl(input: {
 
   const { data, error } = await client.storage
     .from(bucket)
-    .createSignedUrl(input.objectPath, expiresIn);
+    .createSignedUrl(input.objectPath, expiresIn, input.download ? { download: input.download } : undefined);
 
   if (error || !data?.signedUrl) {
     throw new Error(error?.message ?? "Failed to create signed URL");

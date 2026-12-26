@@ -46,6 +46,9 @@ export function assertObjectPathInOrganization(
   organizationId: string
 ): boolean {
   const normalized = objectPath.replace(/^\/+/, "");
+  if (/[\\\r\n]/.test(normalized) || normalized.split("/").some(segment => segment === "." || segment === "..")) {
+    return false;
+  }
   return (
     normalized === organizationId ||
     normalized.startsWith(`${organizationId}/`)

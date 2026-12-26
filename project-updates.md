@@ -2064,3 +2064,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Simplify Factures and Reçus with shared period and secondary filters, responsive tables and contextual actions. Invoice issuance opens a modal with a scoped read-only draft preview and explicit confirmation.
 - Impact: Preview and issuance use the same calculation. Invoice totals remain separate by currency. Ledger posting, receipt history, notification endpoints and maintenance mode are unchanged.
 - Tests: TypeScript, 34 focused tests and 18 Chromium checks each at desktop and 390-pixel widths passed. Browser requests were mocked.
+
+---
+
+## 2026-12-26
+- Type: Documents workspace and deferred Messages
+- Description: Add a searchable document library with categories, expiry, metadata editing, version history, archiving, restoration and per-document delivery. Lease documents appear through existing associations. Defer only the standalone Messages workspace.
+- Impact: Apply migration 0095 before deploying the workspace. Existing rows start as active version one and retain their storage keys; no file copies or backfill are required. Older file versions have organization-bound metadata and continue to require authenticated portfolio access. No migration was run. A code rollback can leave the additive schema and history intact.
+- Tests: 25 targeted web tests, three repository tests, web TypeScript and 14 isolated Chromium checks each at desktop and 390-pixel widths passed. Storage, sending and database query dependencies were mocked.

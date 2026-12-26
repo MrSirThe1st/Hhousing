@@ -4,9 +4,8 @@
  * `true` means the feature is deferred for V1: keep code/tables, but do not
  * expose it in navigation or execute it on the active V1 data path.
  *
- * Tasks, calendar, and operator messaging are re-enabled for the Core pilot
- * operator web path. The tenant mobile inbox stays deferred. Audit stays
- * deferred. This is an intentional product reintegration, not a flip-and-ship toggle.
+ * Tasks and calendar are enabled. Both standalone inboxes and audit stay deferred.
+ * Transactional notifications and document delivery are independent of the inboxes.
  */
 
 export const V1_DEFERRED_FEATURES = {
@@ -14,7 +13,7 @@ export const V1_DEFERRED_FEATURES = {
   expenses: false,
   reports: false,
   tasksCalendar: false,
-  messaging: false,
+  messaging: true,
   tenantMessaging: true,
   maintenance: false
 } as const;

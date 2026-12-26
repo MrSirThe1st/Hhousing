@@ -126,6 +126,24 @@ export function filterDocumentsByScope(documents: Document[], scoped: ScopedPort
   });
 }
 
+/** Inherit lease documents on related records without adding a second attachment. */
+export function documentMatchesContext(
+  document: Pick<Document, "attachmentType" | "attachmentId">,
+  attachmentType: Document["attachmentType"],
+  attachmentId: string,
+  scoped: ScopedPortfolioData
+): boolean {
+  if (document.attachmentType === attachmentType && document.attachmentId === attachmentId) return true;
+  if (document.attachmentType !== "lease") return false;
+  const lease = scoped.leases.find(({ id }) => id === document.attachmentId);
+  if (!lease) return false;
+  if (attachmentType === "tenant") return lease.tenantId === attachmentId;
+  if (attachmentType === "unit") return lease.unitId === attachmentId;
+  return attachmentType === "property" && scoped.properties.some(({ property, units }) =>
+    property.id === attachmentId && units.some(({ id }) => id === lease.unitId)
+  );
+}
+
 export function isDocumentAttachmentInScope(
   attachmentType: Document["attachmentType"],
   attachmentId: string | null,

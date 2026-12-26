@@ -155,4 +155,41 @@ describe("resolveOperatorDocumentFile", () => {
     expect(result.status).toBe(404);
     expect(createSignedUrl).not.toHaveBeenCalled();
   });
+
+  it("signs old versions only when their original attachment remains in scope", async () => {
+    const findVersion = vi.fn().mockResolvedValue({
+      attachmentType: "lease", attachmentId: "lease_other", fileName: "earlier.pdf", fileUrl: "org_1/earlier.pdf"
+    });
+    const request = {
+      documentId: "doc_1", version: 1, download: true,
+      session: { role: "operator" } as never, scopedPortfolio: scopedPortfolio as never
+    };
+    const deps = {
+      repository: { getDocumentById } as never, teamFunctionsRepository: { listMemberFunctions: vi.fn() },
+      createSignedUrl, findVersion
+    };
+    expect((await resolveOperatorDocumentFile(request, deps)).status).toBe(404);
+    expect(createSignedUrl).not.toHaveBeenCalled();
+
+    findVersion.mockResolvedValue({ attachmentType: "lease", attachmentId: "lease_1",
+      fileName: "earlier.pdf", fileUrl: "org_1/earlier.pdf" });
+    expect((await resolveOperatorDocumentFile(request, deps)).status).toBe(302);
+    expect(findVersion).toHaveBeenCalledWith("doc_1", "org_1", 1);
+    expect(createSignedUrl).toHaveBeenCalledWith(expect.objectContaining({
+      objectPath: "org_1/earlier.pdf", download: "earlier.pdf"
+    }));
+  });
+
+  it("rejects a document returned for a different organization before looking up history", async () => {
+    getDocumentById.mockResolvedValue({ organizationId: "org_2", fileUrl: "org_1/private.pdf" });
+    const findVersion = vi.fn();
+    const result = await resolveOperatorDocumentFile({
+      documentId: "doc_1", version: 1, session: { role: "operator" } as never, scopedPortfolio: scopedPortfolio as never
+    }, {
+      repository: { getDocumentById } as never, teamFunctionsRepository: { listMemberFunctions: vi.fn() },
+      createSignedUrl, findVersion
+    });
+    expect(result.status).toBe(404);
+    expect(findVersion).not.toHaveBeenCalled();
+  });
 });

@@ -22,15 +22,24 @@ export async function GET(
     return jsonResponse(mapErrorCodeToHttpStatus(entitlementDenied.code), entitlementDenied);
   }
 
+  const search = new URL(_request.url).searchParams;
+  const version = search.has("version") ? Number(search.get("version")) : undefined;
+  if (version !== undefined && (!Number.isInteger(version) || version < 1 || version > 2147483647)) {
+    return jsonResponse(400, { success: false, code: "VALIDATION_ERROR", error: "Version invalide." });
+  }
+  const repository = createDocumentRepo();
   const scopedPortfolio = await getScopedPortfolioData(access.data);
   const result = await resolveOperatorDocumentFile(
     {
       documentId: params.id,
       session: access.data,
-      scopedPortfolio
+      scopedPortfolio,
+      version,
+      download: search.get("download") === "1"
     },
     {
-      repository: createDocumentRepo(),
+      repository,
+      findVersion: repository.getDocumentVersion,
       teamFunctionsRepository: createTeamFunctionsRepo()
     }
   );

@@ -94,7 +94,8 @@ export type {
 export type {
   Document,
   DocumentType,
-  DocumentAttachmentType
+  DocumentAttachmentType,
+  DocumentVersion
 } from "./entities/document.types";
 export type {
   PropertyServiceProvider,
