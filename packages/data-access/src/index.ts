@@ -366,10 +366,18 @@ export type {
   FulfillProvisioningRequestResult,
   GrantResellerAdminInput,
   ListProvisioningRequestsInput,
+  ResellerAuditLogRecord,
+  ResellerCommercialReport,
   ResellerCommercialUsageAggregate,
   ResellerCommercialUsageRow,
+  ResellerCustomerDetail,
+  ResellerDashboardStats,
+  UpdateCommercialPackageInput,
   UpdatePackageEntitlementsInput,
-  UpdateSubscriptionStatusInput
+  UpdateResellerProfileInput,
+  UpdateSubscriptionStatusInput,
+  AssignCustomerPackageInput,
+  CreateResellerAdminInvitationInput
 } from "./brands/brand-reseller-record.types";
 export {
   createPostgresServiceProviderRepository,

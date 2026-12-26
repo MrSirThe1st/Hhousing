@@ -17,6 +17,28 @@ export type BrandPresentation = {
   allowsPublicRegistration: boolean;
 };
 
+export function applyResellerPresentation(
+  presentation: BrandPresentation,
+  reseller: {
+    displayName: string;
+    primaryColor: string | null;
+    logoUrl: string | null;
+    logoDarkUrl: string | null;
+    faviconUrl: string | null;
+    supportEmail: string | null;
+  }
+): BrandPresentation {
+  return {
+    ...presentation,
+    displayName: reseller.displayName || presentation.displayName,
+    primaryColor: reseller.primaryColor || presentation.primaryColor,
+    logoUrl: reseller.logoUrl || presentation.logoUrl,
+    logoDarkUrl: reseller.logoDarkUrl || presentation.logoDarkUrl,
+    faviconUrl: reseller.faviconUrl || presentation.faviconUrl,
+    supportEmail: reseller.supportEmail || presentation.supportEmail
+  };
+}
+
 export function toBrandPresentation(
   brand: Brand,
   options?: { allowsPublicRegistration?: boolean }

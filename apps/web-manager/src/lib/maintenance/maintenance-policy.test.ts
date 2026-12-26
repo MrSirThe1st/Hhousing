@@ -15,6 +15,7 @@ describe("classifyMaintenancePath", () => {
     expect(classifyMaintenancePath("/account-type")).toBe("allow");
     expect(classifyMaintenancePath("/onboarding")).toBe("allow");
     expect(classifyMaintenancePath("/activate")).toBe("allow");
+    expect(classifyMaintenancePath("/activate-reseller-admin")).toBe("allow");
     expect(classifyMaintenancePath("/api/auth/create-account")).toBe("allow");
     expect(classifyMaintenancePath("/api/auth/reseller-invitations/validate")).toBe("allow");
     expect(classifyMaintenancePath("/auth/callback")).toBe("allow");

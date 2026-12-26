@@ -254,15 +254,25 @@ export type {
   ProvisioningRequestSource,
   ProvisioningRequestStatus,
   Reseller,
+  ResellerAdminAssignment,
+  ResellerAdminInvitation,
+  ResellerAdminPermission,
+  ResellerAdminPermissions,
   ResellerAdminStatus,
   ResellerCustomerInvitation,
   ResellerCustomerInvitationStatus,
-  ResellerStatus
+  ResellerStatus,
+  CommercialPackageBillingPeriod
 } from "./entities/brand.types";
 export {
   CORE_MODULE_KEYS,
+  DEFAULT_RESELLER_ADMIN_PERMISSIONS,
+  FULL_RESELLER_ADMIN_PERMISSIONS,
+  RESELLER_ADMIN_PERMISSIONS,
   SUBSCRIPTION_STATUSES_ALLOWING_OPERATOR_ACCESS,
   initialCommercialSubscriptionStatus,
+  normalizeResellerAdminPermissions,
+  resellerAdminHasPermission,
   subscriptionAllowsOperatorAccess,
   subscriptionShowsPastDueBanner
 } from "./entities/brand.types";

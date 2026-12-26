@@ -2,13 +2,16 @@ import { createHash, randomBytes } from "node:crypto";
 import { type Pool, type PoolClient, type QueryResultRow } from "pg";
 import {
   CORE_MODULE_KEYS,
+  FULL_RESELLER_ADMIN_PERMISSIONS,
   canTransitionSubscriptionStatus,
   initialCommercialSubscriptionStatus,
+  normalizeResellerAdminPermissions,
   type Brand,
   type BrandHost,
   type BrandHostEnvironment,
   type BrandStatus,
   type CommercialPackage,
+  type CommercialPackageBillingPeriod,
   type CommercialPackageStatus,
   type CoreModuleKey,
   type Organization,
@@ -21,6 +24,9 @@ import {
   type ProvisioningRequestStatus,
   type CustomerRegistrationMode,
   type Reseller,
+  type ResellerAdminAssignment,
+  type ResellerAdminInvitation,
+  type ResellerAdminStatus,
   type ResellerCustomerInvitation
 } from "@hhousing/domain";
 import { getSharedPool } from "../pg-pool";
@@ -29,20 +35,28 @@ import type {
   ActiveResellerAdminRecord,
   AcceptResellerCustomerInvitationInput,
   AcceptResellerCustomerInvitationResult,
+  AssignCustomerPackageInput,
   BrandResellerRepository,
   CommercialPackageWithEntitlements,
   CreateCommercialPackageInput,
   CreateProvisioningRequestInput,
   CreatePublicResellerOrganizationInput,
   CreatePublicResellerOrganizationResult,
+  CreateResellerAdminInvitationInput,
   CreateResellerCustomerInvitationInput,
   FulfillProvisioningRequestInput,
   FulfillProvisioningRequestResult,
   GrantResellerAdminInput,
   ListProvisioningRequestsInput,
+  ResellerAuditLogRecord,
+  ResellerCommercialReport,
   ResellerCommercialUsageAggregate,
   ResellerCommercialUsageRow,
+  ResellerCustomerDetail,
+  ResellerDashboardStats,
+  UpdateCommercialPackageInput,
   UpdatePackageEntitlementsInput,
+  UpdateResellerProfileInput,
   UpdateSubscriptionStatusInput
 } from "./brand-reseller-record.types";
 
@@ -94,6 +108,21 @@ interface ResellerRow extends QueryResultRow {
   brand_id: string;
   status: "active" | "suspended";
   customer_registration_mode?: string;
+  legal_name?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  contact_whatsapp?: string | null;
+  website_url?: string | null;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  primary_color?: string | null;
+  logo_url?: string | null;
+  logo_dark_url?: string | null;
+  favicon_url?: string | null;
+  support_email?: string | null;
+  support_phone?: string | null;
+  support_hours?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -106,6 +135,36 @@ interface PackageRow extends QueryResultRow {
   description: string | null;
   status: CommercialPackageStatus;
   is_default?: boolean;
+  list_price_amount?: string | number | null;
+  list_price_currency?: string | null;
+  billing_period?: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface ResellerAdminRow extends QueryResultRow {
+  user_id: string;
+  reseller_id: string;
+  brand_id: string;
+  email: string | null;
+  status: ResellerAdminStatus;
+  is_principal: boolean;
+  permissions: unknown;
+  created_at: Date | string;
+}
+
+interface ResellerAdminInvitationRow extends QueryResultRow {
+  id: string;
+  reseller_id: string;
+  brand_id: string;
+  contact_email: string;
+  permissions: unknown;
+  expires_at: Date | string;
+  used_at: Date | string | null;
+  revoked_at: Date | string | null;
+  status: ResellerCustomerInvitation["status"];
+  created_by_user_id: string | null;
+  accepted_user_id: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -203,6 +262,8 @@ interface UsageRow extends QueryResultRow {
   packageCode: string;
   packageName: string;
   subscriptionStatus: OrganizationSubscriptionStatus;
+  subscriptionStartsAt: string | Date | null;
+  subscriptionEndsAt: string | Date | null;
   propertyCount: number;
   unitCount: number;
 }
@@ -214,11 +275,65 @@ const BRAND_SELECT = `
 `;
 
 const RESELLER_SELECT = `
-  id, slug, display_name, brand_id, status, customer_registration_mode, created_at, updated_at
+  id, slug, display_name, brand_id, status, customer_registration_mode,
+  legal_name, contact_email, contact_phone, contact_whatsapp, website_url,
+  address, city, country, primary_color, logo_url, logo_dark_url, favicon_url,
+  support_email, support_phone, support_hours, created_at, updated_at
+`;
+
+const RESELLER_SELECT_LEGACY = `
+  id, slug, display_name, brand_id, status, customer_registration_mode,
+  created_at, updated_at
 `;
 
 const PACKAGE_SELECT = `
-  id, reseller_id, code, name, description, status, is_default, created_at, updated_at
+  id, reseller_id, code, name, description, status, is_default,
+  list_price_amount, list_price_currency, billing_period, created_at, updated_at
+`;
+
+const PACKAGE_SELECT_LEGACY = `
+  id, reseller_id, code, name, description, status, is_default,
+  created_at, updated_at
+`;
+
+function isUndefinedColumnError(error: unknown): boolean {
+  return Boolean(
+    error
+    && typeof error === "object"
+    && "code" in error
+    && (error as { code?: string }).code === "42703"
+  );
+}
+
+function isUndefinedTableError(error: unknown): boolean {
+  return Boolean(
+    error
+    && typeof error === "object"
+    && "code" in error
+    && (error as { code?: string }).code === "42P01"
+  );
+}
+
+async function queryWithColumnFallback<T extends QueryResultRow>(
+  client: BrandResellerQueryable,
+  primarySql: string,
+  fallbackSql: string,
+  params: unknown[]
+): Promise<{ rows: T[]; rowCount?: number | null }> {
+  try {
+    return await client.query<T>(primarySql, params);
+  } catch (error) {
+    if (!isUndefinedColumnError(error)) {
+      throw error;
+    }
+    return client.query<T>(fallbackSql, params);
+  }
+}
+
+const RESELLER_ADMIN_INVITATION_SELECT = `
+  id, reseller_id, brand_id, contact_email, permissions, expires_at, used_at,
+  revoked_at, status, created_by_user_id::text as created_by_user_id,
+  accepted_user_id::text as accepted_user_id, created_at, updated_at
 `;
 
 const INVITATION_SELECT = `
@@ -334,12 +449,34 @@ function mapReseller(row: ResellerRow): Reseller {
     brandId: row.brand_id,
     status: row.status,
     customerRegistrationMode,
+    legalName: row.legal_name ?? null,
+    contactEmail: row.contact_email ?? null,
+    contactPhone: row.contact_phone ?? null,
+    contactWhatsapp: row.contact_whatsapp ?? null,
+    websiteUrl: row.website_url ?? null,
+    address: row.address ?? null,
+    city: row.city ?? null,
+    country: row.country ?? null,
+    primaryColor: row.primary_color ?? null,
+    logoUrl: row.logo_url ?? null,
+    logoDarkUrl: row.logo_dark_url ?? null,
+    faviconUrl: row.favicon_url ?? null,
+    supportEmail: row.support_email ?? null,
+    supportPhone: row.support_phone ?? null,
+    supportHours: row.support_hours ?? null,
     createdAtIso: toIso(row.created_at),
     updatedAtIso: toIso(row.updated_at)
   };
 }
 
 function mapPackage(row: PackageRow): CommercialPackage {
+  const currency = row.list_price_currency === "CDF" ? "CDF" : "USD";
+  const billingPeriod: CommercialPackageBillingPeriod =
+    row.billing_period === "yearly" ? "yearly" : "monthly";
+  const amount =
+    row.list_price_amount == null || row.list_price_amount === ""
+      ? null
+      : Number(row.list_price_amount);
   return {
     id: row.id,
     resellerId: row.reseller_id,
@@ -348,6 +485,44 @@ function mapPackage(row: PackageRow): CommercialPackage {
     description: row.description,
     status: row.status,
     isDefault: row.is_default ?? false,
+    listPriceAmount: amount != null && Number.isFinite(amount) ? amount : null,
+    listPriceCurrency: currency,
+    billingPeriod,
+    createdAtIso: toIso(row.created_at),
+    updatedAtIso: toIso(row.updated_at)
+  };
+}
+
+function mapResellerAdmin(row: ResellerAdminRow): ResellerAdminAssignment {
+  return {
+    userId: row.user_id,
+    resellerId: row.reseller_id,
+    brandId: row.brand_id,
+    email: row.email,
+    status: row.status,
+    isPrincipal: row.is_principal === true,
+    permissions: row.is_principal || row.permissions == null
+      ? FULL_RESELLER_ADMIN_PERMISSIONS
+      : normalizeResellerAdminPermissions(row.permissions),
+    createdAtIso: toIso(row.created_at)
+  };
+}
+
+function mapResellerAdminInvitation(
+  row: ResellerAdminInvitationRow
+): ResellerAdminInvitation {
+  return {
+    id: row.id,
+    resellerId: row.reseller_id,
+    brandId: row.brand_id,
+    contactEmail: row.contact_email,
+    permissions: normalizeResellerAdminPermissions(row.permissions),
+    expiresAtIso: toIso(row.expires_at),
+    usedAtIso: toIsoOrNull(row.used_at),
+    revokedAtIso: toIsoOrNull(row.revoked_at),
+    status: row.status,
+    createdByUserId: row.created_by_user_id,
+    acceptedUserId: row.accepted_user_id,
     createdAtIso: toIso(row.created_at),
     updatedAtIso: toIso(row.updated_at)
   };
@@ -454,8 +629,13 @@ async function loadReseller(
   client: BrandResellerQueryable,
   resellerId: string
 ): Promise<Reseller | null> {
-  const result = await client.query<ResellerRow>(
+  const result = await queryWithColumnFallback<ResellerRow>(
+    client,
     `select ${RESELLER_SELECT}
+     from resellers
+     where id = $1
+     limit 1`,
+    `select ${RESELLER_SELECT_LEGACY}
      from resellers
      where id = $1
      limit 1`,
@@ -662,8 +842,16 @@ export function createPostgresBrandResellerRepository(
       resellerId: string
     ): Promise<CommercialPackage | null> {
       // Fail closed: only an explicitly marked default package is eligible for public signup.
-      const defaultResult = await db.query<PackageRow>(
+      const defaultResult = await queryWithColumnFallback<PackageRow>(
+        db,
         `select ${PACKAGE_SELECT}
+         from commercial_packages
+         where reseller_id = $1
+           and status = 'active'
+           and is_default = true
+           and code <> 'official_core'
+         limit 1`,
+        `select ${PACKAGE_SELECT_LEGACY}
          from commercial_packages
          where reseller_id = $1
            and status = 'active'
@@ -714,17 +902,47 @@ export function createPostgresBrandResellerRepository(
         throw new Error("RESELLER_NOT_ACTIVE");
       }
 
-      await db.query(
-        `insert into reseller_admins (user_id, reseller_id, status, created_by_user_id)
-         values ($1::uuid, $2, 'active', $3::uuid)
-         on conflict (user_id, reseller_id) do update set
-           status = 'active',
-           created_by_user_id = coalesce(
-             excluded.created_by_user_id,
-             reseller_admins.created_by_user_id
-           )`,
-        [input.userId, input.resellerId, input.createdByUserId]
+      const permissions = JSON.stringify(
+        input.permissions ?? FULL_RESELLER_ADMIN_PERMISSIONS
       );
+      try {
+        await db.query(
+          `insert into reseller_admins (user_id, reseller_id, status, created_by_user_id, permissions)
+           values ($1::uuid, $2, 'active', $3::uuid, $4::jsonb)
+           on conflict (user_id, reseller_id) do update set
+             status = 'active',
+             permissions = case
+               when $5::boolean then excluded.permissions
+               else reseller_admins.permissions
+             end,
+             created_by_user_id = coalesce(
+               excluded.created_by_user_id,
+               reseller_admins.created_by_user_id
+             )`,
+          [
+            input.userId,
+            input.resellerId,
+            input.createdByUserId,
+            permissions,
+            input.permissions != null
+          ]
+        );
+      } catch (error) {
+        if (!isUndefinedColumnError(error)) {
+          throw error;
+        }
+        await db.query(
+          `insert into reseller_admins (user_id, reseller_id, status, created_by_user_id)
+           values ($1::uuid, $2, 'active', $3::uuid)
+           on conflict (user_id, reseller_id) do update set
+             status = 'active',
+             created_by_user_id = coalesce(
+               excluded.created_by_user_id,
+               reseller_admins.created_by_user_id
+             )`,
+          [input.userId, input.resellerId, input.createdByUserId]
+        );
+      }
 
       // Operational membership is not granted automatically. Only the designated
       // reseller principal is attached to the official operating organization.
@@ -779,8 +997,14 @@ export function createPostgresBrandResellerRepository(
     },
 
     async listPackagesForReseller(resellerId: string): Promise<CommercialPackage[]> {
-      const result = await db.query<PackageRow>(
+      const result = await queryWithColumnFallback<PackageRow>(
+        db,
         `select ${PACKAGE_SELECT}
+         from commercial_packages
+         where reseller_id = $1
+           and code <> 'official_core'
+         order by code asc`,
+        `select ${PACKAGE_SELECT_LEGACY}
          from commercial_packages
          where reseller_id = $1
            and code <> 'official_core'
@@ -794,8 +1018,13 @@ export function createPostgresBrandResellerRepository(
       packageId: string,
       expectedResellerId?: string
     ): Promise<CommercialPackageWithEntitlements | null> {
-      const pkgResult = await db.query<PackageRow>(
+      const pkgResult = await queryWithColumnFallback<PackageRow>(
+        db,
         `select ${PACKAGE_SELECT}
+         from commercial_packages
+         where id = $1
+         limit 1`,
+        `select ${PACKAGE_SELECT_LEGACY}
          from commercial_packages
          where id = $1
          limit 1`,
@@ -843,19 +1072,43 @@ export function createPostgresBrandResellerRepository(
           ? input.entitlements
           : CORE_MODULE_KEYS.map((moduleKey) => ({ moduleKey, enabled: true }));
 
-      const insertPkg = await db.query<PackageRow>(
-        `insert into commercial_packages (
-           id, reseller_id, code, name, description, status
-         ) values ($1, $2, $3, $4, $5, 'active')
-         returning ${PACKAGE_SELECT}`,
-        [
-          input.id,
-          input.resellerId,
-          code,
-          input.name.trim(),
-          input.description?.trim() || null
-        ]
-      );
+      let insertPkg;
+      try {
+        insertPkg = await db.query<PackageRow>(
+          `insert into commercial_packages (
+             id, reseller_id, code, name, description, status,
+             list_price_amount, list_price_currency, billing_period
+           ) values ($1, $2, $3, $4, $5, 'active', $6, $7, $8)
+           returning ${PACKAGE_SELECT}`,
+          [
+            input.id,
+            input.resellerId,
+            code,
+            input.name.trim(),
+            input.description?.trim() || null,
+            input.listPriceAmount ?? null,
+            input.listPriceCurrency === "CDF" ? "CDF" : "USD",
+            input.billingPeriod === "yearly" ? "yearly" : "monthly"
+          ]
+        );
+      } catch (error) {
+        if (!isUndefinedColumnError(error)) {
+          throw error;
+        }
+        insertPkg = await db.query<PackageRow>(
+          `insert into commercial_packages (
+             id, reseller_id, code, name, description, status
+           ) values ($1, $2, $3, $4, $5, 'active')
+           returning ${PACKAGE_SELECT_LEGACY}`,
+          [
+            input.id,
+            input.resellerId,
+            code,
+            input.name.trim(),
+            input.description?.trim() || null
+          ]
+        );
+      }
       const pkgRow = insertPkg.rows[0];
       if (!pkgRow) {
         throw new Error("COMMERCIAL_PACKAGE_INSERT_FAILED");
@@ -1154,8 +1407,13 @@ export function createPostgresBrandResellerRepository(
           throw new Error("RESELLER_NOT_FOUND");
         }
 
-        const pkgResult = await poolClient.query<PackageRow>(
+        const pkgResult = await queryWithColumnFallback<PackageRow>(
+          poolClient,
           `select ${PACKAGE_SELECT}
+           from commercial_packages
+           where id = $1
+           limit 1`,
+          `select ${PACKAGE_SELECT_LEGACY}
            from commercial_packages
            where id = $1
            limit 1`,
@@ -1456,8 +1714,13 @@ export function createPostgresBrandResellerRepository(
           throw new Error("RESELLER_CUSTOMER_INVITATION_EXPIRED");
         }
 
-        const pkgResult = await poolClient.query<PackageRow>(
+        const pkgResult = await queryWithColumnFallback<PackageRow>(
+          poolClient,
           `select ${PACKAGE_SELECT}
+           from commercial_packages
+           where id = $1
+           limit 1`,
+          `select ${PACKAGE_SELECT_LEGACY}
            from commercial_packages
            where id = $1
            limit 1`,
@@ -1708,6 +1971,839 @@ export function createPostgresBrandResellerRepository(
       }
     },
 
+    async getResellerAdminAssignment(
+      userId: string,
+      resellerId: string
+    ): Promise<ResellerAdminAssignment | null> {
+      const result = await queryWithColumnFallback<ResellerAdminRow>(
+        db,
+        `select
+           ra.user_id::text as user_id,
+           ra.reseller_id,
+           r.brand_id,
+           u.email,
+           ra.status,
+           ra.is_principal,
+           ra.permissions,
+           ra.created_at
+         from reseller_admins ra
+         join resellers r on r.id = ra.reseller_id
+         left join auth.users u on u.id = ra.user_id
+         where ra.user_id = $1::uuid
+           and ra.reseller_id = $2
+         limit 1`,
+        `select
+           ra.user_id::text as user_id,
+           ra.reseller_id,
+           r.brand_id,
+           u.email,
+           ra.status,
+           ra.is_principal,
+           ra.created_at
+         from reseller_admins ra
+         join resellers r on r.id = ra.reseller_id
+         left join auth.users u on u.id = ra.user_id
+         where ra.user_id = $1::uuid
+           and ra.reseller_id = $2
+         limit 1`,
+        [userId, resellerId]
+      );
+      return result.rows[0] ? mapResellerAdmin(result.rows[0]) : null;
+    },
+
+    async listResellerAdmins(resellerId: string): Promise<ResellerAdminAssignment[]> {
+      const result = await queryWithColumnFallback<ResellerAdminRow>(
+        db,
+        `select
+           ra.user_id::text as user_id,
+           ra.reseller_id,
+           r.brand_id,
+           u.email,
+           ra.status,
+           ra.is_principal,
+           ra.permissions,
+           ra.created_at
+         from reseller_admins ra
+         join resellers r on r.id = ra.reseller_id
+         left join auth.users u on u.id = ra.user_id
+         where ra.reseller_id = $1
+         order by ra.is_principal desc, u.email asc nulls last, ra.created_at asc`,
+        `select
+           ra.user_id::text as user_id,
+           ra.reseller_id,
+           r.brand_id,
+           u.email,
+           ra.status,
+           ra.is_principal,
+           ra.created_at
+         from reseller_admins ra
+         join resellers r on r.id = ra.reseller_id
+         left join auth.users u on u.id = ra.user_id
+         where ra.reseller_id = $1
+         order by ra.is_principal desc, u.email asc nulls last, ra.created_at asc`,
+        [resellerId]
+      );
+      return result.rows.map(mapResellerAdmin);
+    },
+
+    async updateResellerAdminPermissions(input: {
+      userId: string;
+      resellerId: string;
+      permissions: import("@hhousing/domain").ResellerAdminPermissions;
+    }): Promise<ResellerAdminAssignment> {
+      const existing = await this.getResellerAdminAssignment(input.userId, input.resellerId);
+      if (!existing || existing.status !== "active") {
+        throw new Error("RESELLER_ADMIN_NOT_FOUND");
+      }
+      if (existing.isPrincipal) {
+        throw new Error("RESELLER_PRINCIPAL_PROTECTED");
+      }
+      await db.query(
+        `update reseller_admins
+         set permissions = $3::jsonb
+         where user_id = $1::uuid
+           and reseller_id = $2
+           and status = 'active'
+           and is_principal = false`,
+        [input.userId, input.resellerId, JSON.stringify(input.permissions)]
+      );
+      const updated = await this.getResellerAdminAssignment(input.userId, input.resellerId);
+      if (!updated) {
+        throw new Error("RESELLER_ADMIN_NOT_FOUND");
+      }
+      return updated;
+    },
+
+    async revokeResellerAdmin(input: {
+      userId: string;
+      resellerId: string;
+    }): Promise<void> {
+      const existing = await this.getResellerAdminAssignment(input.userId, input.resellerId);
+      if (!existing || existing.status !== "active") {
+        throw new Error("RESELLER_ADMIN_NOT_FOUND");
+      }
+      if (existing.isPrincipal) {
+        throw new Error("RESELLER_PRINCIPAL_PROTECTED");
+      }
+      const count = await db.query<{ count: string }>(
+        `select count(*)::text as count
+         from reseller_admins
+         where reseller_id = $1
+           and status = 'active'`,
+        [input.resellerId]
+      );
+      if (Number(count.rows[0]?.count ?? "0") <= 1) {
+        throw new Error("LAST_RESELLER_ADMIN_PROTECTED");
+      }
+      await db.query(
+        `update reseller_admins
+         set status = 'inactive'
+         where user_id = $1::uuid
+           and reseller_id = $2
+           and status = 'active'
+           and is_principal = false`,
+        [input.userId, input.resellerId]
+      );
+    },
+
+    async findAuthUserIdByEmail(email: string): Promise<string | null> {
+      const result = await db.query<{ id: string }>(
+        `select id::text as id
+         from auth.users
+         where lower(email) = lower($1)
+         limit 1`,
+        [email.trim()]
+      );
+      return result.rows[0]?.id ?? null;
+    },
+
+    async findAuthUserEmailById(userId: string): Promise<string | null> {
+      const result = await db.query<{ email: string | null }>(
+        `select email from auth.users where id = $1::uuid limit 1`,
+        [userId]
+      );
+      return result.rows[0]?.email ?? null;
+    },
+
+    async createResellerAdminInvitation(
+      input: CreateResellerAdminInvitationInput
+    ): Promise<{ invitation: ResellerAdminInvitation; rawToken: string }> {
+      const rawToken = generateInvitationRawToken();
+      const tokenHash = hashInvitationToken(rawToken);
+      const contactEmail = input.contactEmail.trim().toLowerCase();
+      await db.query(
+        `update reseller_admin_invitations
+         set status = 'revoked',
+             revoked_at = now(),
+             updated_at = now()
+         where reseller_id = $1
+           and lower(contact_email) = lower($2)
+           and status = 'pending'`,
+        [input.resellerId, contactEmail]
+      );
+      const result = await db.query<ResellerAdminInvitationRow>(
+        `insert into reseller_admin_invitations (
+           id, reseller_id, brand_id, contact_email, permissions, token_hash,
+           expires_at, created_by_user_id
+         ) values (
+           $1, $2, $3, $4, $5::jsonb, $6, $7::timestamptz, $8::uuid
+         )
+         returning ${RESELLER_ADMIN_INVITATION_SELECT}`,
+        [
+          input.id,
+          input.resellerId,
+          input.brandId,
+          contactEmail,
+          JSON.stringify(input.permissions),
+          tokenHash,
+          input.expiresAtIso,
+          input.createdByUserId
+        ]
+      );
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error("RESELLER_ADMIN_INVITATION_INSERT_FAILED");
+      }
+      return { invitation: mapResellerAdminInvitation(row), rawToken };
+    },
+
+    async listResellerAdminInvitations(
+      resellerId: string
+    ): Promise<ResellerAdminInvitation[]> {
+      try {
+        const result = await db.query<ResellerAdminInvitationRow>(
+          `select ${RESELLER_ADMIN_INVITATION_SELECT}
+           from reseller_admin_invitations
+           where reseller_id = $1
+           order by created_at desc`,
+          [resellerId]
+        );
+        return result.rows.map(mapResellerAdminInvitation);
+      } catch (error) {
+        if (isUndefinedTableError(error)) {
+          return [];
+        }
+        throw error;
+      }
+    },
+
+    async getResellerAdminInvitationByTokenHash(
+      tokenHash: string
+    ): Promise<ResellerAdminInvitation | null> {
+      const result = await db.query<ResellerAdminInvitationRow>(
+        `select ${RESELLER_ADMIN_INVITATION_SELECT}
+         from reseller_admin_invitations
+         where token_hash = $1
+         limit 1`,
+        [tokenHash]
+      );
+      return result.rows[0] ? mapResellerAdminInvitation(result.rows[0]) : null;
+    },
+
+    async revokeResellerAdminInvitation(
+      id: string,
+      expectedResellerId: string
+    ): Promise<ResellerAdminInvitation> {
+      const result = await db.query<ResellerAdminInvitationRow>(
+        `update reseller_admin_invitations
+         set status = 'revoked',
+             revoked_at = now(),
+             updated_at = now()
+         where id = $1
+           and reseller_id = $2
+           and status = 'pending'
+         returning ${RESELLER_ADMIN_INVITATION_SELECT}`,
+        [id, expectedResellerId]
+      );
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error("RESELLER_ADMIN_INVITATION_NOT_FOUND");
+      }
+      return mapResellerAdminInvitation(row);
+    },
+
+    async acceptResellerAdminInvitation(input: {
+      tokenHash: string;
+      userId: string;
+      expectedBrandId: string;
+    }): Promise<ResellerAdminAssignment> {
+      const invitation = await this.getResellerAdminInvitationByTokenHash(input.tokenHash);
+      if (!invitation) {
+        throw new Error("RESELLER_ADMIN_INVITATION_NOT_FOUND");
+      }
+      if (invitation.brandId !== input.expectedBrandId) {
+        throw new Error("RESELLER_ADMIN_INVITATION_BRAND_MISMATCH");
+      }
+      if (invitation.status !== "pending" || invitation.revokedAtIso) {
+        throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+      }
+      if (new Date(invitation.expiresAtIso).getTime() <= Date.now()) {
+        await db.query(
+          `update reseller_admin_invitations
+           set status = 'expired', updated_at = now()
+           where id = $1 and status = 'pending'`,
+          [invitation.id]
+        );
+        throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+      }
+      const email = await this.findAuthUserEmailById(input.userId);
+      if (!email || email.trim().toLowerCase() !== invitation.contactEmail.trim().toLowerCase()) {
+        throw new Error("RESELLER_ADMIN_INVITATION_EMAIL_MISMATCH");
+      }
+      await this.grantResellerAdmin({
+        userId: input.userId,
+        resellerId: invitation.resellerId,
+        createdByUserId: invitation.createdByUserId ?? input.userId,
+        permissions: invitation.permissions
+      });
+      await db.query(
+        `update reseller_admin_invitations
+         set status = 'accepted',
+             used_at = now(),
+             accepted_user_id = $2::uuid,
+             updated_at = now()
+         where id = $1`,
+        [invitation.id, input.userId]
+      );
+      const assignment = await this.getResellerAdminAssignment(
+        input.userId,
+        invitation.resellerId
+      );
+      if (!assignment) {
+        throw new Error("RESELLER_ADMIN_NOT_FOUND");
+      }
+      return assignment;
+    },
+
+    async updateResellerProfile(input: UpdateResellerProfileInput): Promise<Reseller> {
+      const existing = await loadReseller(db, input.resellerId);
+      if (!existing) {
+        throw new Error("RESELLER_NOT_FOUND");
+      }
+      const mode = input.customerRegistrationMode;
+      if (mode && mode !== "public" && mode !== "invitation_only" && mode !== "both") {
+        throw new Error("INVALID_REGISTRATION_MODE");
+      }
+      try {
+      await db.query(
+        `update resellers set
+           display_name = coalesce($2, display_name),
+           legal_name = case when $3::boolean then $4 else legal_name end,
+           contact_email = case when $5::boolean then $6 else contact_email end,
+           contact_phone = case when $7::boolean then $8 else contact_phone end,
+           contact_whatsapp = case when $9::boolean then $10 else contact_whatsapp end,
+           website_url = case when $11::boolean then $12 else website_url end,
+           address = case when $13::boolean then $14 else address end,
+           city = case when $15::boolean then $16 else city end,
+           country = case when $17::boolean then $18 else country end,
+           primary_color = case when $19::boolean then $20 else primary_color end,
+           logo_url = case when $21::boolean then $22 else logo_url end,
+           logo_dark_url = case when $23::boolean then $24 else logo_dark_url end,
+           favicon_url = case when $25::boolean then $26 else favicon_url end,
+           support_email = case when $27::boolean then $28 else support_email end,
+           support_phone = case when $29::boolean then $30 else support_phone end,
+           support_hours = case when $31::boolean then $32 else support_hours end,
+           customer_registration_mode = coalesce($33, customer_registration_mode),
+           updated_at = now()
+         where id = $1`,
+        [
+          input.resellerId,
+          input.displayName?.trim() || null,
+          input.legalName !== undefined,
+          input.legalName?.trim() || null,
+          input.contactEmail !== undefined,
+          input.contactEmail?.trim() || null,
+          input.contactPhone !== undefined,
+          input.contactPhone?.trim() || null,
+          input.contactWhatsapp !== undefined,
+          input.contactWhatsapp?.trim() || null,
+          input.websiteUrl !== undefined,
+          input.websiteUrl?.trim() || null,
+          input.address !== undefined,
+          input.address?.trim() || null,
+          input.city !== undefined,
+          input.city?.trim() || null,
+          input.country !== undefined,
+          input.country?.trim() || null,
+          input.primaryColor !== undefined,
+          input.primaryColor?.trim() || null,
+          input.logoUrl !== undefined,
+          input.logoUrl?.trim() || null,
+          input.logoDarkUrl !== undefined,
+          input.logoDarkUrl?.trim() || null,
+          input.faviconUrl !== undefined,
+          input.faviconUrl?.trim() || null,
+          input.supportEmail !== undefined,
+          input.supportEmail?.trim() || null,
+          input.supportPhone !== undefined,
+          input.supportPhone?.trim() || null,
+          input.supportHours !== undefined,
+          input.supportHours?.trim() || null,
+          mode ?? null
+        ]
+      );
+      } catch (error) {
+        if (!isUndefinedColumnError(error)) {
+          throw error;
+        }
+        await db.query(
+          `update resellers set
+             display_name = coalesce($2, display_name),
+             customer_registration_mode = coalesce($3, customer_registration_mode),
+             updated_at = now()
+           where id = $1`,
+          [input.resellerId, input.displayName?.trim() || null, mode ?? null]
+        );
+      }
+      const updated = await loadReseller(db, input.resellerId);
+      if (!updated) {
+        throw new Error("RESELLER_NOT_FOUND");
+      }
+      return updated;
+    },
+
+    async setResellerDefaultPackage(input: {
+      resellerId: string;
+      packageId: string;
+    }): Promise<CommercialPackage> {
+      const pkg = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
+      if (!pkg || pkg.package.code === "official_core" || pkg.package.status !== "active") {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+      await db.query(
+        `update commercial_packages
+         set is_default = false, updated_at = now()
+         where reseller_id = $1
+           and is_default = true`,
+        [input.resellerId]
+      );
+      await db.query(
+        `update commercial_packages
+         set is_default = true, updated_at = now()
+         where id = $1
+           and reseller_id = $2`,
+        [input.packageId, input.resellerId]
+      );
+      const updated = await this.getPackageWithEntitlements(input.packageId, input.resellerId);
+      if (!updated) {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+      return updated.package;
+    },
+
+    async updatePackage(
+      input: UpdateCommercialPackageInput
+    ): Promise<CommercialPackageWithEntitlements> {
+      const existing = await this.getPackageWithEntitlements(
+        input.packageId,
+        input.expectedResellerId
+      );
+      if (!existing || existing.package.code === "official_core") {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+      if (input.status === "retired" && existing.package.isDefault) {
+        throw new Error("DEFAULT_PACKAGE_CANNOT_BE_RETIRED");
+      }
+      if (input.isDefault === true && (input.status ?? existing.package.status) !== "active") {
+        throw new Error("DEFAULT_PACKAGE_MUST_BE_ACTIVE");
+      }
+      try {
+        await db.query(
+          `update commercial_packages set
+             name = coalesce($2, name),
+             description = case when $3::boolean then $4 else description end,
+             status = coalesce($5, status),
+             list_price_amount = case when $6::boolean then $7 else list_price_amount end,
+             list_price_currency = coalesce($8, list_price_currency),
+             billing_period = coalesce($9, billing_period),
+             updated_at = now()
+           where id = $1
+             and reseller_id = $10`,
+          [
+            input.packageId,
+            input.name?.trim() || null,
+            input.description !== undefined,
+            input.description?.trim() || null,
+            input.status ?? null,
+            input.listPriceAmount !== undefined,
+            input.listPriceAmount ?? null,
+            input.listPriceCurrency ?? null,
+            input.billingPeriod ?? null,
+            input.expectedResellerId
+          ]
+        );
+      } catch (error) {
+        if (!isUndefinedColumnError(error)) {
+          throw error;
+        }
+        await db.query(
+          `update commercial_packages set
+             name = coalesce($2, name),
+             description = case when $3::boolean then $4 else description end,
+             status = coalesce($5, status),
+             updated_at = now()
+           where id = $1
+             and reseller_id = $6`,
+          [
+            input.packageId,
+            input.name?.trim() || null,
+            input.description !== undefined,
+            input.description?.trim() || null,
+            input.status ?? null,
+            input.expectedResellerId
+          ]
+        );
+      }
+      if (input.isDefault === true) {
+        await this.setResellerDefaultPackage({
+          resellerId: input.expectedResellerId,
+          packageId: input.packageId
+        });
+      }
+      const updated = await this.getPackageWithEntitlements(
+        input.packageId,
+        input.expectedResellerId
+      );
+      if (!updated) {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+      return updated;
+    },
+
+    async assignCustomerPackage(
+      input: AssignCustomerPackageInput
+    ): Promise<OrganizationSubscription> {
+      const organization = await loadOrganization(db, input.organizationId);
+      if (!organization || organization.resellerId !== input.expectedResellerId) {
+        throw new Error("CUSTOMER_ORGANIZATION_NOT_FOUND");
+      }
+      if (organization.orgKind && organization.orgKind !== "customer") {
+        throw new Error("OFFICIAL_ORGANIZATION_PROTECTED");
+      }
+      const pkg = await this.getPackageWithEntitlements(
+        input.packageId,
+        input.expectedResellerId
+      );
+      if (!pkg || pkg.package.status !== "active" || pkg.package.code === "official_core") {
+        throw new Error("COMMERCIAL_PACKAGE_NOT_FOUND");
+      }
+      const result = await db.query<SubscriptionRow>(
+        `update organization_subscriptions
+         set package_id = $2,
+             updated_at = now(),
+             updated_by_user_id = $3::uuid
+         where organization_id = $1
+         returning ${SUBSCRIPTION_SELECT}`,
+        [input.organizationId, input.packageId, input.updatedByUserId]
+      );
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error("ORGANIZATION_SUBSCRIPTION_NOT_FOUND");
+      }
+      return mapSubscription(row);
+    },
+
+    async getResellerCustomerDetail(
+      resellerId: string,
+      organizationId: string
+    ): Promise<ResellerCustomerDetail | null> {
+      const organization = await loadOrganization(db, organizationId);
+      if (
+        !organization
+        || organization.resellerId !== resellerId
+        || (organization.orgKind && organization.orgKind !== "customer")
+      ) {
+        return null;
+      }
+      const usage = await db.query<{
+        packageId: string;
+        packageCode: string;
+        packageName: string;
+        subscriptionStatus: OrganizationSubscriptionStatus;
+        startsAt: Date | string | null;
+        endsAt: Date | string | null;
+        updatedAt: Date | string;
+        propertyCount: number;
+        unitCount: number;
+      }>(
+        `select
+           s.package_id as "packageId",
+           p.code as "packageCode",
+           p.name as "packageName",
+           s.status as "subscriptionStatus",
+           s.starts_at as "startsAt",
+           s.ends_at as "endsAt",
+           s.updated_at as "updatedAt",
+           (select count(*)::int from properties pr where pr.organization_id = o.id) as "propertyCount",
+           (select count(*)::int from units u
+              join properties pr on pr.id = u.property_id
+              where pr.organization_id = o.id) as "unitCount"
+         from organizations o
+         join organization_subscriptions s on s.organization_id = o.id
+         join commercial_packages p on p.id = s.package_id
+         where o.id = $1
+           and o.reseller_id = $2
+         limit 1`,
+        [organizationId, resellerId]
+      );
+      const row = usage.rows[0];
+      if (!row) {
+        return null;
+      }
+      const contact = await db.query<{
+        contact_email: string | null;
+        contact_name: string | null;
+        source: string | null;
+        activated_at: Date | string | null;
+      }>(
+        `select contact_email, contact_name, source, activated_at
+         from provisioning_requests
+         where reseller_id = $1
+           and organization_id = $2
+         order by created_at desc
+         limit 1`,
+        [resellerId, organizationId]
+      );
+      const invitation = contact.rows[0]
+        ? null
+        : (
+            await db.query<{
+              contact_email: string | null;
+              contact_name: string | null;
+            }>(
+              `select contact_email, contact_name
+               from reseller_customer_invitations
+               where reseller_id = $1
+                 and organization_id = $2
+               order by created_at desc
+               limit 1`,
+              [resellerId, organizationId]
+            )
+          ).rows[0];
+      const principalEmail = organization.principalUserId
+        ? await this.findAuthUserEmailById(organization.principalUserId)
+        : null;
+      return {
+        organization,
+        packageId: row.packageId,
+        packageCode: row.packageCode,
+        packageName: row.packageName,
+        subscriptionStatus: row.subscriptionStatus,
+        subscriptionStartsAtIso: toIsoOrNull(row.startsAt),
+        subscriptionEndsAtIso: toIsoOrNull(row.endsAt),
+        subscriptionUpdatedAtIso: toIso(row.updatedAt),
+        propertyCount: Number(row.propertyCount ?? 0),
+        unitCount: Number(row.unitCount ?? 0),
+        principalUserId: organization.principalUserId ?? null,
+        principalEmail,
+        commercialContactEmail:
+          contact.rows[0]?.contact_email ?? invitation?.contact_email ?? organization.contactEmail,
+        commercialContactName: contact.rows[0]?.contact_name ?? invitation?.contact_name ?? null,
+        registrationSource: contact.rows[0]?.source ?? null,
+        registeredAtIso: organization.createdAtIso,
+        activatedAtIso: toIsoOrNull(contact.rows[0]?.activated_at ?? null)
+      };
+    },
+
+    async getResellerDashboardStats(resellerId: string): Promise<ResellerDashboardStats> {
+      const usage = await this.listResellerCommercialUsage(resellerId);
+      const breakdown: Record<OrganizationSubscriptionStatus, number> = {
+        pending_activation: 0,
+        active: 0,
+        past_due: 0,
+        suspended: 0,
+        cancelled: 0
+      };
+      for (const row of usage.rows) {
+        breakdown[row.subscriptionStatus] += 1;
+      }
+      const extras = await db.query<{
+        pendingInvitations: number;
+        pendingProvisioning: number;
+        complimentaryOperatingOrgCount: number;
+      }>(
+        `select
+           (select count(*)::int from reseller_customer_invitations
+             where reseller_id = $1 and status = 'pending' and expires_at > now()) as "pendingInvitations",
+           (select count(*)::int from provisioning_requests
+             where reseller_id = $1
+               and status in ('requested', 'approved_commercial', 'provisioning')) as "pendingProvisioning",
+           (select count(*)::int from organizations
+             where reseller_id = $1 and org_kind = 'reseller_operating') as "complimentaryOperatingOrgCount"`,
+        [resellerId]
+      );
+      const growth = await db.query<{ month: string; count: number }>(
+        `select to_char(date_trunc('month', o.created_at), 'YYYY-MM') as month,
+                count(*)::int as count
+         from organizations o
+         where o.reseller_id = $1
+           and coalesce(o.org_kind, 'customer') = 'customer'
+         group by 1
+         order by 1 asc`,
+        [resellerId]
+      );
+      return {
+        totalCustomers: usage.organizationCount,
+        activeCustomers: breakdown.active,
+        pendingActivations: breakdown.pending_activation,
+        pendingInvitations: extras.rows[0]?.pendingInvitations ?? 0,
+        pendingProvisioning: extras.rows[0]?.pendingProvisioning ?? 0,
+        propertyCount: usage.propertyCount,
+        unitCount: usage.unitCount,
+        complimentaryOperatingOrgCount: extras.rows[0]?.complimentaryOperatingOrgCount ?? 0,
+        subscriptionBreakdown: breakdown,
+        customerGrowth: growth.rows
+      };
+    },
+
+    async getResellerCommercialReport(
+      resellerId: string
+    ): Promise<ResellerCommercialReport> {
+      const stats = await this.getResellerDashboardStats(resellerId);
+      const usage = await this.listResellerCommercialUsage(resellerId);
+      const adoption = await db.query<{
+        packageId: string;
+        packageName: string;
+        customerCount: number;
+        propertyCount: number;
+        unitCount: number;
+      }>(
+        `select
+           p.id as "packageId",
+           p.name as "packageName",
+           count(o.id)::int as "customerCount",
+           coalesce(sum((select count(*) from properties pr where pr.organization_id = o.id)), 0)::int as "propertyCount",
+           coalesce(sum((
+             select count(*) from units u
+             join properties pr on pr.id = u.property_id
+             where pr.organization_id = o.id
+           )), 0)::int as "unitCount"
+         from commercial_packages p
+         left join organization_subscriptions s on s.package_id = p.id
+         left join organizations o
+           on o.id = s.organization_id
+          and o.reseller_id = $1
+          and coalesce(o.org_kind, 'customer') = 'customer'
+         where p.reseller_id = $1
+           and p.code <> 'official_core'
+         group by p.id, p.name
+         order by p.name asc`,
+        [resellerId]
+      );
+      return {
+        resellerId,
+        generatedAtIso: new Date().toISOString(),
+        totalCustomers: stats.totalCustomers,
+        billableCustomers: usage.rows.filter((row) =>
+          row.subscriptionStatus === "active" || row.subscriptionStatus === "past_due"
+        ).length,
+        complimentaryOrganizations: stats.complimentaryOperatingOrgCount,
+        activeSubscriptions: stats.activeCustomers,
+        propertyCount: stats.propertyCount,
+        unitCount: stats.unitCount,
+        subscriptionDistribution: (
+          Object.entries(stats.subscriptionBreakdown) as Array<
+            [OrganizationSubscriptionStatus, number]
+          >
+        ).map(([status, count]) => ({ status, count })),
+        packageAdoption: adoption.rows,
+        customerGrowth: stats.customerGrowth,
+        customers: usage.rows
+      };
+    },
+
+    async listResellerAuditLogs(input: {
+      resellerId: string;
+      limit?: number;
+      actionKey?: string | null;
+    }): Promise<ResellerAuditLogRecord[]> {
+      const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
+      const actionKey = input.actionKey?.trim() || null;
+      const result = await db.query<{
+        id: string;
+        actorUserId: string;
+        actorEmail: string | null;
+        actionKey: string;
+        entityType: string;
+        entityId: string | null;
+        metadata: Record<string, unknown> | null;
+        createdAtIso: string;
+      }>(
+        `select
+           pal.id,
+           pal.actor_user_id::text as "actorUserId",
+           u.email as "actorEmail",
+           pal.action_key as "actionKey",
+           pal.entity_type as "entityType",
+           pal.entity_id as "entityId",
+           pal.metadata,
+           pal.created_at::text as "createdAtIso"
+         from platform_audit_logs pal
+         left join auth.users u on u.id = pal.actor_user_id
+         where pal.metadata ->> 'resellerId' = $1
+           and ($2::text is null or pal.action_key = $2 or pal.action_key like $2 || '.%')
+         order by pal.created_at desc
+         limit $3`,
+        [input.resellerId, actionKey, limit]
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        actorUserId: row.actorUserId,
+        actorEmail: row.actorEmail,
+        actionKey: row.actionKey,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        metadata: row.metadata ?? {},
+        createdAtIso: row.createdAtIso
+      }));
+    },
+
+    async getResellerCustomerInvitationById(
+      id: string,
+      expectedResellerId: string
+    ): Promise<ResellerCustomerInvitation | null> {
+      const invitation = await loadResellerCustomerInvitation(db, id);
+      if (!invitation || invitation.resellerId !== expectedResellerId) {
+        return null;
+      }
+      return invitation;
+    },
+
+    async refreshResellerCustomerInvitationToken(input: {
+      id: string;
+      expectedResellerId: string;
+      expiresAtIso: string;
+    }): Promise<{ invitation: ResellerCustomerInvitation; rawToken: string }> {
+      const existing = await this.getResellerCustomerInvitationById(
+        input.id,
+        input.expectedResellerId
+      );
+      if (!existing) {
+        throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_FOUND");
+      }
+      if (existing.status !== "pending") {
+        throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_RESENDABLE");
+      }
+      const rawToken = generateInvitationRawToken();
+      const tokenHash = hashInvitationToken(rawToken);
+      const result = await db.query<ResellerCustomerInvitationRow>(
+        `update reseller_customer_invitations
+         set token_hash = $3,
+             expires_at = $4::timestamptz,
+             updated_at = now()
+         where id = $1
+           and reseller_id = $2
+           and status = 'pending'
+         returning ${INVITATION_SELECT}`,
+        [input.id, input.expectedResellerId, tokenHash, input.expiresAtIso]
+      );
+      const row = result.rows[0];
+      if (!row) {
+        throw new Error("RESELLER_CUSTOMER_INVITATION_NOT_RESENDABLE");
+      }
+      return { invitation: mapResellerCustomerInvitation(row), rawToken };
+    },
+
     async listResellerCommercialUsage(
       resellerId: string
     ): Promise<ResellerCommercialUsageAggregate> {
@@ -1720,6 +2816,8 @@ export function createPostgresBrandResellerRepository(
            p.code as "packageCode",
            p.name as "packageName",
            s.status as "subscriptionStatus",
+           s.starts_at as "subscriptionStartsAt",
+           s.ends_at as "subscriptionEndsAt",
            (select count(*)::int from properties pr where pr.organization_id = o.id) as "propertyCount",
            (select count(*)::int from units u
               join properties pr on pr.id = u.property_id
@@ -1741,6 +2839,8 @@ export function createPostgresBrandResellerRepository(
         packageCode: row.packageCode,
         packageName: row.packageName,
         subscriptionStatus: row.subscriptionStatus,
+        subscriptionStartsAtIso: toIsoOrNull(row.subscriptionStartsAt),
+        subscriptionEndsAtIso: toIsoOrNull(row.subscriptionEndsAt),
         propertyCount: Number(row.propertyCount ?? 0),
         unitCount: Number(row.unitCount ?? 0)
       }));

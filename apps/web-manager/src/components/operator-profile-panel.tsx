@@ -11,7 +11,7 @@ import type { Organization } from "@hhousing/domain";
 import { postWithAuth } from "../lib/api-client";
 
 interface OperatorProfilePanelProps {
-  role: "operator" | "platform_admin";
+  role: "operator" | "platform_admin" | "reseller_admin";
   organization: Organization | null;
 }
 
@@ -74,9 +74,12 @@ function getInitials(value: string): string {
   return parts.map((item) => item[0]?.toUpperCase() ?? "").join("");
 }
 
-function getRoleLabel(role: "operator" | "platform_admin"): string {
+function getRoleLabel(role: "operator" | "platform_admin" | "reseller_admin"): string {
   if (role === "operator") {
     return "Opérateur";
+  }
+  if (role === "reseller_admin") {
+    return "Administrateur partenaire";
   }
   return "Administrateur plateforme";
 }
@@ -521,6 +524,7 @@ export default function OperatorProfilePanel({
           </form>
 
           {/* Zone de danger */}
+          {role === "reseller_admin" ? null : (
           <div className="rounded-2xl border border-red-200 bg-red-50/20 p-6 shadow-sm space-y-4">
             <div>
               <h3 className="text-base font-bold text-red-700">Zone de danger</h3>
@@ -540,11 +544,12 @@ export default function OperatorProfilePanel({
               </button>
             </div>
           </div>
+          )}
         </div>
       </div>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
+      {role !== "reseller_admin" && showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center gap-3">

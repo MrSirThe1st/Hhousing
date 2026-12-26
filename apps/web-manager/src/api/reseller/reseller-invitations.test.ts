@@ -51,6 +51,23 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
       status: "active",
       customerRegistrationMode: "both"
     }),
+    getResellerAdminAssignment: vi.fn().mockResolvedValue({
+      userId: resellerSession.userId,
+      resellerId: "reseller_a",
+      brandId: "brand_a",
+      email: "admin@reseller-a.example",
+      status: "active",
+      isPrincipal: true,
+      permissions: {
+        commercial: true,
+        customers: true,
+        packages: true,
+        reports: true,
+        settings: true,
+        admins: true
+      },
+      createdAtIso: "2026-12-14T00:00:00.000Z"
+    }),
     getPackageWithEntitlements: vi.fn().mockResolvedValue({
       package: { id: "pkg_1", resellerId: "reseller_a", status: "active" },
       entitlements: []

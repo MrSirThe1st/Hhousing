@@ -406,6 +406,7 @@ export const config = {
     "/admin/:path*",
     "/reseller",
     "/reseller/:path*",
+    "/activate-reseller-admin",
     "/owner-portal/:path*",
     "/desktop/auth/complete",
     "/select-workspace",

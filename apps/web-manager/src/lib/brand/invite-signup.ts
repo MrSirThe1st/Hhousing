@@ -16,12 +16,17 @@ export function invitationSignupTokenFromNext(path: string | null): string | nul
   if (!path) {
     return null;
   }
-  if (path !== "/activate" && !path.startsWith("/activate?")) {
+  if (
+    path !== "/activate"
+    && !path.startsWith("/activate?")
+    && path !== "/activate-reseller-admin"
+    && !path.startsWith("/activate-reseller-admin?")
+  ) {
     return null;
   }
   try {
     const parsed = new URL(path, "http://hhousing.local");
-    if (parsed.pathname !== "/activate") {
+    if (parsed.pathname !== "/activate" && parsed.pathname !== "/activate-reseller-admin") {
       return null;
     }
     const token = parsed.searchParams.get("token")?.trim() ?? "";

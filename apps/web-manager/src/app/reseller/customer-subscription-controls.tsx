@@ -30,6 +30,16 @@ export function ResellerCustomerSubscriptionControls({
     if (next === status) {
       return;
     }
+    if (
+      (next === "suspended" || next === "cancelled")
+      && !window.confirm(
+        next === "cancelled"
+          ? "Confirmer l’annulation de cet abonnement ?"
+          : "Confirmer la suspension de cet abonnement ?"
+      )
+    ) {
+      return;
+    }
     setPending(true);
     setError(null);
     try {

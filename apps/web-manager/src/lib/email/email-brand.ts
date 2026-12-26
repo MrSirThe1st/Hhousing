@@ -83,6 +83,7 @@ export function buildBrandedEmailSubjects(displayName: string): {
   teamInvitation: string;
   ownerInvitation: string;
   resellerCustomerInvitation: string;
+  resellerAdminInvitation: string;
 } {
   const name = displayName.trim() || DEFAULT_EMAIL_BRAND.displayName;
   return {
@@ -90,6 +91,7 @@ export function buildBrandedEmailSubjects(displayName: string): {
     leaseDraft: `Votre bail ${name}`,
     teamInvitation: `Votre invitation équipe ${name}`,
     ownerInvitation: `Votre invitation owner ${name}`,
-    resellerCustomerInvitation: `Activation de votre organisation ${name}`
+    resellerCustomerInvitation: `Activation de votre organisation ${name}`,
+    resellerAdminInvitation: `Invitation administrateur ${name}`
   };
 }

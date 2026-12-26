@@ -40,8 +40,11 @@ function SignupPageContent(): React.ReactElement {
     let cancelled = false;
     void (async () => {
       try {
+        const validatePath = nextPath?.startsWith("/activate-reseller-admin")
+          ? "/api/auth/reseller-admin-invitations/validate"
+          : "/api/auth/reseller-invitations/validate";
         const response = await fetch(
-          `/api/auth/reseller-invitations/validate?token=${encodeURIComponent(inviteToken)}`,
+          `${validatePath}?token=${encodeURIComponent(inviteToken)}`,
           { credentials: "include" }
         );
         if (!cancelled) {

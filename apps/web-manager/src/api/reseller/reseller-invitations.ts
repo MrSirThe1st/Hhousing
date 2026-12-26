@@ -8,7 +8,7 @@ import type {
   ResellerCustomerInvitation
 } from "@hhousing/domain";
 import { canCreateCustomerInvitation } from "../../lib/brand/registration-policy";
-import { mapErrorCodeToHttpStatus, requireResellerAdminSession } from "../shared";
+import { requireResellerPermission } from "./reseller-access";
 import type { ResellerHandlerDeps } from "./reseller-admin";
 
 type HandlerResult<T> = { status: number; body: ApiResult<T> };
@@ -34,17 +34,19 @@ function buildActivationLink(baseUrl: string, token: string): string {
   return `${baseUrl}${separator}token=${encodeURIComponent(token)}`;
 }
 
-function asResellerSession(
+async function asResellerPermission(
   session: AuthSession | null,
-  requestBrandId?: string | null
-):
-  | HandlerResult<ResellerAdminAuthSession>
-  | { status: 200; body: { success: true; data: ResellerAdminAuthSession } } {
-  const access = requireResellerAdminSession(session, { requestBrandId });
-  if (!access.success) {
-    return { status: mapErrorCodeToHttpStatus(access.code), body: access };
+  deps: ResellerHandlerDeps,
+  permission?: "commercial" | "customers"
+): Promise<
+  | { ok: true; session: ResellerAdminAuthSession }
+  | { ok: false; result: HandlerResult<never> }
+> {
+  const access = await requireResellerPermission(session, deps, permission);
+  if (!access.ok) {
+    return { ok: false, result: access.result };
   }
-  return { status: 200, body: { success: true, data: access.data } };
+  return { ok: true, session: access.data.session };
 }
 
 async function writeAudit(
@@ -91,13 +93,13 @@ export async function listInvitationsHandler(
   session: AuthSession | null,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<ResellerCustomerInvitation[]>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "commercial");
+  if (!access.ok) {
+    return access.result;
   }
 
   const invitations = await deps.brandResellerRepository.listResellerCustomerInvitations(
-    access.body.data.resellerId
+    access.session.resellerId
   );
   return { status: 200, body: { success: true, data: invitations } };
 }
@@ -115,9 +117,9 @@ export async function createInvitationHandler(
     }) => Promise<void>;
   }
 ): Promise<HandlerResult<ResellerInvitationCreateOutput>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "customers");
+  if (!access.ok) {
+    return access.result;
   }
 
   const parsed = createInvitationSchema.safeParse(body);
@@ -133,7 +135,7 @@ export async function createInvitationHandler(
   }
 
   const reseller = await deps.brandResellerRepository.getResellerById(
-    access.body.data.resellerId
+    access.session.resellerId
   );
   if (!canCreateCustomerInvitation({ reseller })) {
     return {
@@ -148,7 +150,7 @@ export async function createInvitationHandler(
 
   const pkg = await deps.brandResellerRepository.getPackageWithEntitlements(
     parsed.data.packageId,
-    access.body.data.resellerId
+    access.session.resellerId
   );
   if (!pkg || pkg.package.status !== "active" || pkg.package.code === "official_core") {
     return {
@@ -162,15 +164,15 @@ export async function createInvitationHandler(
   try {
     created = await deps.brandResellerRepository.createResellerCustomerInvitation({
       id: (deps.createId ?? randomUUID)(),
-      resellerId: access.body.data.resellerId,
-      brandId: access.body.data.brandId,
+      resellerId: access.session.resellerId,
+      brandId: access.session.brandId,
       packageId: parsed.data.packageId,
       organizationName: parsed.data.organizationName,
       contactEmail: parsed.data.contactEmail,
       contactName: parsed.data.contactName ?? null,
       adminRole: parsed.data.adminRole as ProvisioningAdminRole,
       expiresAtIso,
-      createdByUserId: access.body.data.userId
+      createdByUserId: access.session.userId
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -191,7 +193,7 @@ export async function createInvitationHandler(
         to: created.invitation.contactEmail,
         organizationName: created.invitation.organizationName,
         activationLink,
-        brandId: access.body.data.brandId
+        brandId: access.session.brandId
       });
       emailSent = true;
     } catch {
@@ -200,11 +202,11 @@ export async function createInvitationHandler(
   }
 
   await writeAudit(deps, {
-    actorUserId: access.body.data.userId,
+    actorUserId: access.session.userId,
     actionKey: "reseller.invitation.create",
     entityId: created.invitation.id,
     metadata: {
-      resellerId: access.body.data.resellerId,
+      resellerId: access.session.resellerId,
       packageId: parsed.data.packageId,
       contactEmail: parsed.data.contactEmail
     }
@@ -228,22 +230,22 @@ export async function revokeInvitationHandler(
   invitationId: string,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<ResellerCustomerInvitation>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "customers");
+  if (!access.ok) {
+    return access.result;
   }
 
   try {
     const revoked = await deps.brandResellerRepository.revokeResellerCustomerInvitation(
       invitationId,
-      access.body.data.resellerId
+      access.session.resellerId
     );
 
     await writeAudit(deps, {
-      actorUserId: access.body.data.userId,
+      actorUserId: access.session.userId,
       actionKey: "reseller.invitation.revoke",
       entityId: invitationId,
-      metadata: { resellerId: access.body.data.resellerId }
+      metadata: { resellerId: access.session.resellerId }
     });
 
     return { status: 200, body: { success: true, data: revoked } };
@@ -265,6 +267,89 @@ export async function revokeInvitationHandler(
           success: false,
           code: "VALIDATION_ERROR",
           error: "Only pending invitations can be revoked"
+        }
+      };
+    }
+    throw error;
+  }
+}
+
+export async function resendInvitationHandler(
+  session: AuthSession | null,
+  invitationId: string,
+  deps: ResellerHandlerDeps & {
+    inviteLinkBaseUrl: string;
+    sendInvitationEmail?: (input: {
+      to: string;
+      organizationName: string;
+      activationLink: string;
+      brandId: string;
+    }) => Promise<void>;
+  }
+): Promise<HandlerResult<ResellerInvitationCreateOutput>> {
+  const access = await asResellerPermission(session, deps, "customers");
+  if (!access.ok) {
+    return access.result;
+  }
+
+  try {
+    const refreshed = await deps.brandResellerRepository.refreshResellerCustomerInvitationToken({
+      id: invitationId,
+      expectedResellerId: access.session.resellerId,
+      expiresAtIso: buildExpiryIso(7)
+    });
+    const activationLink = buildActivationLink(deps.inviteLinkBaseUrl, refreshed.rawToken);
+    let emailSent = false;
+    if (deps.sendInvitationEmail) {
+      try {
+        await deps.sendInvitationEmail({
+          to: refreshed.invitation.contactEmail,
+          organizationName: refreshed.invitation.organizationName,
+          activationLink,
+          brandId: access.session.brandId
+        });
+        emailSent = true;
+      } catch {
+        emailSent = false;
+      }
+    }
+
+    await writeAudit(deps, {
+      actorUserId: access.session.userId,
+      actionKey: "reseller.invitation.resend",
+      entityId: invitationId,
+      metadata: { resellerId: access.session.resellerId }
+    });
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          invitation: refreshed.invitation,
+          activationLink,
+          ...(emailSent ? {} : { rawToken: refreshed.rawToken })
+        }
+      }
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      message === "RESELLER_CUSTOMER_INVITATION_NOT_FOUND"
+      || message === "RESELLER_CUSTOMER_INVITATION_RESELLER_MISMATCH"
+    ) {
+      return {
+        status: 404,
+        body: { success: false, code: "NOT_FOUND", error: "Invitation not found" }
+      };
+    }
+    if (message === "RESELLER_CUSTOMER_INVITATION_NOT_RESENDABLE") {
+      return {
+        status: 400,
+        body: {
+          success: false,
+          code: "VALIDATION_ERROR",
+          error: "Only pending invitations can be resent"
         }
       };
     }

@@ -5,6 +5,7 @@ import { createBrandResellerRepositoryFromEnv } from "@hhousing/data-access";
 import {
   harakaInterimPresentation,
   hostNotAllowedPresentation,
+  applyResellerPresentation,
   toBrandPresentation,
   type BrandPresentation
 } from "./brand-presentation";
@@ -37,7 +38,10 @@ export const getRequestBrandPresentation = cache(async function getRequestBrandP
         isHarakaDirect: false,
         reseller: attribution?.reseller ?? null
       });
-      return { ...base, allowsPublicRegistration: allows };
+      const presented = attribution?.reseller
+        ? applyResellerPresentation(base, attribution.reseller)
+        : base;
+      return { ...presented, allowsPublicRegistration: allows };
     } catch {
       return { ...base, allowsPublicRegistration: false };
     }

@@ -19,10 +19,8 @@ import {
   type ProvisioningAdminRole,
   type ProvisioningRequest
 } from "@hhousing/domain";
-import {
-  mapErrorCodeToHttpStatus,
-  requireResellerAdminSession
-} from "../shared";
+import type { ResellerAdminPermission } from "@hhousing/domain";
+import { requireAnyResellerPermission, requireResellerPermission } from "./reseller-access";
 
 export interface ResellerHandlerDeps {
   brandResellerRepository: BrandResellerRepository;
@@ -46,15 +44,19 @@ function createIdDefault(): string {
   return randomUUID();
 }
 
-function asResellerSession(
+async function asResellerPermission(
   session: AuthSession | null,
-  requestBrandId?: string | null
-): HandlerResult<ResellerAdminAuthSession> | { status: 200; body: { success: true; data: ResellerAdminAuthSession } } {
-  const access = requireResellerAdminSession(session, { requestBrandId });
-  if (!access.success) {
-    return { status: mapErrorCodeToHttpStatus(access.code), body: access };
+  deps: ResellerHandlerDeps,
+  permission?: ResellerAdminPermission
+): Promise<
+  | { ok: true; session: ResellerAdminAuthSession }
+  | { ok: false; result: HandlerResult<never> }
+> {
+  const access = await requireResellerPermission(session, deps, permission);
+  if (!access.ok) {
+    return { ok: false, result: access.result };
   }
-  return { status: 200, body: { success: true, data: access.data } };
+  return { ok: true, session: access.data.session };
 }
 
 async function writeAudit(
@@ -92,6 +94,9 @@ const createPackageSchema = z.object({
   code: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
+  listPriceAmount: z.number().min(0).nullable().optional(),
+  listPriceCurrency: z.enum(["USD", "CDF"]).optional(),
+  billingPeriod: z.enum(["monthly", "yearly"]).optional(),
   entitlements: z
     .array(
       z.object({
@@ -146,11 +151,11 @@ export async function getResellerMe(
     role: "reseller_admin";
   }>
 > {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps);
+  if (!access.ok) {
+    return access.result;
   }
-  const data = access.body.data;
+  const data = access.session;
   return {
     status: 200,
     body: {
@@ -169,13 +174,13 @@ export async function listResellerCustomers(
   session: AuthSession | null,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<ResellerCommercialUsageAggregate>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "commercial");
+  if (!access.ok) {
+    return access.result;
   }
 
   const usage = await deps.brandResellerRepository.listResellerCommercialUsage(
-    access.body.data.resellerId
+    access.session.resellerId
   );
   return { status: 200, body: { success: true, data: usage } };
 }
@@ -184,13 +189,17 @@ export async function listResellerPackages(
   session: AuthSession | null,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<CommercialPackage[]>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await requireAnyResellerPermission(session, deps, [
+    "commercial",
+    "packages",
+    "customers"
+  ]);
+  if (!access.ok) {
+    return access.result;
   }
 
   const packages = await deps.brandResellerRepository.listPackagesForReseller(
-    access.body.data.resellerId
+    access.data.session.resellerId
   );
   return { status: 200, body: { success: true, data: packages } };
 }
@@ -200,9 +209,9 @@ export async function createResellerPackage(
   body: unknown,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<CommercialPackageWithEntitlements>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "packages");
+  if (!access.ok) {
+    return access.result;
   }
 
   const parsed = createPackageSchema.safeParse(body);
@@ -231,20 +240,23 @@ export async function createResellerPackage(
   try {
     const created = await deps.brandResellerRepository.createPackage({
       id: (deps.createId ?? createIdDefault)(),
-      resellerId: access.body.data.resellerId,
+      resellerId: access.session.resellerId,
       code: parsed.data.code,
       name: parsed.data.name,
       description: parsed.data.description ?? null,
+      listPriceAmount: parsed.data.listPriceAmount ?? null,
+      listPriceCurrency: parsed.data.listPriceCurrency,
+      billingPeriod: parsed.data.billingPeriod,
       entitlements: parsed.data.entitlements
     });
 
     await writeAudit(deps, {
-      actorUserId: access.body.data.userId,
+      actorUserId: access.session.userId,
       actionKey: "reseller.package.create",
       entityType: "commercial_package",
       entityId: created.package.id,
       metadata: {
-        resellerId: access.body.data.resellerId,
+        resellerId: access.session.resellerId,
         code: created.package.code
       }
     });
@@ -282,9 +294,9 @@ export async function patchResellerPackageEntitlements(
   body: unknown,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<CommercialPackageWithEntitlements>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "packages");
+  if (!access.ok) {
+    return access.result;
   }
 
   const parsed = updateEntitlementsSchema.safeParse(body);
@@ -302,7 +314,7 @@ export async function patchResellerPackageEntitlements(
   try {
     const existing = await deps.brandResellerRepository.getPackageWithEntitlements(
       packageId,
-      access.body.data.resellerId
+      access.session.resellerId
     );
     if (!existing || existing.package.code === "official_core") {
       return {
@@ -312,17 +324,17 @@ export async function patchResellerPackageEntitlements(
     }
     const updated = await deps.brandResellerRepository.updatePackageEntitlements({
       packageId,
-      expectedResellerId: access.body.data.resellerId,
+      expectedResellerId: access.session.resellerId,
       entitlements: parsed.data.entitlements
     });
 
     await writeAudit(deps, {
-      actorUserId: access.body.data.userId,
+      actorUserId: access.session.userId,
       actionKey: "reseller.package.entitlements_update",
       entityType: "commercial_package",
       entityId: packageId,
       metadata: {
-        resellerId: access.body.data.resellerId,
+        resellerId: access.session.resellerId,
         entitlements: parsed.data.entitlements
       }
     });
@@ -350,13 +362,13 @@ export async function listResellerProvisioningRequests(
   session: AuthSession | null,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<ProvisioningRequest[]>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "commercial");
+  if (!access.ok) {
+    return access.result;
   }
 
   const rows = await deps.brandResellerRepository.listProvisioningRequests({
-    resellerId: access.body.data.resellerId,
+    resellerId: access.session.resellerId,
     limit: 100
   });
   return { status: 200, body: { success: true, data: rows } };
@@ -367,9 +379,9 @@ export async function createResellerProvisioningRequest(
   body: unknown,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<ProvisioningRequest>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "customers");
+  if (!access.ok) {
+    return access.result;
   }
 
   const parsed = createProvisioningSchema.safeParse(body);
@@ -386,7 +398,7 @@ export async function createResellerProvisioningRequest(
 
   const pkg = await deps.brandResellerRepository.getPackageWithEntitlements(
     parsed.data.packageId,
-    access.body.data.resellerId
+    access.session.resellerId
   );
   if (!pkg || pkg.package.status !== "active" || pkg.package.code === "official_core") {
     return {
@@ -398,8 +410,8 @@ export async function createResellerProvisioningRequest(
   try {
     const created = await deps.brandResellerRepository.createProvisioningRequest({
       id: (deps.createId ?? createIdDefault)(),
-      resellerId: access.body.data.resellerId,
-      requestedByUserId: access.body.data.userId,
+      resellerId: access.session.resellerId,
+      requestedByUserId: access.session.userId,
       organizationName: parsed.data.organizationName,
       packageId: parsed.data.packageId,
       contactEmail: parsed.data.contactEmail,
@@ -410,12 +422,12 @@ export async function createResellerProvisioningRequest(
     });
 
     await writeAudit(deps, {
-      actorUserId: access.body.data.userId,
+      actorUserId: access.session.userId,
       actionKey: "reseller.provisioning.create",
       entityType: "provisioning_request",
       entityId: created.id,
       metadata: {
-        resellerId: access.body.data.resellerId,
+        resellerId: access.session.resellerId,
         packageId: created.packageId,
         organizationName: created.organizationName
       }
@@ -440,9 +452,9 @@ export async function patchResellerCustomerSubscription(
   body: unknown,
   deps: ResellerHandlerDeps
 ): Promise<HandlerResult<OrganizationSubscription>> {
-  const access = asResellerSession(session, deps.requestBrandId);
-  if (!access.body.success) {
-    return access as HandlerResult<never>;
+  const access = await asResellerPermission(session, deps, "customers");
+  if (!access.ok) {
+    return access.result;
   }
 
   const parsed = patchSubscriptionSchema.safeParse(body);
@@ -460,7 +472,7 @@ export async function patchResellerCustomerSubscription(
   const organization = await deps.brandResellerRepository.getOrganizationById(
     organizationId
   );
-  if (!organization || organization.resellerId !== access.body.data.resellerId) {
+  if (!organization || organization.resellerId !== access.session.resellerId) {
     return {
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Customer organization not found" }
@@ -483,17 +495,17 @@ export async function patchResellerCustomerSubscription(
       organizationId,
       toStatus: parsed.data.status as OrganizationSubscriptionStatus,
       actor: "reseller_admin",
-      updatedByUserId: access.body.data.userId
+      updatedByUserId: access.session.userId
     });
 
     await writeAudit(deps, {
-      actorUserId: access.body.data.userId,
+      actorUserId: access.session.userId,
       actionKey: "reseller.subscription.status",
       entityType: "organization_subscription",
       entityId: updated.id,
       metadata: {
         organizationId,
-        resellerId: access.body.data.resellerId,
+        resellerId: access.session.resellerId,
         status: updated.status
       }
     });

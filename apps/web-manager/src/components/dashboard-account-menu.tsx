@@ -8,6 +8,7 @@ import { useTheme } from "../contexts/theme-context";
 
 type DashboardAccountMenuProps = {
   organizationProfileHref?: string;
+  organizationProfileLabel?: string;
   /** Compact trigger for tight headers / mobile drawers. */
   compact?: boolean;
   publicAccount?: { email?: string; href: string; label: string };
@@ -15,6 +16,7 @@ type DashboardAccountMenuProps = {
 
 export default function DashboardAccountMenu({
   organizationProfileHref = "/dashboard/profile?tab=organisation",
+  organizationProfileLabel = "Organisation",
   compact = false,
   publicAccount
 }: DashboardAccountMenuProps): React.ReactElement {
@@ -120,7 +122,7 @@ export default function DashboardAccountMenu({
                   />
                   <path d="M9.5 19.5v-5h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
                 </svg>
-                Organisation
+                {organizationProfileLabel}
               </Link>
 
               <button

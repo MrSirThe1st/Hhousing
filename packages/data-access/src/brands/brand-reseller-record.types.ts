@@ -2,7 +2,10 @@ import type {
   Brand,
   BrandHost,
   CommercialPackage,
+  CommercialPackageBillingPeriod,
+  CommercialPackageStatus,
   CoreModuleKey,
+  CustomerRegistrationMode,
   Organization,
   OrganizationSubscription,
   OrganizationSubscriptionStatus,
@@ -11,12 +14,137 @@ import type {
   ProvisioningRequest,
   ProvisioningRequestStatus,
   Reseller,
+  ResellerAdminAssignment,
+  ResellerAdminInvitation,
+  ResellerAdminPermissions,
   ResellerCustomerInvitation
 } from "@hhousing/domain";
 
 export interface ActiveResellerAdminRecord {
   resellerId: string;
   brandId: string;
+}
+
+export interface ResellerCustomerDetail {
+  organization: Organization;
+  packageId: string;
+  packageCode: string;
+  packageName: string;
+  subscriptionStatus: OrganizationSubscriptionStatus;
+  subscriptionStartsAtIso: string | null;
+  subscriptionEndsAtIso: string | null;
+  subscriptionUpdatedAtIso: string;
+  propertyCount: number;
+  unitCount: number;
+  principalUserId: string | null;
+  principalEmail: string | null;
+  commercialContactEmail: string | null;
+  commercialContactName: string | null;
+  registrationSource: string | null;
+  registeredAtIso: string;
+  activatedAtIso: string | null;
+}
+
+export interface ResellerDashboardStats {
+  totalCustomers: number;
+  activeCustomers: number;
+  pendingActivations: number;
+  pendingInvitations: number;
+  pendingProvisioning: number;
+  propertyCount: number;
+  unitCount: number;
+  complimentaryOperatingOrgCount: number;
+  subscriptionBreakdown: Record<OrganizationSubscriptionStatus, number>;
+  customerGrowth: Array<{ month: string; count: number }>;
+}
+
+export interface ResellerCommercialReport {
+  resellerId: string;
+  generatedAtIso: string;
+  totalCustomers: number;
+  billableCustomers: number;
+  complimentaryOrganizations: number;
+  activeSubscriptions: number;
+  propertyCount: number;
+  unitCount: number;
+  subscriptionDistribution: Array<{ status: OrganizationSubscriptionStatus; count: number }>;
+  packageAdoption: Array<{
+    packageId: string;
+    packageName: string;
+    customerCount: number;
+    propertyCount: number;
+    unitCount: number;
+  }>;
+  customerGrowth: Array<{ month: string; count: number }>;
+  customers: ResellerCommercialUsageRow[];
+}
+
+export interface ResellerAuditLogRecord {
+  id: string;
+  actorUserId: string;
+  actorEmail: string | null;
+  actionKey: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown>;
+  createdAtIso: string;
+}
+
+export interface UpdateResellerProfileInput {
+  resellerId: string;
+  displayName?: string;
+  legalName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  contactWhatsapp?: string | null;
+  websiteUrl?: string | null;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  primaryColor?: string | null;
+  logoUrl?: string | null;
+  logoDarkUrl?: string | null;
+  faviconUrl?: string | null;
+  supportEmail?: string | null;
+  supportPhone?: string | null;
+  supportHours?: string | null;
+  customerRegistrationMode?: CustomerRegistrationMode;
+}
+
+export interface UpdateCommercialPackageInput {
+  packageId: string;
+  expectedResellerId: string;
+  name?: string;
+  description?: string | null;
+  status?: CommercialPackageStatus;
+  isDefault?: boolean;
+  listPriceAmount?: number | null;
+  listPriceCurrency?: "USD" | "CDF";
+  billingPeriod?: CommercialPackageBillingPeriod;
+}
+
+export interface AssignCustomerPackageInput {
+  organizationId: string;
+  expectedResellerId: string;
+  packageId: string;
+  updatedByUserId: string;
+}
+
+export interface GrantResellerAdminInput {
+  userId: string;
+  resellerId: string;
+  createdByUserId: string;
+  permissions?: ResellerAdminPermissions;
+}
+
+export interface CreateResellerAdminInvitationInput {
+  id: string;
+  resellerId: string;
+  brandId: string;
+  contactEmail: string;
+  permissions: ResellerAdminPermissions;
+  expiresAtIso: string;
+  createdByUserId: string;
 }
 
 export interface CommercialPackageWithEntitlements {
@@ -68,6 +196,9 @@ export interface CreateCommercialPackageInput {
   code: string;
   name: string;
   description?: string | null;
+  listPriceAmount?: number | null;
+  listPriceCurrency?: "USD" | "CDF";
+  billingPeriod?: CommercialPackageBillingPeriod;
   /** Defaults: all CORE modules enabled when omitted. */
   entitlements?: ReadonlyArray<{ moduleKey: CoreModuleKey; enabled: boolean }>;
 }
@@ -84,12 +215,6 @@ export interface ListProvisioningRequestsInput {
   limit?: number;
 }
 
-export interface GrantResellerAdminInput {
-  userId: string;
-  resellerId: string;
-  createdByUserId: string;
-}
-
 export interface ResellerCommercialUsageRow {
   organizationId: string;
   organizationName: string;
@@ -98,6 +223,8 @@ export interface ResellerCommercialUsageRow {
   packageCode: string;
   packageName: string;
   subscriptionStatus: OrganizationSubscriptionStatus;
+  subscriptionStartsAtIso: string | null;
+  subscriptionEndsAtIso: string | null;
   propertyCount: number;
   unitCount: number;
 }
@@ -175,6 +302,65 @@ export interface BrandResellerRepository {
 
   isActiveResellerAdmin(userId: string, brandId?: string | null): Promise<ActiveResellerAdminRecord | null>;
   grantResellerAdmin(input: GrantResellerAdminInput): Promise<ActiveResellerAdminRecord>;
+  getResellerAdminAssignment(
+    userId: string,
+    resellerId: string
+  ): Promise<ResellerAdminAssignment | null>;
+  listResellerAdmins(resellerId: string): Promise<ResellerAdminAssignment[]>;
+  updateResellerAdminPermissions(input: {
+    userId: string;
+    resellerId: string;
+    permissions: ResellerAdminPermissions;
+  }): Promise<ResellerAdminAssignment>;
+  revokeResellerAdmin(input: {
+    userId: string;
+    resellerId: string;
+  }): Promise<void>;
+  findAuthUserIdByEmail(email: string): Promise<string | null>;
+  findAuthUserEmailById(userId: string): Promise<string | null>;
+  createResellerAdminInvitation(
+    input: CreateResellerAdminInvitationInput
+  ): Promise<{ invitation: ResellerAdminInvitation; rawToken: string }>;
+  listResellerAdminInvitations(resellerId: string): Promise<ResellerAdminInvitation[]>;
+  getResellerAdminInvitationByTokenHash(
+    tokenHash: string
+  ): Promise<ResellerAdminInvitation | null>;
+  revokeResellerAdminInvitation(
+    id: string,
+    expectedResellerId: string
+  ): Promise<ResellerAdminInvitation>;
+  acceptResellerAdminInvitation(input: {
+    tokenHash: string;
+    userId: string;
+    expectedBrandId: string;
+  }): Promise<ResellerAdminAssignment>;
+  updateResellerProfile(input: UpdateResellerProfileInput): Promise<Reseller>;
+  setResellerDefaultPackage(input: {
+    resellerId: string;
+    packageId: string;
+  }): Promise<CommercialPackage>;
+  updatePackage(input: UpdateCommercialPackageInput): Promise<CommercialPackageWithEntitlements>;
+  assignCustomerPackage(input: AssignCustomerPackageInput): Promise<OrganizationSubscription>;
+  getResellerCustomerDetail(
+    resellerId: string,
+    organizationId: string
+  ): Promise<ResellerCustomerDetail | null>;
+  getResellerDashboardStats(resellerId: string): Promise<ResellerDashboardStats>;
+  getResellerCommercialReport(resellerId: string): Promise<ResellerCommercialReport>;
+  listResellerAuditLogs(input: {
+    resellerId: string;
+    limit?: number;
+    actionKey?: string | null;
+  }): Promise<ResellerAuditLogRecord[]>;
+  getResellerCustomerInvitationById(
+    id: string,
+    expectedResellerId: string
+  ): Promise<ResellerCustomerInvitation | null>;
+  refreshResellerCustomerInvitationToken(input: {
+    id: string;
+    expectedResellerId: string;
+    expiresAtIso: string;
+  }): Promise<{ invitation: ResellerCustomerInvitation; rawToken: string }>;
 
   /** Organization row including brand_id / reseller_id (null reseller = Haraka-direct). */
   getOrganizationById(organizationId: string): Promise<Organization | null>;

@@ -50,6 +50,13 @@ type SendResellerCustomerInvitationEmailInput = {
   brand?: EmailBrandTokens | null;
 };
 
+type SendResellerAdminInvitationEmailInput = {
+  to: string;
+  activationLink: string;
+  brandId: string;
+  brand?: EmailBrandTokens | null;
+};
+
 export type TenantInvitationEmailSender = (
   input: SendTenantInvitationEmailInput
 ) => Promise<void>;
@@ -68,6 +75,10 @@ export type OwnerInvitationEmailSender = (
 
 export type ResellerCustomerInvitationEmailSender = (
   input: SendResellerCustomerInvitationEmailInput
+) => Promise<void>;
+
+export type ResellerAdminInvitationEmailSender = (
+  input: SendResellerAdminInvitationEmailInput
 ) => Promise<void>;
 
 export interface ManagedEmailAttachmentInput {
@@ -196,6 +207,27 @@ function buildResellerCustomerInvitationHtml(
       <p style="margin:24px 0;">
         <a href="${input.activationLink}" style="${ctaButtonStyle(input.brand.primaryColor)}">
           Activer mon organisation
+        </a>
+      </p>
+      <p style="margin:0;color:#64748b;font-size:13px;word-break:break-all;">
+        Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur : ${input.activationLink}
+      </p>
+    </div>
+  `;
+}
+
+function buildResellerAdminInvitationHtml(
+  input: SendResellerAdminInvitationEmailInput & { brand: EmailBrandTokens }
+): string {
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+      <h1 style="margin:0 0 16px;font-size:24px;line-height:1.2;">Invitation administrateur ${input.brand.displayName}</h1>
+      <p style="margin:0 0 12px;color:#334155;font-size:14px;">
+        Vous avez été invité à administrer l’espace commercial ${input.brand.displayName}.
+      </p>
+      <p style="margin:24px 0;">
+        <a href="${input.activationLink}" style="${ctaButtonStyle(input.brand.primaryColor)}">
+          Accepter l’invitation
         </a>
       </p>
       <p style="margin:0;color:#64748b;font-size:13px;word-break:break-all;">
@@ -384,6 +416,23 @@ export function createResellerCustomerInvitationEmailSenderFromEnv(): ResellerCu
       fromName: brand.fromName,
       fromEmailOverride: brand.resendFromEmail,
       html: buildResellerCustomerInvitationHtml({ ...input, brand })
+    });
+  };
+}
+
+export function createResellerAdminInvitationEmailSenderFromEnv(): ResellerAdminInvitationEmailSender {
+  return async (input: SendResellerAdminInvitationEmailInput): Promise<void> => {
+    const brand = await resolveEmailBrandTokens({
+      brand: input.brand,
+      brandId: input.brandId
+    });
+    const subjects = buildBrandedEmailSubjects(brand.displayName);
+    await sendEmail({
+      to: input.to,
+      subject: subjects.resellerAdminInvitation,
+      fromName: brand.fromName,
+      fromEmailOverride: brand.resendFromEmail,
+      html: buildResellerAdminInvitationHtml({ ...input, brand })
     });
   };
 }

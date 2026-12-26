@@ -15,7 +15,8 @@ export type IconName =
   | "messages"
   | "team"
   | "audit"
-  | "organizations";
+  | "organizations"
+  | "settings";
 
 type SidebarIconProps = {
   name: IconName;
@@ -174,6 +175,13 @@ function SidebarIconPaths({
         <>
           <rect x="4" y="3.5" width="16" height="17" rx="2" className={strokeClassName} strokeWidth="1.8" />
           <path d="M9 3.5v17M15 3.5v17M4 9h16M4 14h16" className={strokeClassName} strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case "settings":
+      return (
+        <>
+          <circle cx="12" cy="12" r="3.2" className={strokeClassName} strokeWidth="1.8" />
+          <path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1" className={strokeClassName} strokeWidth="1.8" strokeLinecap="round" />
         </>
       );
   }

@@ -8,6 +8,7 @@ import {
 describe("invite-signup", () => {
   it("accepts only activate next paths with a token", () => {
     expect(isInvitationSignupNext("/activate?token=abc")).toBe(true);
+    expect(isInvitationSignupNext("/activate-reseller-admin?token=abc")).toBe(true);
     expect(invitationSignupTokenFromNext("/activate?token=abc")).toBe("abc");
     expect(isInvitationSignupNext("/activate")).toBe(false);
     expect(isInvitationSignupNext("/activate?")).toBe(false);

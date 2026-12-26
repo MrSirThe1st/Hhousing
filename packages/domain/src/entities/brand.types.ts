@@ -6,7 +6,72 @@ export type ResellerStatus = "active" | "suspended";
 
 export type ResellerAdminStatus = "active" | "inactive";
 
+export type ResellerAdminPermission =
+  | "commercial"
+  | "customers"
+  | "packages"
+  | "reports"
+  | "settings"
+  | "admins";
+
+export const RESELLER_ADMIN_PERMISSIONS: readonly ResellerAdminPermission[] = [
+  "commercial",
+  "customers",
+  "packages",
+  "reports",
+  "settings",
+  "admins"
+] as const;
+
+export type ResellerAdminPermissions = Record<ResellerAdminPermission, boolean>;
+
+export const FULL_RESELLER_ADMIN_PERMISSIONS: ResellerAdminPermissions = {
+  commercial: true,
+  customers: true,
+  packages: true,
+  reports: true,
+  settings: true,
+  admins: true
+};
+
+export const DEFAULT_RESELLER_ADMIN_PERMISSIONS: ResellerAdminPermissions = {
+  commercial: true,
+  customers: true,
+  packages: true,
+  reports: true,
+  settings: false,
+  admins: false
+};
+
+export function normalizeResellerAdminPermissions(
+  value: unknown
+): ResellerAdminPermissions {
+  const source =
+    value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return {
+    commercial: source.commercial === true,
+    customers: source.customers === true,
+    packages: source.packages === true,
+    reports: source.reports === true,
+    settings: source.settings === true,
+    admins: source.admins === true
+  };
+}
+
+export function resellerAdminHasPermission(input: {
+  isPrincipal: boolean;
+  permissions: ResellerAdminPermissions;
+  permission: ResellerAdminPermission;
+}): boolean {
+  if (input.isPrincipal) {
+    return true;
+  }
+  return input.permissions[input.permission] === true;
+}
+
 export type CommercialPackageStatus = "active" | "retired";
+
+export type CommercialPackageBillingPeriod = "monthly" | "yearly";
 
 export type CoreModuleKey =
   | "portfolio"
@@ -93,6 +158,48 @@ export interface Reseller {
   brandId: string;
   status: ResellerStatus;
   customerRegistrationMode: CustomerRegistrationMode;
+  legalName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactWhatsapp: string | null;
+  websiteUrl: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  primaryColor: string | null;
+  logoUrl: string | null;
+  logoDarkUrl: string | null;
+  faviconUrl: string | null;
+  supportEmail: string | null;
+  supportPhone: string | null;
+  supportHours: string | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface ResellerAdminAssignment {
+  userId: string;
+  resellerId: string;
+  brandId: string;
+  email: string | null;
+  status: ResellerAdminStatus;
+  isPrincipal: boolean;
+  permissions: ResellerAdminPermissions;
+  createdAtIso: string;
+}
+
+export interface ResellerAdminInvitation {
+  id: string;
+  resellerId: string;
+  brandId: string;
+  contactEmail: string;
+  permissions: ResellerAdminPermissions;
+  expiresAtIso: string;
+  usedAtIso: string | null;
+  revokedAtIso: string | null;
+  status: ResellerCustomerInvitationStatus;
+  createdByUserId: string | null;
+  acceptedUserId: string | null;
   createdAtIso: string;
   updatedAtIso: string;
 }
@@ -105,6 +212,9 @@ export interface CommercialPackage {
   description: string | null;
   status: CommercialPackageStatus;
   isDefault: boolean;
+  listPriceAmount: number | null;
+  listPriceCurrency: "USD" | "CDF";
+  billingPeriod: CommercialPackageBillingPeriod;
   createdAtIso: string;
   updatedAtIso: string;
 }

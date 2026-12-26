@@ -60,6 +60,23 @@ function makeRepo(
     getDefaultPackageForReseller: vi.fn(),
     isActiveResellerAdmin: vi.fn(),
     grantResellerAdmin: vi.fn(),
+    getResellerAdminAssignment: vi.fn().mockResolvedValue({
+      userId: "11111111-1111-1111-1111-111111111111",
+      resellerId: "reseller_a",
+      brandId: "brand_a",
+      email: "admin@reseller-a.example",
+      status: "active",
+      isPrincipal: true,
+      permissions: {
+        commercial: true,
+        customers: true,
+        packages: true,
+        reports: true,
+        settings: true,
+        admins: true
+      },
+      createdAtIso: "2026-12-14T00:00:00.000Z"
+    }),
     getOrganizationById: vi.fn(),
     listPackagesForReseller: vi.fn().mockResolvedValue([]),
     getPackageWithEntitlements: vi.fn(),
@@ -85,7 +102,7 @@ function makeRepo(
       rows: []
     }),
     ...overrides
-  };
+  } as BrandResellerRepository;
 }
 
 describe("reseller admin APIs — isolation and auth", () => {

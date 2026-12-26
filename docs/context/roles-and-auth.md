@@ -7,7 +7,7 @@
 | **tenant** | Mobile app only | Own lease, payments, requests, messages, documents | Created when a user is linked to a lease. Never granted web-manager access. |
 | **operator** | web-manager | Organization operations according to principal status and assigned team functions | Replaces the obsolete `landlord` and `property_manager` membership roles. |
 | **platform_admin** | web-manager `/admin` | Cross-organization SaaS ops | Stored in `platform_admins`. Independent of organization membership. |
-| **reseller_admin** | web-manager `/reseller` | Partner commercial console | Stored in `reseller_admins`. Independent of organization membership. |
+| **reseller_admin** | web-manager `/reseller` | Partner commercial console | Stored in `reseller_admins`. Independent of organization membership. Distinct from organization team functions. |
 
 Property Owner portal access is not a membership role. It is granted through `owners` and `owner_portal_accesses`.
 
@@ -49,7 +49,7 @@ organization_memberships (
 
 - Operators and tenants: `organization_memberships`.
 - Platform admins: `platform_admins`.
-- Reseller admins: `reseller_admins`.
+- Reseller admins: `reseller_admins`. The designated reseller principal always has the full commercial permission set. Other reseller administrators receive default-deny grants for commercial management, customer administration, packages, reporting, settings and administrator management. These grants never confer `platform_admin` privileges or customer operational records.
 - Suspended users cannot obtain a session.
 - Suspended organizations cannot be used by operators.
 - Tenants are rejected from web-manager.

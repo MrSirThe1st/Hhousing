@@ -81,6 +81,23 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
     getDefaultPackageForReseller: vi.fn(),
     isActiveResellerAdmin: vi.fn(),
     grantResellerAdmin: vi.fn(),
+    getResellerAdminAssignment: vi.fn().mockImplementation(async (userId: string, resellerId: string) => ({
+      userId,
+      resellerId,
+      brandId: resellerId === "reseller_q" ? "brand_q" : "brand_p",
+      email: "admin@example.test",
+      status: "active",
+      isPrincipal: true,
+      permissions: {
+        commercial: true,
+        customers: true,
+        packages: true,
+        reports: true,
+        settings: true,
+        admins: true
+      },
+      createdAtIso: "2026-12-14T00:00:00.000Z"
+    })),
     getOrganizationById: vi.fn(),
     listPackagesForReseller: vi.fn().mockResolvedValue([]),
     getPackageWithEntitlements: vi.fn(),
@@ -118,7 +135,7 @@ function makeRepo(overrides: Partial<BrandResellerRepository> = {}): BrandResell
       ]
     }),
     ...overrides
-  };
+  } as BrandResellerRepository;
 }
 
 describe("NHO-43 reseller isolation hub", () => {
