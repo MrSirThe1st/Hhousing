@@ -1,7 +1,7 @@
 /** Parse a safe internal next path pointing at invitation activation with a token. */
 
 export function safeNextPath(raw: string | null | undefined): string | null {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || /[\\\u0000-\u001f\u007f]/.test(raw)) {
     return null;
   }
   return raw;

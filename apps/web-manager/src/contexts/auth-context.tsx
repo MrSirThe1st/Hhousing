@@ -74,28 +74,18 @@ export function AuthProvider({
   }, [identify, supabase]);
 
   const signOut = useCallback(async () => {
-    const { error } = await supabase.auth.signOut();
-    if (!error) {
-      posthog.reset();
-      identifiedUserId.current = null;
-      return;
+    posthog.capture("user_logged_out");
+    const response = await fetch("/auth/sign-out", {
+      method: "POST",
+      headers: { "X-Haraka-Auth-Action": "sign-out" }
+    });
+    if (!response.ok) {
+      throw new Error("La déconnexion a échoué.");
     }
-
-    const normalizedMessage = error.message.toLowerCase();
-    if (normalizedMessage.includes("session") && normalizedMessage.includes("not found")) {
-      posthog.reset();
-      identifiedUserId.current = null;
-      return;
-    }
-
-    if (normalizedMessage.includes("session") && normalizedMessage.includes("missing")) {
-      posthog.reset();
-      identifiedUserId.current = null;
-      return;
-    }
-
-    throw error;
-  }, [supabase]);
+    setSession(null);
+    posthog.reset();
+    identifiedUserId.current = null;
+  }, []);
 
   return (
     <AuthContext.Provider

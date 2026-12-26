@@ -1,3 +1,4 @@
+import AccountExitActions from "../../../../components/account-exit-actions";
 import TenantCreateForm from "../../../../components/tenant-create-form";
 import { requireDashboardSectionAccess } from "../../../../lib/dashboard-access";
 
@@ -16,9 +17,12 @@ export default async function AddTenantPage({ searchParams }: AddTenantPageProps
   const params = await searchParams;
 
   return (
-    <TenantCreateForm
-      organizationId={session.organizationId ?? ""}
-      fromOnboarding={params?.from === "onboarding"}
-    />
+    <>
+      {params?.from === "onboarding" ? <AccountExitActions /> : null}
+      <TenantCreateForm
+        organizationId={session.organizationId ?? ""}
+        fromOnboarding={params?.from === "onboarding"}
+      />
+    </>
   );
 }

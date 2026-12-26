@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
@@ -16,7 +16,6 @@ import UniversalLoadingState from "../../components/universal-loading-state";
 
 function SignupPageContent(): React.ReactElement {
   const brand = useBrand();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
   const inviteToken = invitationSignupTokenFromNext(nextPath);
@@ -32,6 +31,7 @@ function SignupPageContent(): React.ReactElement {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
 
   useEffect(() => {
     if (brand.allowsPublicRegistration || !inviteSignupCandidate || !inviteToken) {
@@ -102,39 +102,40 @@ function SignupPageContent(): React.ReactElement {
 
     setLoading(true);
 
-    const supabase = createSupabaseBrowserClient();
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name
-        }
-      }
-    });
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      if (nextPath) callbackUrl.searchParams.set("next", nextPath);
 
-    if (authError) {
-      posthog.captureException(authError);
-      setError(authError.message || "Erreur lors de l'inscription");
-      setLoading(false);
-      return;
-    }
-
-    if (data.user) {
-      posthog.identify(data.user.id, {
+      const { data, error: authError } = await supabase.auth.signUp({
         email,
-        name
+        password,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo: callbackUrl.toString()
+        }
       });
-      posthog.capture("user_signed_up", {
-        method: "email"
-      });
-    }
 
-    if (nextPath) {
-      router.push(nextPath);
-      return;
+      if (authError || !data.user) {
+        if (authError) posthog.captureException(authError);
+        setError(authError?.message || "Erreur lors de l’inscription");
+        setLoading(false);
+        return;
+      }
+
+      if (!data.session) {
+        setNeedsVerification(true);
+        setLoading(false);
+        return;
+      }
+
+      posthog.identify(data.user.id, { email, name });
+      posthog.capture("user_signed_up", { method: "email" });
+      window.location.replace(nextPath ?? "/login");
+    } catch {
+      setError("L’inscription a échoué. Veuillez réessayer.");
+      setLoading(false);
     }
-    router.push("/account-type");
   }
 
   if (!brand.allowsPublicRegistration && inviteSignupCandidate && inviteValidated === null) {
@@ -207,6 +208,12 @@ function SignupPageContent(): React.ReactElement {
               Commencez à gérer vos propriétés
             </p>
           </div>
+
+          {needsVerification ? (
+            <p role="status" className="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+              Consultez votre boîte e-mail pour confirmer votre inscription, puis connectez-vous.
+            </p>
+          ) : null}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>

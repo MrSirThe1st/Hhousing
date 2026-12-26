@@ -1,9 +1,12 @@
 "use client";
 
 import UiIcon from "@/components/ui-icon";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/domain";
+import { useAuth } from "../contexts/auth-context";
+import { readOnboardingDraft, writeOnboardingDraft } from "../lib/auth/onboarding-draft";
+import AccountExitActions from "./account-exit-actions";
 import PlatformLogoLink from "./platform-logo-link";
 
 type WizardStep = "welcome" | "property" | "tenant" | "lease" | "done";
@@ -66,8 +69,26 @@ export default function OnboardingSetupWizard({
   firstTenantId
 }: OnboardingSetupWizardProps): React.ReactElement {
   const router = useRouter();
-  const [step, setStep] = useState<WizardStep>(() => resolveInitialStep(progress));
+  const userId = useAuth().user?.id;
+  const initialStep = resolveInitialStep(progress);
+  const [step, setStep] = useState<WizardStep>(initialStep);
   const [navigating, setNavigating] = useState(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    if (initialStep === "done") {
+      writeOnboardingDraft(userId, "guided", null);
+      return;
+    }
+    const resumeAtProperty = initialStep === "welcome" && readOnboardingDraft(userId, "guided") === "property";
+    if (resumeAtProperty) setStep("property");
+    writeOnboardingDraft(userId, "guided", resumeAtProperty ? "property" : initialStep);
+  }, [initialStep, userId]);
+
+  function updateStep(next: WizardStep): void {
+    setStep(next);
+    if (userId && initialStep !== "done") writeOnboardingDraft(userId, "guided", next);
+  }
 
   const stepIndex = WIZARD_STEPS.findIndex((item) => item.id === step);
   const isIndividual = experience === "individual";
@@ -88,18 +109,19 @@ export default function OnboardingSetupWizard({
   function goNext(): void {
     const next = WIZARD_STEPS[stepIndex + 1];
     if (next) {
-      setStep(next.id);
+      updateStep(next.id);
     }
   }
 
   function goBack(): void {
     const previous = WIZARD_STEPS[stepIndex - 1];
     if (previous) {
-      setStep(previous.id);
+      updateStep(previous.id);
     }
   }
 
   function navigateTo(url: string): void {
+    if (userId && url.startsWith("/dashboard?")) writeOnboardingDraft(userId, "guided", null);
     setNavigating(true);
     router.push(url);
   }
@@ -131,6 +153,8 @@ export default function OnboardingSetupWizard({
         <div className="mb-8 text-center">
           <PlatformLogoLink centered subtitle="Configuration guidée" />
         </div>
+
+        {step !== "done" ? <AccountExitActions /> : null}
 
         <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-8">
           <div className="mb-6">

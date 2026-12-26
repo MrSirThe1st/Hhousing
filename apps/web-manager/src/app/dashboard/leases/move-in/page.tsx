@@ -1,3 +1,4 @@
+import AccountExitActions from "../../../../components/account-exit-actions";
 import type { PropertyWithUnitsView } from "@hhousing/api-contracts";
 import type { Tenant } from "@hhousing/domain";
 import { listProperties } from "../../../../api";
@@ -63,15 +64,18 @@ export default async function LeaseMoveInPage({ searchParams }: LeaseMoveInPageP
   }
 
   return (
-    <LeaseMoveInForm
-      organizationId={session.organizationId ?? ""}
-      items={items}
-      tenants={tenants}
-      initialApplicationId={params?.applicationId}
-      initialPropertyId={params?.propertyId ?? applicationView?.property.id}
-      initialTenantId={params?.tenantId}
-      initialUnitId={params?.unitId ?? applicationView?.unit.id}
-      fromOnboarding={params?.from === "onboarding"}
-    />
+    <>
+      {params?.from === "onboarding" ? <AccountExitActions /> : null}
+      <LeaseMoveInForm
+        organizationId={session.organizationId ?? ""}
+        items={items}
+        tenants={tenants}
+        initialApplicationId={params?.applicationId}
+        initialPropertyId={params?.propertyId ?? applicationView?.property.id}
+        initialTenantId={params?.tenantId}
+        initialUnitId={params?.unitId ?? applicationView?.unit.id}
+        fromOnboarding={params?.from === "onboarding"}
+      />
+    </>
   );
 }

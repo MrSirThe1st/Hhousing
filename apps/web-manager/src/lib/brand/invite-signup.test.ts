@@ -19,6 +19,8 @@ describe("invite-signup", () => {
   it("rejects unsafe next values", () => {
     expect(safeNextPath("//evil.example")).toBeNull();
     expect(safeNextPath("https://evil.example")).toBeNull();
+    expect(safeNextPath("/\\evil.example")).toBeNull();
+    expect(safeNextPath("/\t/evil.example")).toBeNull();
     expect(safeNextPath("/activate?token=x")).toBe("/activate?token=x");
   });
 });

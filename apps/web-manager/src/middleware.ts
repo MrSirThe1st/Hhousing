@@ -2,6 +2,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { applyMobileCorsHeaders } from "./lib/mobile-cors";
+import { safeNextPath } from "./lib/brand/invite-signup";
 import { readDesktopAuthState } from "./lib/desktop-auth/cookie";
 import {
   classifyMaintenancePath,
@@ -191,11 +192,9 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   if (pathname === "/login" || pathname === "/signup" || pathname === "/invite") {
     if (user !== null) {
       // Honor safe invitation return paths with a token (e.g. /activate?token=…) before defaults.
-      const nextRaw = request.nextUrl.searchParams.get("next");
+      const nextRaw = safeNextPath(request.nextUrl.searchParams.get("next"));
       if (
         nextRaw
-        && nextRaw.startsWith("/")
-        && !nextRaw.startsWith("//")
         && nextRaw !== "/login"
       ) {
         debugLogs.push(`[middleware] /login: honoring next=${nextRaw}`);

@@ -2072,3 +2072,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Add a searchable document library with categories, expiry, metadata editing, version history, archiving, restoration and per-document delivery. Lease documents appear through existing associations. Defer only the standalone Messages workspace.
 - Impact: Apply migration 0095 before deploying the workspace. Existing rows start as active version one and retain their storage keys; no file copies or backfill are required. Older file versions have organization-bound metadata and continue to require authenticated portfolio access. No migration was run. A code rollback can leave the additive schema and history intact.
 - Tests: 25 targeted web tests, three repository tests, web TypeScript and 14 isolated Chromium checks each at desktop and 390-pixel widths passed. Storage, sending and database query dependencies were mocked.
+
+---
+
+## 2026-12-26
+- Type: Authentication and onboarding navigation
+- Description: Show the authenticated account and offer account switching, logout and home navigation during setup. The public account menu uses the brand-scoped workspace destination. Failed login stays on the login form and registration requiring verification stays on signup.
+- Impact: Account exit clears the browser session and workspace selectors. Setup drafts resume per account in the current tab. Invitation destinations and maintenance settings are preserved.
+- Tests: Web TypeScript, 27 focused tests and isolated desktop and mobile Chromium checks passed with mocked accounts.

@@ -1,3 +1,4 @@
+import AccountExitActions from "../../../../components/account-exit-actions";
 import type { Owner } from "@hhousing/domain";
 import { createRepositoryFromEnv } from "../../../api/shared";
 import PropertyCreateForm from "../../../../components/property-create-form";
@@ -38,11 +39,14 @@ export default async function AddPropertyPage({ searchParams }: AddPropertyPageP
   }
 
   return (
-    <PropertyCreateForm
-      organizationId={session.organizationId ?? ""}
-      owners={filteredOwners}
-      managedPropertyMode={features.managedPropertyMode}
-      fromOnboarding={params?.from === "onboarding"}
-    />
+    <>
+      {params?.from === "onboarding" ? <AccountExitActions /> : null}
+      <PropertyCreateForm
+        organizationId={session.organizationId ?? ""}
+        owners={filteredOwners}
+        managedPropertyMode={features.managedPropertyMode}
+        fromOnboarding={params?.from === "onboarding"}
+      />
+    </>
   );
 }

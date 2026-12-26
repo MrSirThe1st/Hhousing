@@ -1,22 +1,24 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import PlatformLogoLink from "../../components/platform-logo-link";
+import { safeNextPath } from "../../lib/brand/invite-signup";
 import { useBrand } from "../../contexts/brand-context";
 
 function LoginPageContent(): React.ReactElement {
   const brand = useBrand();
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next");
+  const nextPath = safeNextPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    searchParams.get("error") === "oauth_callback_failed" ? "La connexion avec Google a échoué. Veuillez réessayer." : null
+  );
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
@@ -24,33 +26,22 @@ function LoginPageContent(): React.ReactElement {
     setError(null);
     setLoading(true);
 
-    const supabase = createSupabaseBrowserClient();
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+      if (authError || !data.user || !data.session) {
+        setError("Identifiants incorrects. Veuillez réessayer.");
+        setLoading(false);
+        return;
+      }
 
-    if (authError) {
-      setError("Identifiants incorrects. Veuillez réessayer.");
+      posthog.identify(data.user.id, { email: data.user.email ?? email });
+      posthog.capture("user_logged_in", { method: "password" });
+      window.location.replace(nextPath ?? "/login");
+    } catch {
+      setError("La connexion a échoué. Veuillez réessayer.");
       setLoading(false);
-      return;
     }
-
-    if (data.user) {
-      posthog.identify(data.user.id, {
-        email: data.user.email ?? email
-      });
-      posthog.capture("user_logged_in", {
-        method: "password"
-      });
-    }
-
-    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
-      router.replace(nextPath);
-    } else {
-      router.replace("/login");
-    }
-    router.refresh();
   }
 
   async function handleGoogleSignIn(): Promise<void> {
@@ -61,13 +52,14 @@ function LoginPageContent(): React.ReactElement {
     });
     const supabase = createSupabaseBrowserClient();
     const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
-    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+    if (nextPath) {
       callbackUrl.searchParams.set("next", nextPath);
     }
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: callbackUrl.toString()
+        redirectTo: callbackUrl.toString(),
+        queryParams: { prompt: "select_account" }
       }
     });
 

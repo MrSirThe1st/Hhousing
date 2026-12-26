@@ -3,6 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { PlatformExperience } from "@hhousing/api-contracts";
+import AccountExitActions from "../../components/account-exit-actions";
+import { useAuth } from "../../contexts/auth-context";
+import { readOnboardingDraft, writeOnboardingDraft } from "../../lib/auth/onboarding-draft";
 import PlatformLogoLink from "../../components/platform-logo-link";
 import UniversalLoadingState from "../../components/universal-loading-state";
 import {
@@ -38,6 +41,7 @@ const EXPERIENCE_OPTIONS: Array<{
 
 function AccountTypePageContent(): React.ReactElement {
   const router = useRouter();
+  const userId = useAuth().user?.id;
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
   const [formData, setFormData] = useState<FormData>({
@@ -53,6 +57,21 @@ function AccountTypePageContent(): React.ReactElement {
       router.replace(nextPath!);
     }
   }, [nextPath, router]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const platformExperience = readOnboardingDraft(userId, "experience");
+    setFormData({
+      platformExperience: platformExperience === "individual" || platformExperience === "entreprise"
+        ? platformExperience : "",
+      organizationName: readOnboardingDraft(userId, "organizationName") ?? ""
+    });
+  }, [userId]);
+
+  function updateForm<K extends keyof FormData>(field: K, value: FormData[K]): void {
+    setFormData((previous) => ({ ...previous, [field]: value }));
+    if (userId) writeOnboardingDraft(userId, field === "platformExperience" ? "experience" : field, value);
+  }
 
   if (isInvitationActivationPath(nextPath)) {
     return (
@@ -100,6 +119,10 @@ function AccountTypePageContent(): React.ReactElement {
         return;
       }
 
+      if (userId) {
+        writeOnboardingDraft(userId, "experience", null);
+        writeOnboardingDraft(userId, "organizationName", null);
+      }
       router.push(`/onboarding?flow=${encodeURIComponent(formData.platformExperience)}`);
     } catch {
       setError("Erreur réseau. Veuillez réessayer.");
@@ -123,6 +146,8 @@ function AccountTypePageContent(): React.ReactElement {
         <div className="mb-6 text-center sm:mb-10">
           <PlatformLogoLink centered />
         </div>
+
+        <AccountExitActions />
 
         <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/50 sm:p-8">
           <div className="mb-6 sm:mb-8">
@@ -158,10 +183,7 @@ function AccountTypePageContent(): React.ReactElement {
                       name="platformExperience"
                       value={option.type}
                       checked={formData.platformExperience === option.type}
-                      onChange={(e) => setFormData((prev) => ({
-                        ...prev,
-                        platformExperience: e.target.value as PlatformExperience
-                      }))}
+                      onChange={() => updateForm("platformExperience", option.type)}
                       className="mt-0.5 mr-3"
                       required
                     />
@@ -189,7 +211,7 @@ function AccountTypePageContent(): React.ReactElement {
                   type="text"
                   required
                   value={formData.organizationName}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, organizationName: e.target.value }))}
+                  onChange={(e) => updateForm("organizationName", e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15 shadow-sm"
                   placeholder={
                     formData.platformExperience === "individual"

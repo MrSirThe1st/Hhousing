@@ -3,26 +3,25 @@
 import { PendingButton } from "@/components/universal-loading-state";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
-import { useAuth } from "../contexts/auth-context";
+import { useAccountExit } from "./account-exit-actions";
 import { useTheme } from "../contexts/theme-context";
 
 type DashboardAccountMenuProps = {
   organizationProfileHref?: string;
   /** Compact trigger for tight headers / mobile drawers. */
   compact?: boolean;
+  publicAccount?: { email?: string; href: string; label: string };
 };
 
 export default function DashboardAccountMenu({
   organizationProfileHref = "/dashboard/profile?tab=organisation",
-  compact = false
+  compact = false,
+  publicAccount
 }: DashboardAccountMenuProps): React.ReactElement {
-  const router = useRouter();
-  const { signOut } = useAuth();
+  const { exit, pending, error } = useAccountExit();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
   const isDark = theme === "dark";
@@ -45,6 +44,7 @@ export default function DashboardAccountMenu({
     function handleEscape(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
 
@@ -58,32 +58,13 @@ export default function DashboardAccountMenu({
     };
   }, [open]);
 
-  async function handleLogout(): Promise<void> {
-    if (busy) {
-      return;
-    }
-
-    setBusy(true);
-    setOpen(false);
-
-    try {
-      posthog.capture("user_logged_out");
-      posthog.reset();
-      await signOut();
-    } catch {
-      // Ignore transient auth/session errors and continue logout navigation.
-    } finally {
-      router.replace("/login");
-      router.refresh();
-    }
-  }
-
   return (
     <div ref={rootRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        aria-haspopup="menu"
+        aria-haspopup={publicAccount ? undefined : "menu"}
         aria-expanded={open}
         aria-controls={menuId}
         title="Compte"
@@ -106,68 +87,83 @@ export default function DashboardAccountMenu({
       {open ? (
         <div
           id={menuId}
-          role="menu"
+          role={publicAccount ? undefined : "menu"}
           className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg shadow-slate-200/60 dark:border-slate-700 dark:bg-[#0d1526] dark:shadow-black/30"
         >
-          <Link
-            href={organizationProfileHref}
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70"
-          >
-            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
-              <path
-                d="M4.5 19.5V8.8L12 4.5l7.5 4.3v10.7"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-              <path d="M9.5 19.5v-5h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-            </svg>
-            Organisation
-          </Link>
+          {publicAccount ? (
+            <>
+              {publicAccount.email ? <p className="break-all px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">{publicAccount.email}</p> : null}
+              <Link href={publicAccount.href} onClick={() => setOpen(false)}
+                className="hh-menu-item px-3.5 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 dark:text-white dark:hover:bg-slate-800">
+                {publicAccount.label}
+              </Link>
+              <PendingButton type="button" pending={pending === "/login"} disabled={pending !== null}
+                className="hh-menu-item w-full px-3.5 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                onClick={() => void exit("/login")}>
+                Changer de compte
+              </PendingButton>
+            </>
+          ) : (
+            <>
+              <Link
+                href={organizationProfileHref}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
+                  <path
+                    d="M4.5 19.5V8.8L12 4.5l7.5 4.3v10.7"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M9.5 19.5v-5h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                </svg>
+                Organisation
+              </Link>
 
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              toggleTheme();
-              setOpen(false);
-            }}
-            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70"
-          >
-            {isDark ? (
-              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
-                <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.8" />
-                <path
-                  d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
-                <path
-                  d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-            {isDark ? "Mode clair" : "Mode sombre"}
-          </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  toggleTheme();
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70"
+              >
+                {isDark ? (
+                  <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.8" />
+                    <path
+                      d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true">
+                    <path
+                      d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                {isDark ? "Mode clair" : "Mode sombre"}
+              </button>
+            </>
+          )}
 
           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-          <PendingButton pending={busy}
+          <PendingButton pending={pending === (publicAccount ? "/" : "/login")}
             type="button"
-            role="menuitem"
-            onClick={() => {
-              void handleLogout();
-            }}
-            disabled={busy}
+            role={publicAccount ? undefined : "menuitem"}
+            onClick={() => void exit(publicAccount ? "/" : "/login")}
+            disabled={pending !== null}
             className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:text-rose-400 dark:hover:bg-rose-950/40"
           >
             <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0" aria-hidden="true">
@@ -187,6 +183,7 @@ export default function DashboardAccountMenu({
               />
             </svg> Se déconnecter
           </PendingButton>
+          {error ? <p role="alert" className="px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
         </div>
       ) : null}
     </div>

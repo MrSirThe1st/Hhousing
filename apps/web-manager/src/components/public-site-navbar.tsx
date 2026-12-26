@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../contexts/auth-context";
+import { useBrand } from "../contexts/brand-context";
+import { readOnboardingDraft } from "../lib/auth/onboarding-draft";
+import DashboardAccountMenu from "./dashboard-account-menu";
 
 type MenuId = "solutions" | "features";
 
@@ -70,6 +73,35 @@ export default function PublicSiteNavbar({
   hideBottomBorder = false
 }: PublicSiteNavbarProps): React.ReactElement {
   const { user, loading } = useAuth();
+  const { allowsPublicRegistration } = useBrand();
+  const userId = user?.id;
+  const [destination, setDestination] = useState<{ userId: string; href: string } | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+
+    void fetch("/auth/account-destination", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = await response.json() as { userId: string; href: string };
+        if (controller.signal.aborted || result.userId !== userId) return;
+        const href = result.href === "/dashboard" && readOnboardingDraft(userId, "guided")
+          ? "/onboarding"
+          : result.href;
+        setDestination({ userId, href });
+      })
+      .catch(() => {
+        // Login still resolves the proper workspace if the destination check fails.
+      });
+
+    return () => controller.abort();
+  }, [userId]);
+
+  const accountHref = destination && destination.userId === userId ? destination.href : "/login";
+  const accountLabel = accountHref === "/login" ? "Ouvrir mon espace"
+    : accountHref === "/account-type" || accountHref === "/onboarding" ? "Terminer la configuration"
+    : "Mon tableau de bord";
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -167,13 +199,7 @@ export default function PublicSiteNavbar({
           {loading ? (
             <div className="hidden h-9 w-24 animate-pulse rounded-lg bg-[#D7E7F7] dark:bg-slate-800 sm:block sm:h-10 sm:w-40" />
           ) : user !== null ? (
-            <Link
-              href="/dashboard"
-              onClick={closeMobile}
-              className="hidden whitespace-nowrap rounded-lg bg-[#4A86D4] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#3B73BC] sm:inline-flex"
-            >
-              Mon tableau de bord
-            </Link>
+            <DashboardAccountMenu compact publicAccount={{ email: user.email, href: accountHref, label: accountLabel }} />
           ) : (
             <>
               <Link
@@ -183,13 +209,15 @@ export default function PublicSiteNavbar({
               >
                 Se connecter
               </Link>
-              <Link
-                href="/signup"
-                onClick={closeMobile}
-                className="hidden rounded-lg bg-[#4A86D4] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#4A86D4]/20 transition hover:bg-[#3B73BC] sm:inline-block sm:px-6 sm:py-2.5 sm:text-sm"
-              >
-                Créer un compte
-              </Link>
+              {allowsPublicRegistration ? (
+                <Link
+                  href="/signup"
+                  onClick={closeMobile}
+                  className="hidden rounded-lg bg-[#4A86D4] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#4A86D4]/20 transition hover:bg-[#3B73BC] sm:inline-block sm:px-6 sm:py-2.5 sm:text-sm"
+                >
+                  Créer un compte
+                </Link>
+              ) : null}
             </>
           )}
 
@@ -250,19 +278,9 @@ export default function PublicSiteNavbar({
             ))}
           </nav>
 
-          <div className="mt-5 space-y-2 border-t border-[#C5D9EC] pt-5 dark:border-slate-700">
-            {loading ? (
-              <div className="h-11 animate-pulse rounded-lg bg-[#D7E7F7] dark:bg-slate-800" />
-            ) : user !== null ? (
-              <Link
-                href="/dashboard"
-                onClick={closeMobile}
-                className="flex h-11 items-center justify-center rounded-lg bg-[#4A86D4] px-4 text-sm font-semibold text-white transition hover:bg-[#3B73BC]"
-              >
-                Mon tableau de bord
-              </Link>
-            ) : (
-              <>
+          {user === null && !loading ? (
+            <div className="mt-5 space-y-2 border-t border-[#C5D9EC] pt-5 dark:border-slate-700">
+              {allowsPublicRegistration ? (
                 <Link
                   href="/signup"
                   onClick={closeMobile}
@@ -270,16 +288,16 @@ export default function PublicSiteNavbar({
                 >
                   Créer un compte
                 </Link>
-                <Link
-                  href="/login"
-                  onClick={closeMobile}
-                  className="flex h-11 items-center justify-center rounded-lg border border-[#9CB8D6] bg-white/70 px-4 text-sm font-semibold text-[#1F3B63] transition hover:bg-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
-                >
-                  Se connecter
-                </Link>
-              </>
-            )}
-          </div>
+              ) : null}
+              <Link
+                href="/login"
+                onClick={closeMobile}
+                className="flex h-11 items-center justify-center rounded-lg border border-[#9CB8D6] bg-white/70 px-4 text-sm font-semibold text-[#1F3B63] transition hover:bg-white dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
+              >
+                Se connecter
+              </Link>
+            </div>
+          ) : null}
         </div>
       </div>
     </header>
