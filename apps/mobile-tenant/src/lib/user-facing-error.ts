@@ -30,7 +30,22 @@ export function userFacingError(input: UserFacingErrorInput): UserFacingErrorCop
     };
   }
 
-  if (code === "UNAUTHORIZED" || code === "FORBIDDEN") {
+  if (code === "SERVICE_UNAVAILABLE" || error === t("errors.maintenanceBody")) {
+    return { title: t("errors.maintenanceTitle"), body: t("errors.maintenanceBody") };
+  }
+
+  if (code === "REQUEST_TIMEOUT" || error === t("errors.timeoutBody") || error === t("errors.timeoutWrite")) {
+    return {
+      title: t("errors.timeoutTitle"),
+      body: error === t("errors.timeoutWrite") ? t("errors.timeoutWrite") : t("errors.timeoutBody")
+    };
+  }
+
+  if (code === "FORBIDDEN") {
+    return { title: t("errors.accessTitle"), body: t("errors.accessBody") };
+  }
+
+  if (code === "UNAUTHORIZED") {
     return {
       title: t("errors.sessionTitle"),
       body: t("errors.sessionBody")

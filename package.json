@@ -24,9 +24,9 @@
   },
   "pnpm": {
     "overrides": {
-      "@types/react": "19.0.14",
-      "react": "19.0.0",
-      "react-dom": "19.0.0"
+      "@types/react": "19.1.17",
+      "@hhousing/web-manager>react": "19.0.0",
+      "@hhousing/web-manager>react-dom": "19.0.0"
     }
   }
 }

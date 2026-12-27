@@ -18,7 +18,8 @@ const ALWAYS_ALLOW_PREFIXES = [
   "/maintenance",
   "/_next",
   "/favicon.ico",
-  "/brand/"
+  "/brand/",
+  "/.well-known"
 ] as const;
 
 const ALWAYS_ALLOW_EXACT = new Set([
@@ -27,6 +28,7 @@ const ALWAYS_ALLOW_EXACT = new Set([
   "/account-type",
   "/onboarding",
   "/invite",
+  "/tenant/activate",
   "/team-invite",
   "/activate",
   "/activate-reseller-admin",
@@ -35,6 +37,9 @@ const ALWAYS_ALLOW_EXACT = new Set([
   "/tenant/reset-password",
   "/owner-portal/invite",
   "/api/auth/create-account",
+  // Only token-authorized activation handlers, never the entire invitations namespace.
+  "/api/mobile/invitations/validate",
+  "/api/mobile/invitations/accept",
   "/api/mobile/auth/forgot-password",
   "/api/mobile/auth/login",
   "/api/mobile/auth/otp/request",

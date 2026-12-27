@@ -425,6 +425,7 @@ export interface ValidateTenantInvitationResponse {
 
 export interface ValidateTenantInvitationDeps {
   repository: TenantLeaseRepository;
+  assertOrganizationAvailable: (organizationId: string) => Promise<boolean>;
 }
 
 export async function validateTenantInvitation(
@@ -440,7 +441,7 @@ export async function validateTenantInvitation(
   }
 
   const preview = await deps.repository.getTenantInvitationPreviewByTokenHash(hashToken(token));
-  if (preview === null) {
+  if (preview === null || !(await deps.assertOrganizationAvailable(preview.organizationId))) {
     return {
       status: 404,
       body: { success: false, code: "NOT_FOUND", error: "Invitation not found or expired" }
@@ -473,7 +474,7 @@ export interface AcceptTenantInvitationDeps {
   createMembershipId: () => string;
   supabaseAdminUrl: string;
   supabaseServiceRoleKey: string;
-  assertOrganizationAvailable?: (organizationId: string) => Promise<boolean>;
+  assertOrganizationAvailable: (organizationId: string) => Promise<boolean>;
 }
 
 export async function acceptTenantInvitation(
@@ -495,18 +496,11 @@ export async function acceptTenantInvitation(
     };
   }
 
-  if (deps.assertOrganizationAvailable) {
-    const available = await deps.assertOrganizationAvailable(preview.organizationId);
-    if (!available) {
-      return {
-        status: 403,
-        body: {
-          success: false,
-          code: "FORBIDDEN",
-          error: "This organization is not available"
-        }
-      };
-    }
+  if (!(await deps.assertOrganizationAvailable(preview.organizationId))) {
+    return {
+      status: 404,
+      body: { success: false, code: "NOT_FOUND", error: "Invitation not found or expired" }
+    };
   }
 
   const userId = await upsertSupabaseUser({

@@ -7,71 +7,65 @@ export type ApiResult<T> =
   | { success: true; data: T }
   | { success: false; code: string; error: string };
 
-function normalizeBaseUrl(baseUrl: string): string {
-  return baseUrl.replace(/\/$/, "");
-}
+const REQUEST_TIMEOUT_MS = 20_000;
 
-function getFallbackApiBaseUrls(baseUrl: string): string[] {
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl);
-  const fallbackBaseUrls: string[] = [];
-
-  if (__DEV__) {
-    try {
-      const url = new URL(normalizedBaseUrl);
-
-      if (url.port === "3000") {
-        url.port = "3001";
-        fallbackBaseUrls.push(url.toString().replace(/\/$/, ""));
-      }
-    } catch {
-      // Ignore malformed dev URL and continue with hosted fallback below.
-    }
-  }
-
-  if (normalizedBaseUrl !== env.hostedApiBaseUrl) {
-    fallbackBaseUrls.push(env.hostedApiBaseUrl);
-  }
-
-  return fallbackBaseUrls;
-}
-
-function isJsonResponse(response: Response): boolean {
-  const contentType = response.headers.get("content-type") ?? "";
-  return contentType.includes("application/json");
-}
-
-async function parseResponse<T>(response: Response): Promise<ApiResult<T>> {
-  const contentType = response.headers.get("content-type") ?? "";
-
-  if (contentType.includes("application/json")) {
-    return (await response.json()) as ApiResult<T>;
-  }
-
-  const responseText = await response.text();
-  const responsePreview = responseText.trim().slice(0, 120);
-  const contentTypeLabel = contentType || i18n.t("errors.withoutContentType");
-  const previewSuffix = responsePreview ? `: ${responsePreview}` : "";
-
-  if (!response.ok) {
-    return {
-      success: false,
-      code: "INTERNAL_ERROR",
-      error: i18n.t("errors.apiInvalidResponse", {
-        status: response.status,
-        contentType: contentTypeLabel,
-        preview: previewSuffix
-      })
-    };
-  }
-
-  return {
-    success: false,
-    code: "INTERNAL_ERROR",
-    error: i18n.t("errors.apiUnexpectedResponse", {
-      contentType: contentTypeLabel,
-      preview: previewSuffix
-    })
+// Never display server payloads, redirect URLs or invitation query strings in the UI.
+function apiError(code: string, message?: string): ApiResult<never> {
+  const { t } = i18n;
+  const knownMessages: Record<string, string> = {
+    "Identifiants incorrects": "auth.invalidCredentials",
+    "Current password is incorrect": "biometric.wrongPassword",
+    "New password must be different from the current password": "auth.passwordMustDiffer",
+    "Current password must be at least 8 characters": "auth.passwordTooShort",
+    "New password must be at least 8 characters": "auth.passwordTooShort",
+    "Password updated, but we could not refresh your session. Please sign in again.": "auth.passwordUpdatedSignIn",
+    "No active lease found": "home.noLeaseLinked",
+    "Invitation not found or expired": "auth.invalidLink",
+    "Un numéro de téléphone valide est requis pour activer WhatsApp": "errors.phoneInvalid"
   };
+  const byCode: Record<string, string> = {
+    UNAUTHORIZED: "common.sessionExpired",
+    FORBIDDEN: "errors.accessBody",
+    NOT_FOUND: "errors.notFoundBody",
+    GONE: "errors.goneBody",
+    SERVICE_UNAVAILABLE: "errors.maintenanceBody",
+    NETWORK_ERROR: "errors.networkUnreachable"
+  };
+  const key = message && Object.hasOwn(knownMessages, message) ? knownMessages[message] : undefined;
+  const fallback = Object.hasOwn(byCode, code) ? byCode[code] : undefined;
+  return { success: false, code, error: t(key ?? fallback ?? "errors.genericBody") };
+}
+
+async function sendRequest<T>(
+  path: string,
+  init: RequestInit,
+  requiresAuth: boolean,
+  signal: AbortSignal
+): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (requiresAuth) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return apiError("UNAUTHORIZED");
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
+  // Pin calls to the configured host. Retrying against a different deployment can
+  // forward credentials or replay a mutation that already succeeded.
+  if (signal.aborted) return apiError("NETWORK_ERROR");
+  const response = await fetch(`${env.apiBaseUrl}${path}`, { ...init, headers, signal });
+  if (response.status === 503) return apiError("SERVICE_UNAVAILABLE");
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    return apiError(response.status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR");
+  }
+
+  const body = await response.json().catch(() => null) as ApiResult<T> | null;
+  if (body?.success === false && typeof body.code === "string") {
+    return apiError(body.code, body.error);
+  }
+  if (!response.ok || body?.success !== true || !("data" in body)) {
+    return apiError("INTERNAL_ERROR");
+  }
+  return body;
 }
 
 async function request<T>(
@@ -79,69 +73,26 @@ async function request<T>(
   init: RequestInit,
   requiresAuth: boolean
 ): Promise<ApiResult<T>> {
-  let authorizationHeader: string | undefined;
-
-  if (requiresAuth) {
-    const {
-      data: { session }
-    } = await supabase.auth.getSession();
-
-    if (!session?.access_token) {
-      return { success: false, code: "UNAUTHORIZED", error: i18n.t("errors.notAuthenticated") };
-    }
-
-    authorizationHeader = `Bearer ${session.access_token}`;
-  }
-
-  const requestHeaders = {
-    "Content-Type": "application/json",
-    ...(authorizationHeader ? { Authorization: authorizationHeader } : {}),
-    ...(init.headers ?? {})
-  };
-
-  const baseUrlsToTry = [normalizeBaseUrl(env.apiBaseUrl), ...getFallbackApiBaseUrls(env.apiBaseUrl)];
-  let lastHttpError: ApiResult<T> | null = null;
-
-  for (const baseUrl of baseUrlsToTry) {
-    try {
-      const response = await fetch(`${baseUrl}${path}`, {
-        ...init,
-        headers: requestHeaders
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Also bound auth refresh and body parsing, which may outlive a fetch abort.
+  const timeout = new Promise<ApiResult<never>>((resolve) => {
+    timer = setTimeout(() => {
+      resolve({
+        success: false,
+        code: "REQUEST_TIMEOUT",
+        error: i18n.t(init.method === "GET" ? "errors.timeoutBody" : "errors.timeoutWrite")
       });
-
-      if (!response.ok && !isJsonResponse(response)) {
-        const location = response.headers.get("location");
-        const locationSuffix = location
-          ? i18n.t("errors.redirectPrefix", { location })
-          : "";
-        lastHttpError = {
-          success: false,
-          code: "INTERNAL_ERROR",
-          error: i18n.t("errors.apiInvalidFrom", {
-            status: response.status,
-            contentType: response.headers.get("content-type") ?? i18n.t("errors.withoutContentType"),
-            url: `${baseUrl}${path}`,
-            location: locationSuffix
-          })
-        };
-        continue;
-      }
-
-      return await parseResponse<T>(response);
-    } catch {
-      continue;
-    }
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([sendRequest<T>(path, init, requiresAuth, controller.signal), timeout]);
+  } catch {
+    return apiError("NETWORK_ERROR");
+  } finally {
+    clearTimeout(timer);
   }
-
-  if (lastHttpError) {
-    return lastHttpError;
-  }
-
-  return {
-    success: false,
-    code: "NETWORK_ERROR",
-    error: i18n.t("errors.networkUnreachable")
-  };
 }
 
 export async function getWithoutAuth<T>(path: string): Promise<ApiResult<T>> {

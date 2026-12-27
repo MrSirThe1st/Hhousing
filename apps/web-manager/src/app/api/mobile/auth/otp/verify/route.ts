@@ -42,6 +42,7 @@ export async function POST(request: Request): Promise<Response> {
       const access = await resolveActiveTenantSession({
         userId,
         request,
+        allowPendingDeletion: true,
         preferredOrganizationId: organizationId
       });
       if (!access.success) {

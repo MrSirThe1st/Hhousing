@@ -94,34 +94,36 @@ export default function MaintenanceScreen(): React.ReactElement {
       return;
     }
 
-    const permission = fromCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setFormError(t("maintenance.photoDenied"));
-      return;
+    setFormError(null);
+    try {
+      if (fromCamera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        setFormError(t("maintenance.photoDenied"));
+        return;
+      }
+
+      const result = fromCamera
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 })
+        : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          quality: 0.7,
+          allowsMultipleSelection: true,
+          selectionLimit: 4 - photos.length
+        });
+
+      if (result.canceled) {
+        return;
+      }
+
+      setPhotos((current) => [
+        ...current,
+        ...result.assets.slice(0, 4 - current.length).map((asset) => ({
+          uri: asset.uri,
+          mimeType: asset.mimeType
+        }))
+      ].slice(0, 4));
+    } catch {
+      setFormError(t("maintenance.photoFailed"));
     }
-
-    const result = fromCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 })
-      : await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        quality: 0.7,
-        allowsMultipleSelection: true,
-        selectionLimit: 4 - photos.length
-      });
-
-    if (result.canceled) {
-      return;
-    }
-
-    setPhotos((current) => [
-      ...current,
-      ...result.assets.slice(0, 4 - current.length).map((asset) => ({
-        uri: asset.uri,
-        mimeType: asset.mimeType
-      }))
-    ].slice(0, 4));
   }
 
   async function submit(): Promise<void> {
@@ -142,7 +144,7 @@ export default function MaintenanceScreen(): React.ReactElement {
       const leaseResult = await getWithAuth<{ lease: { organizationId?: string } | null }>("/api/mobile/lease");
       const organizationId = leaseResult.success ? leaseResult.data.lease?.organizationId : undefined;
       if (!organizationId) {
-        setFormError(t("common.sessionExpired"));
+        setFormError(leaseResult.success ? t("home.noLeaseLinked") : leaseResult.error);
         return;
       }
       const photoUrls: string[] = [];

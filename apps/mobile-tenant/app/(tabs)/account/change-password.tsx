@@ -18,10 +18,7 @@ import { postWithAuth } from "@/lib/api-client";
 import {
   authenticateWithBiometrics,
   biometricFailureMessage,
-  clearBiometricCredentials,
-  getBiometricAvailability,
-  hasBiometricCredentials,
-  verifyStoredPassword
+  getBiometricAvailability
 } from "@/lib/biometrics";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -43,10 +40,6 @@ export default function ChangePasswordScreen(): React.ReactElement {
 
   const [unlocked, setUnlocked] = useState(false);
   const [checkingGate, setCheckingGate] = useState(true);
-  const [passwordModalVisible, setPasswordModalVisible] = useState(false);
-  const [gatePassword, setGatePassword] = useState("");
-  const [gateError, setGateError] = useState<string | null>(null);
-
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -79,9 +72,8 @@ export default function ChangePasswordScreen(): React.ReactElement {
         }
         const message = biometricFailureMessage(result);
         if (message) {
-          setGateError(message);
+          setError(message);
         }
-        setPasswordModalVisible(true);
         setCheckingGate(false);
         return;
       }
@@ -96,27 +88,6 @@ export default function ChangePasswordScreen(): React.ReactElement {
       mounted = false;
     };
   }, [biometricEnabled, t]);
-
-  async function confirmGateWithPassword(): Promise<void> {
-    if (gatePassword.length < 8) {
-      setGateError(t("auth.passwordTooShort"));
-      return;
-    }
-
-    const credentialsOk = await verifyStoredPassword(gatePassword);
-    if (!credentialsOk) {
-      if (await hasBiometricCredentials()) {
-        setGateError(t("biometric.wrongPassword"));
-        return;
-      }
-    }
-
-    setUnlocked(true);
-    setPasswordModalVisible(false);
-    setCurrentPassword(gatePassword);
-    setGatePassword("");
-    setGateError(null);
-  }
 
   function finishSuccess(): void {
     setSuccessVisible(false);
@@ -164,10 +135,11 @@ export default function ChangePasswordScreen(): React.ReactElement {
         return;
       }
 
-      const hadBiometrics = biometricEnabled || (await hasBiometricCredentials());
-      await clearBiometricCredentials();
       await setBiometricEnabled(false);
-      setClearedBiometrics(hadBiometrics);
+      setClearedBiometrics(biometricEnabled);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
       setSuccessVisible(true);
     } finally {
       setIsSubmitting(false);
@@ -284,66 +256,19 @@ export default function ChangePasswordScreen(): React.ReactElement {
         </View>
       ) : (
         <View style={styles.loading}>
-          <Text style={styles.subtitle}>{t("auth.changePasswordGateBody")}</Text>
+          <Text style={styles.subtitle}>{error ?? t("auth.changePasswordGateBody")}</Text>
           <Pressable
             style={styles.button}
             onPress={() => {
-              setPasswordModalVisible(true);
+              // The server verifies the current password on submission.
+              setError(null);
+              setUnlocked(true);
             }}
           >
             <Text style={styles.buttonText}>{t("biometric.usePassword")}</Text>
           </Pressable>
         </View>
       )}
-
-      <Modal
-        visible={passwordModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setPasswordModalVisible(false);
-          if (!unlocked) {
-            router.back();
-          }
-        }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t("biometric.passwordUnlockTitle")}</Text>
-            <Text style={styles.modalBody}>{t("auth.changePasswordGateBody")}</Text>
-            <TextInput
-              value={gatePassword}
-              onChangeText={setGatePassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.modalInput}
-              placeholder={t("auth.passwordPlaceholder")}
-              placeholderTextColor={colors.textFaint}
-            />
-            {gateError ? <Text style={styles.error}>{gateError}</Text> : null}
-            <View style={styles.modalActions}>
-              <Pressable
-                style={styles.modalCancel}
-                onPress={() => {
-                  setPasswordModalVisible(false);
-                  router.back();
-                }}
-              >
-                <Text style={styles.modalCancelText}>{t("common.cancel")}</Text>
-              </Pressable>
-              <Pressable
-                style={styles.modalConfirm}
-                onPress={() => {
-                  void confirmGateWithPassword();
-                }}
-              >
-                <Text style={styles.buttonText}>{t("common.confirm")}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       <Modal
         visible={successVisible}
@@ -470,59 +395,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
       justifyContent: "center",
       padding: 24
-    },
-    modalCard: {
-      width: "100%",
-      borderRadius: 14,
-      backgroundColor: colors.surface,
-      padding: 20,
-      gap: 12
-    },
-    modalTitle: {
-      fontSize: fontSize.emphasis,
-      fontWeight: fontWeight.bold,
-      color: colors.text
-    },
-    modalBody: {
-      fontSize: fontSize.body,
-      color: colors.textSecondary,
-      lineHeight: 22
-    },
-    modalInput: {
-      minHeight: 48,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      backgroundColor: colors.inputBg,
-      paddingHorizontal: 12,
-      color: colors.text,
-      fontSize: fontSize.body
-    },
-    modalActions: {
-      flexDirection: "row",
-      gap: 10,
-      marginTop: 4
-    },
-    modalCancel: {
-      flex: 1,
-      minHeight: 48,
-      borderRadius: 12,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 1,
-      borderColor: colors.border
-    },
-    modalCancelText: {
-      color: colors.textSecondary,
-      fontWeight: fontWeight.semibold
-    },
-    modalConfirm: {
-      flex: 1,
-      minHeight: 48,
-      borderRadius: 12,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.brand
     },
     successCard: {
       width: "100%",

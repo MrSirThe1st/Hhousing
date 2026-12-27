@@ -17,6 +17,11 @@ Tenant app is mobile-only (`apps/mobile-tenant`, Mon Espace).
 - Payment history
 - Pending/overdue visibility
 - In-app Mobile Money pay is gated off until production-ready (`EXPO_PUBLIC_MOBILE_PAYMENTS_ENABLED`)
+- Payment summaries use recorded payment data. Success screens do not trust navigation amounts.
+
+**Maintenance:**
+- Create and track maintenance requests
+- Optional camera capture or system photo picker (up to 4 photos)
 
 **Services / Prestataires:**
 - View providers enabled for the tenant's building
@@ -30,15 +35,16 @@ Tenant app is mobile-only (`apps/mobile-tenant`, Mon Espace).
 - About / privacy / terms / support
 
 **Auth / Onboarding:**
-- Login, forgot password, invite accept
+- Login, forgot password, HTTPS invitation links, invite accept
 - Language + biometric onboarding
+- Pending-deletion login is limited to viewing and cancelling deletion during the 30-day grace period
 
 ## Explicitly Out of Scope (Do Not Re-Add for This Release)
 
-- **Maintenance** requests (create, photos, status tracking) — removed; no camera/mic/photo permissions
 - **Messaging** inbox with landlord/manager
 - **Documents** viewer/downloads in-app
 - **Push / in-app notification settings**
+- In-app Mobile Money checkout until production-ready
 
 ## Tenant Cannot
 
@@ -54,6 +60,7 @@ Tenant app is mobile-only (`apps/mobile-tenant`, Mon Espace).
 - Login
 - Forgot password
 - Accept invite
+- Invitation deep link (`/invite`)
 
 ### Home Dashboard
 - Rent due card (amount, due date, status)
@@ -73,6 +80,11 @@ Tenant app is mobile-only (`apps/mobile-tenant`, Mon Espace).
 - Provider list by category
 - Detail with trust badge
 - Call / WhatsApp actions
+
+### Maintenance
+- Request list and create form
+- Status tracking
+- Optional photos
 
 ### Profile / Menu
 - Personal details

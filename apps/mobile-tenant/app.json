@@ -15,13 +15,12 @@
       "bundleIdentifier": "com.hhousing.tenant",
       "buildNumber": "2",
       "associatedDomains": [
-        "applinks:harakaproperty.com",
         "applinks:www.harakaproperty.com"
       ]
     },
     "android": {
       "package": "com.hhousing.tenant",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -33,13 +32,13 @@
           "data": [
             {
               "scheme": "https",
-              "host": "harakaproperty.com",
-              "pathPrefix": "/invite"
+              "host": "www.harakaproperty.com",
+              "path": "/invite"
             },
             {
               "scheme": "https",
               "host": "www.harakaproperty.com",
-              "pathPrefix": "/invite"
+              "pathPrefix": "/invite/"
             }
           ],
           "category": [
@@ -47,6 +46,17 @@
             "DEFAULT"
           ]
         }
+      ],
+      "allowBackup": false,
+      "edgeToEdgeEnabled": true,
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -55,7 +65,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Mon Espace a besoin de vos photos pour illustrer une demande de maintenance.",
-          "cameraPermission": "Mon Espace a besoin de l'appareil photo pour photographier un problème."
+          "cameraPermission": "Mon Espace a besoin de l'appareil photo pour photographier un problème.",
+          "microphonePermission": false
         }
       ],
       "expo-secure-store",
@@ -64,7 +75,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow Mon Espace to use Face ID to unlock the app and sign in."
+          "faceIDPermission": "Mon Espace utilise Face ID pour déverrouiller votre session sur cet appareil."
         }
       ],
       [

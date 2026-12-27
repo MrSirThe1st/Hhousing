@@ -48,7 +48,7 @@
     "takePhoto": "Camera",
     "send": "Send",
     "required": "Add a title and a description.",
-    "photoDenied": "Photo access is needed to attach an image.",
+    "photoDenied": "Allow camera access to take a photo.",
     "uploadFailed": "The photo could not be sent. Try again.",
     "missing": "Request not found.",
     "assigned": "Handled by {{name}}",
@@ -63,13 +63,14 @@
       "in_progress": "In progress",
       "resolved": "Resolved",
       "cancelled": "Cancelled"
-    }
+    },
+    "photoFailed": "Unable to open the camera or photo picker. Try again."
   },
   "errors": {
     "networkTitle": "No connection",
     "networkBody": "The network is weak or offline. Check your connection, then try again.",
     "genericTitle": "Something went wrong",
-    "genericBody": "We couldn’t load this right now. Please try again.",
+    "genericBody": "Unable to complete this action. Please try again.",
     "sessionTitle": "Session expired",
     "sessionBody": "Sign in again to continue.",
     "notFoundTitle": "Not found",
@@ -77,14 +78,16 @@
     "goneTitle": "Unavailable",
     "goneBody": "This action is no longer available.",
     "notAuthenticated": "Not authenticated",
-    "apiInvalidResponse": "Invalid API response ({{status}}, {{contentType}}){{preview}}",
-    "apiUnexpectedResponse": "Unexpected server response ({{contentType}}){{preview}}",
-    "apiInvalidFrom": "Invalid API response ({{status}}, {{contentType}}) from {{url}}{{location}}",
     "networkUnreachable": "Unable to reach the server. Check your internet connection or try again shortly.",
     "phoneRequired": "Enter your phone number.",
     "phoneInvalid": "Enter a 9-digit Congolese number (e.g. 990 000 000).",
-    "withoutContentType": "no content-type",
-    "redirectPrefix": ", redirect: {{location}}"
+    "maintenanceTitle": "Maintenance in progress",
+    "maintenanceBody": "Mon Espace is temporarily unavailable. Try again in a few minutes.",
+    "timeoutTitle": "Request timed out",
+    "timeoutBody": "The server took too long to respond. Check your connection and try again.",
+    "timeoutWrite": "The response timed out. Check whether your request was completed before sending it again.",
+    "accessTitle": "Access unavailable",
+    "accessBody": "Your account does not have access. Contact your property manager."
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -133,7 +136,10 @@
     "changePasswordSuccess": "Your password has been changed successfully.",
     "changePasswordSuccessBiometric": "Biometric sign-in was turned off for security. You can enable it again in Settings.",
     "passwordMismatch": "Passwords do not match.",
-    "passwordMustDiffer": "New password must be different from the current one."
+    "passwordMustDiffer": "New password must be different from the current one.",
+    "signOutFailed": "Unable to clear this session. Please try again.",
+    "invalidCredentials": "Incorrect phone number or password.",
+    "passwordUpdatedSignIn": "Password changed. Sign in again with your new password."
   },
   "biometric": {
     "lockTitle": "Unlock to continue",
@@ -165,7 +171,7 @@
     "languageSubtitle": "You can change this later in Settings.",
     "continue": "Continue",
     "biometricTitle": "Unlock with {{method}}",
-    "biometricSubtitle": "Use {{method}} to unlock the app and sign in faster. You can change this later in Settings.",
+    "biometricSubtitle": "Use {{method}} to unlock your saved session on this device. You can change this later in Settings.",
     "biometricEnable": "Enable {{method}}",
     "biometricSkip": "Not now"
   },
@@ -255,20 +261,19 @@
     "failed": "Payment failed.",
     "success": {
       "title": "Payment successful",
-      "subtitle": "Your rent payment was recorded. You can download or share your invoice.",
+      "subtitle": "Your payment has been recorded.",
       "method": "Method",
       "phone": "Number",
       "date": "Date",
       "reference": "Reference",
-      "download": "Download invoice",
       "done": "Done",
-      "receiptTitle": "Payment invoice — Haraka",
+      "receiptTitle": "Payment summary — Mon Espace",
       "receiptAmount": "Amount: {{amount}}",
       "receiptMethod": "Method: {{provider}}",
       "receiptPhone": "Number: {{phone}}",
       "receiptDate": "Date: {{date}}",
       "receiptRef": "Reference: {{ref}}",
-      "receiptFooter": "Keep this invoice as proof of payment."
+      "receiptFooter": "Contact your property manager for an official receipt."
     },
     "failure": {
       "title": "Payment failed",
@@ -283,8 +288,7 @@
       "dueDate": "Due date",
       "paidDate": "Paid on",
       "invoiceNumber": "Invoice no.",
-      "download": "Download invoice",
-      "share": "Share",
+      "share": "Share payment summary",
       "receiptTitleLine": "Subject: {{title}}",
       "receiptInvoice": "Invoice: {{number}}"
     }
@@ -368,7 +372,7 @@
     "languageFr": "Français",
     "languageEn": "English",
     "biometric": "Biometric authentication",
-    "biometricHint": "Face ID / fingerprint to unlock and sign in",
+    "biometricHint": "Unlock my saved session with Face ID or fingerprint",
     "darkMode": "Dark mode",
     "themeDark": "Dark theme",
     "themeLight": "Light theme",

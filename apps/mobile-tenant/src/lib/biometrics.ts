@@ -10,21 +10,6 @@ import i18n from "@/i18n";
 const CREDENTIALS_KEY = "hhousing.biometric.credentials";
 const KEYCHAIN_SERVICE = "hhousing.monespace.secure-store";
 
-const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainService: KEYCHAIN_SERVICE,
-  keychainAccessible: SecureStore.WHEN_PASSCODE_SET_THIS_DEVICE_ONLY
-};
-
-const SECURE_STORE_FALLBACK_OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainService: KEYCHAIN_SERVICE,
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
-};
-
-export type StoredCredentials = {
-  phone: string;
-  password: string;
-};
-
 /** How we present biometrics in UI for this device. */
 export type BiometricModality = "face" | "fingerprint" | "biometric";
 
@@ -164,68 +149,7 @@ export function biometricFailureMessage(result: BiometricAuthResult): string | n
   }
 }
 
-export async function saveBiometricCredentials(credentials: StoredCredentials): Promise<void> {
-  const payload = JSON.stringify(credentials);
-  try {
-    await SecureStore.setItemAsync(CREDENTIALS_KEY, payload, SECURE_STORE_OPTIONS);
-  } catch {
-    // Device may have no passcode — fall back to unlock-gated keychain.
-    await SecureStore.setItemAsync(CREDENTIALS_KEY, payload, SECURE_STORE_FALLBACK_OPTIONS);
-  }
-}
-
-export async function getBiometricCredentials(): Promise<StoredCredentials | null> {
-  let raw: string | null = null;
-  try {
-    raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, SECURE_STORE_OPTIONS);
-  } catch {
-    raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, SECURE_STORE_FALLBACK_OPTIONS);
-  }
-
-  if (!raw) {
-    // Try the fallback accessibility level if the primary read returned null.
-    raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, SECURE_STORE_FALLBACK_OPTIONS);
-  }
-
-  if (!raw) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as Partial<StoredCredentials>;
-    if (typeof parsed.phone === "string" && typeof parsed.password === "string") {
-      return { phone: parsed.phone, password: parsed.password };
-    }
-  } catch {
-    // Corrupted payload — clear it.
-  }
-
-  await clearBiometricCredentials();
-  return null;
-}
-
-export async function hasBiometricCredentials(): Promise<boolean> {
-  const credentials = await getBiometricCredentials();
-  return credentials !== null;
-}
-
-export async function verifyStoredPassword(password: string): Promise<boolean> {
-  const credentials = await getBiometricCredentials();
-  if (!credentials) {
-    return false;
-  }
-  return credentials.password === password;
-}
-
+/** Delete the pre-upgrade phone/password pair without ever reading its contents. */
 export async function clearBiometricCredentials(): Promise<void> {
-  try {
-    await SecureStore.deleteItemAsync(CREDENTIALS_KEY, SECURE_STORE_OPTIONS);
-  } catch {
-    // ignore
-  }
-  try {
-    await SecureStore.deleteItemAsync(CREDENTIALS_KEY, SECURE_STORE_FALLBACK_OPTIONS);
-  } catch {
-    // ignore
-  }
+  await SecureStore.deleteItemAsync(CREDENTIALS_KEY, { keychainService: KEYCHAIN_SERVICE });
 }

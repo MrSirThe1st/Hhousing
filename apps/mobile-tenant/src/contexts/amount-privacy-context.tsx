@@ -7,6 +7,7 @@ import {
   useState
 } from "react";
 import type { PropsWithChildren } from "react";
+import { useAuth } from "./auth-context";
 import { usePreferences } from "@/contexts/preferences-context";
 
 type AmountPrivacyContextValue = {
@@ -21,6 +22,7 @@ type AmountPrivacyContextValue = {
 const AmountPrivacyContext = createContext<AmountPrivacyContextValue | null>(null);
 
 export function AmountPrivacyProvider({ children }: PropsWithChildren): React.ReactElement {
+  const tenantId = useAuth().session?.user.id;
   const { amountsSensitive } = usePreferences();
   const [sessionRevealed, setSessionRevealed] = useState(false);
 
@@ -31,7 +33,7 @@ export function AmountPrivacyProvider({ children }: PropsWithChildren): React.Re
       return;
     }
     setSessionRevealed(false);
-  }, [amountsSensitive]);
+  }, [amountsSensitive, tenantId]);
 
   const amountsRevealed = !amountsSensitive || sessionRevealed;
 

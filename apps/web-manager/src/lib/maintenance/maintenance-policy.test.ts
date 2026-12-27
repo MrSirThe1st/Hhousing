@@ -25,6 +25,12 @@ describe("classifyMaintenancePath", () => {
     );
     expect(classifyMaintenancePath("/maintenance")).toBe("allow");
     expect(classifyMaintenancePath("/api/mobile/auth/login")).toBe("allow");
+    expect(classifyMaintenancePath("/tenant/activate")).toBe("allow");
+    expect(classifyMaintenancePath("/.well-known/assetlinks.json")).toBe("allow");
+    expect(classifyMaintenancePath("/.well-known/apple-app-site-association")).toBe("allow");
+    expect(classifyMaintenancePath("/api/mobile/invitations/validate")).toBe("allow");
+    expect(classifyMaintenancePath("/api/mobile/invitations/accept")).toBe("allow");
+    expect(classifyMaintenancePath("/api/mobile/invitations/other")).toBe("api");
   });
 
   it("classifies operator APIs as api and dashboards as page", () => {

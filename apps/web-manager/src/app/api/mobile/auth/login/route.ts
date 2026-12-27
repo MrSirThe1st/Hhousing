@@ -40,6 +40,8 @@ export async function POST(request: Request): Promise<Response> {
       const access = await resolveActiveTenantSession({
         userId,
         request,
+        // Protected data endpoints recheck access with the default active-only policy.
+        allowPendingDeletion: true,
         preferredOrganizationId: organizationId
       });
       if (!access.success) {

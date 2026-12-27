@@ -77,10 +77,29 @@ describe("tenant-delete-account", () => {
     );
   });
 
+  it("refuses cancellation after the grace period even before finalization runs", async () => {
+    const pending = makeTenant({
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: new Date(Date.now() - ACCOUNT_DELETION_GRACE_DAYS * 86_400_000).toISOString()
+    });
+    const cancel = vi.fn();
+    const result = await cancelTenantAccountDeletion({
+      tenantRepository: {
+        getTenantByAuthUserIdAndOrganization: vi.fn().mockResolvedValue(pending),
+        cancelTenantAccountDeletion: cancel
+      } as unknown as TenantLeaseRepository,
+      authRepository: {} as AuthRepository,
+      userId: "auth-1",
+      organizationId: "org-1"
+    });
+    expect(result.status).toBe(410);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
   it("cancels pending deletion and restores membership", async () => {
     const pending = makeTenant({
       accountStatus: "pending_deletion",
-      deletionRequestedAtIso: "2026-08-03T00:00:00.000Z"
+      deletionRequestedAtIso: new Date().toISOString()
     });
     const active = makeTenant();
 

@@ -10,13 +10,8 @@ import {
   biometricFailureMessage,
   biometricMethodLabel,
   getBiometricAvailability,
-  saveBiometricCredentials,
   type BiometricModality
 } from "@/lib/biometrics";
-import {
-  clearPendingBiometricCredentials,
-  takePendingBiometricCredentials
-} from "@/lib/pending-biometric-credentials";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -45,7 +40,6 @@ export default function OnboardingBiometricScreen(): React.ReactElement {
 
       if (!availability.hardware) {
         settledRef.current = true;
-        clearPendingBiometricCredentials();
         await markBiometricPromptShown();
         return;
       }
@@ -69,7 +63,6 @@ export default function OnboardingBiometricScreen(): React.ReactElement {
     if (!enabled) {
       settledRef.current = true;
       setCompleting(true);
-      clearPendingBiometricCredentials();
       await markBiometricPromptShown();
       return;
     }
@@ -94,10 +87,6 @@ export default function OnboardingBiometricScreen(): React.ReactElement {
 
       settledRef.current = true;
       setCompleting(true);
-      const credentials = takePendingBiometricCredentials();
-      if (credentials) {
-        await saveBiometricCredentials(credentials);
-      }
       await setBiometricEnabled(true);
       await markBiometricPromptShown();
     } catch {

@@ -322,22 +322,9 @@ export default function PaymentsScreen(): React.ReactElement {
         stopPolling();
         setIsPayModalVisible(false);
         setPayStep("form");
-        const providerLabel =
-          MOBILE_MONEY_PROVIDERS.find((item) => item.code === result.data.provider)?.label
-          ?? result.data.provider;
-        const paidAmount = result.data.totalAmount || pendingPayAmountRef.current.amount;
-        const paidCurrency = result.data.currencyCode || pendingPayAmountRef.current.currencyCode;
         router.push({
           pathname: "/(tabs)/payment-success",
-          params: {
-            amount: String(paidAmount),
-            currencyCode: paidCurrency,
-            provider: providerLabel,
-            providerCode: result.data.provider,
-            phone: phoneNumber.trim(),
-            transactionId: result.data.transactionId,
-            paidAt: result.data.completedAtIso ?? new Date().toISOString()
-          }
+          params: { transactionId }
         });
         await load();
         return;
@@ -352,7 +339,7 @@ export default function PaymentsScreen(): React.ReactElement {
     pollTimerRef.current = setInterval(() => {
       void checkOnce();
     }, 3000);
-  }, [goToFailure, load, phoneNumber, router, stopPolling, t]);
+  }, [goToFailure, load, router, stopPolling, t]);
 
   const openPayModal = useCallback(async (): Promise<void> => {
     setPayError(null);

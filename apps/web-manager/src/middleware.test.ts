@@ -132,6 +132,14 @@ describe("middleware", () => {
     expect(response.headers.get("location")).toBe("http://localhost/owner-portal/dashboard");
   });
 
+  it("keeps a tenant activation link open even with a signed-in manager", async () => {
+    getUserMock.mockResolvedValue({ data: { user: { id: "usr_manager" } } });
+    const request = new NextRequest("http://localhost/invite?token=tenant-invitation");
+    const response = await middleware(request);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("sends users with two authorized workspaces to the picker", async () => {
     getUserMock.mockResolvedValue({ data: { user: { id: "usr_dual" } } });
     mockWorkspaces({
@@ -218,6 +226,16 @@ describe("middleware maintenance bearer bypass", () => {
         })
       };
     });
+  });
+
+  it("retains only the two token-gated invitation handlers during maintenance", async () => {
+    const base = "http://localhost/api/mobile/invitations/";
+    const validate = await middleware(new NextRequest(base + "validate?token=test"));
+    const accept = await middleware(new NextRequest(base + "accept", { method: "POST" }));
+    expect(validate.headers.get("x-middleware-next")).toBe("1");
+    expect(accept.headers.get("x-middleware-next")).toBe("1");
+    expect((await middleware(new NextRequest(base + "other"))).status).toBe(503);
+    expect((await middleware(new NextRequest("http://localhost/api/mobile/profile"))).status).toBe(503);
   });
 
   it("keeps an ordinary mobile bearer user behind maintenance", async () => {

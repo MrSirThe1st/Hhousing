@@ -178,6 +178,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
+  // The tenant activation token is independent of any manager signed in on this device.
+  if (pathname === "/invite" && request.nextUrl.searchParams.get("token")?.trim()) {
+    return response;
+  }
+
   if (
     user !== null &&
     readDesktopAuthState(request) &&

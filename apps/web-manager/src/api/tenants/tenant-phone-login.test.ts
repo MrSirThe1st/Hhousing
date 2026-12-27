@@ -9,7 +9,8 @@ describe("loginTenantWithPhonePassword", () => {
         findTenantByEmail: vi.fn()
       } as never,
       supabaseUrl: "https://example.supabase.co",
-      supabaseAnonKey: "anon"
+      supabaseAnonKey: "anon",
+      assertTenantAccess: vi.fn()
     });
 
     expect(result.status).toBe(400);
@@ -25,7 +26,8 @@ describe("loginTenantWithPhonePassword", () => {
           findTenantByEmail: vi.fn()
         } as never,
         supabaseUrl: "https://example.supabase.co",
-        supabaseAnonKey: "anon"
+        supabaseAnonKey: "anon",
+        assertTenantAccess: vi.fn().mockResolvedValue({ success: true })
       }
     );
 
@@ -33,10 +35,40 @@ describe("loginTenantWithPhonePassword", () => {
     expect(result.body.success).toBe(false);
   });
 
+  it("rejects a valid Supabase session belonging to another identity", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      user: { id: "wrong-user" },
+      access_token: "access",
+      refresh_token: "refresh"
+    })));
+    try {
+      const assertTenantAccess = vi.fn();
+      const result = await loginTenantWithPhonePassword(
+        { phone: "0990000000", password: "password1" },
+        {
+          tenantRepository: {
+            findTenantByNormalizedPhone: vi.fn().mockResolvedValue({
+              authUserId: "expected-user",
+              email: "tenant@example.com"
+            })
+          } as never,
+          supabaseUrl: "https://example.supabase.co",
+          supabaseAnonKey: "anon",
+          assertTenantAccess
+        }
+      );
+      expect(result.status).toBe(401);
+      expect(assertTenantAccess).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("returns session tokens for a valid phone + password", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          user: { id: "user-1" },
           access_token: "access",
           refresh_token: "refresh",
           expires_in: 3600
@@ -59,7 +91,8 @@ describe("loginTenantWithPhonePassword", () => {
           findTenantByEmail: vi.fn()
         } as never,
         supabaseUrl: "https://example.supabase.co",
-        supabaseAnonKey: "anon"
+        supabaseAnonKey: "anon",
+        assertTenantAccess: vi.fn().mockResolvedValue({ success: true })
       }
     );
 
@@ -71,6 +104,7 @@ describe("loginTenantWithPhonePassword", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          user: { id: "user-1" },
           access_token: "access",
           refresh_token: "refresh",
           expires_in: 3600
@@ -122,6 +156,7 @@ describe("loginTenantWithPhonePassword", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          user: { id: "user-1" },
           access_token: "access",
           refresh_token: "refresh",
           expires_in: 3600

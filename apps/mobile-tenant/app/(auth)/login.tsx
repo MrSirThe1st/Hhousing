@@ -1,38 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Stack, useRouter } from "expo-router";
 import {
   Image,
   Linking,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   View
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
-import { BiometricGlyph } from "@/components/biometric-glyph";
 import { FullScreenLoadingOverlay } from "@/components/universal-loading-state";
 import { useAuth } from "@/contexts/auth-context";
-import { usePreferences } from "@/contexts/preferences-context";
 import { postWithoutAuth } from "@/lib/api-client";
-import {
-  authenticateWithBiometrics,
-  biometricFailureMessage,
-  biometricMethodLabel,
-  getBiometricAvailability,
-  getBiometricCredentials,
-  saveBiometricCredentials,
-  type BiometricModality,
-  type StoredCredentials
-} from "@/lib/biometrics";
-import { setPendingBiometricCredentials } from "@/lib/pending-biometric-credentials";
 import { env } from "@/lib/env";
 import {
   extractDrcNationalNumber,
   formatDrcNationalDisplay,
-  nationalFromStoredPhone,
   toDrcE164,
   validateDrcPhoneInput
 } from "@/lib/phone-input";
@@ -51,57 +37,15 @@ export default function LoginScreen(): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
   const { signInWithSession } = useAuth();
-  const { biometricEnabled } = usePreferences();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [phoneNational, setPhoneNational] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isBiometricReady, setIsBiometricReady] = useState(false);
-  const [modality, setModality] = useState<BiometricModality>("biometric");
   const [error, setError] = useState<string | null>(null);
 
   const canSubmitPasswordLogin = phoneNational.length > 0 && password.length > 0;
-  const biometricMethod = biometricMethodLabel(modality);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function bootstrap(): Promise<void> {
-      if (!biometricEnabled) {
-        if (mounted) {
-          setIsBiometricReady(false);
-        }
-        return;
-      }
-
-      const [credentials, availability] = await Promise.all([
-        getBiometricCredentials(),
-        getBiometricAvailability()
-      ]);
-      if (!mounted) {
-        return;
-      }
-
-      setModality(availability.modality);
-
-      if (credentials && availability.available) {
-        const national = nationalFromStoredPhone(credentials.phone);
-        if (national) {
-          setPhoneNational(national);
-        }
-        setIsBiometricReady(true);
-      } else {
-        setIsBiometricReady(false);
-      }
-    }
-
-    void bootstrap();
-    return () => {
-      mounted = false;
-    };
-  }, [biometricEnabled]);
 
   function handleOpenMarketplace(): void {
     const url = `${env.apiBaseUrl}/marketplace`;
@@ -112,35 +56,6 @@ export default function LoginScreen(): React.ReactElement {
 
   function handlePhoneChange(nextValue: string): void {
     setPhoneNational(extractDrcNationalNumber(nextValue));
-  }
-
-  async function completeLogin(credentials: StoredCredentials): Promise<void> {
-    const result = await postWithoutAuth<PhonePasswordLoginOutput>("/api/mobile/auth/login", {
-      phone: credentials.phone,
-      password: credentials.password
-    });
-
-    if (!result.success) {
-      setError(result.error);
-      setIsSubmitting(false);
-      return;
-    }
-
-    const signInError = await signInWithSession(result.data.accessToken, result.data.refreshToken);
-    if (signInError) {
-      setError(t("auth.signInFailed"));
-      setIsSubmitting(false);
-      return;
-    }
-
-    // Keep credentials in memory for post-login Face ID setup (no second password prompt).
-    setPendingBiometricCredentials(credentials);
-
-    if (biometricEnabled) {
-      await saveBiometricCredentials(credentials);
-    }
-
-    // Keep the blocking overlay up until navigation replaces this screen.
   }
 
   async function handleLogin(): Promise<void> {
@@ -161,36 +76,25 @@ export default function LoginScreen(): React.ReactElement {
 
     setIsSubmitting(true);
     setError(null);
-
-    await completeLogin({
-      phone: toDrcE164(phoneNational),
-      password
-    });
-  }
-
-  async function handleBiometricLogin(): Promise<void> {
-    setIsSubmitting(true);
-    setError(null);
-
-    const result = await authenticateWithBiometrics(t("biometric.signInPrompt"));
-    if (!result.success) {
-      const message = biometricFailureMessage(result);
-      if (message) {
-        setError(message);
+    try {
+      const result = await postWithoutAuth<PhonePasswordLoginOutput>("/api/mobile/auth/login", {
+        phone: toDrcE164(phoneNational),
+        password
+      });
+      if (!result.success) {
+        setError(result.error);
+      } else {
+        const signInError = await signInWithSession(result.data.accessToken, result.data.refreshToken);
+        if (!signInError) {
+          setPassword("");
+          return;
+        }
+        setError(t("auth.signInFailed"));
       }
-      setIsSubmitting(false);
-      return;
+    } catch {
+      setError(t("auth.signInFailed"));
     }
-
-    const credentials = await getBiometricCredentials();
-    if (!credentials) {
-      setError(t("biometric.credentialsMissing"));
-      setIsBiometricReady(false);
-      setIsSubmitting(false);
-      return;
-    }
-
-    await completeLogin(credentials);
+    setIsSubmitting(false);
   }
 
   return (
@@ -276,21 +180,6 @@ export default function LoginScreen(): React.ReactElement {
               >
                 <Text style={styles.buttonText}>{t("auth.signIn")}</Text>
               </Pressable>
-
-              {isBiometricReady ? (
-                <Pressable
-                  style={[styles.biometricButton, isSubmitting ? styles.buttonDisabled : null]}
-                  onPress={() => {
-                    void handleBiometricLogin();
-                  }}
-                  disabled={isSubmitting}
-                >
-                  <BiometricGlyph modality={modality} size={20} color={colors.brand} />
-                  <Text style={styles.biometricButtonText}>
-                    {t("auth.signInBiometric", { method: biometricMethod })}
-                  </Text>
-                </Pressable>
-              ) : null}
             </View>
           </View>
 
@@ -416,22 +305,6 @@ function createStyles(colors: ThemeColors) {
     },
     buttonText: {
       color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: fontWeight.semibold
-    },
-    biometricButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      borderRadius: 10,
-      minHeight: 48,
-      borderWidth: 1,
-      borderColor: colors.brand,
-      backgroundColor: colors.surfaceMuted
-    },
-    biometricButtonText: {
-      color: colors.brand,
       fontSize: fontSize.body,
       fontWeight: fontWeight.semibold
     },

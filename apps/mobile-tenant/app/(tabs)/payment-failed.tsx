@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   MobileMoneyLogo,
   type MobileMoneyProviderCode
 } from "@/components/mobile-money-logos";
+import { env } from "@/lib/env";
 import { formatAmount } from "@/i18n/format";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -30,6 +31,8 @@ export default function PaymentFailedScreen(): React.ReactElement {
     phone?: string;
     error?: string;
   }>();
+
+  if (!env.mobilePaymentsEnabled) return <Redirect href="/(tabs)/payments" />;
 
   const amount = Number(params.amount ?? 0);
   const currencyCode = params.currencyCode ?? "CDF";

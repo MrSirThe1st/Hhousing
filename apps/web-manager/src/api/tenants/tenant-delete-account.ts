@@ -4,8 +4,9 @@ import type { AuthRepository, TenantLeaseRepository } from "@hhousing/data-acces
 import { normalizeTenantPhoneNumber } from "@hhousing/data-access";
 import type { Tenant } from "@hhousing/domain";
 import { isDeliverableTenantEmail } from "./tenant-password-reset";
+import { ACCOUNT_DELETION_GRACE_DAYS, withinDeletionGracePeriod } from "../../lib/auth/tenant-deletion-grace";
 
-export const ACCOUNT_DELETION_GRACE_DAYS = 30;
+export { ACCOUNT_DELETION_GRACE_DAYS };
 export const ACCOUNT_DELETION_REMINDER_DAYS_BEFORE = 3;
 export const ANONYMIZED_TENANT_FULL_NAME = "Deleted user";
 
@@ -206,6 +207,13 @@ export async function cancelTenantAccountDeletion(
     return {
       status: 410,
       body: { success: false, code: "GONE", error: "Account has already been deleted" }
+    };
+  }
+
+  if (!withinDeletionGracePeriod(tenant)) {
+    return {
+      status: 410,
+      body: { success: false, code: "GONE", error: "Le délai d’annulation de la suppression est expiré." }
     };
   }
 

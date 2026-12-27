@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { ScreenLoader } from "@/components/universal-loading-state";
 import { getWithoutAuth } from "@/lib/api-client";
+import { useAuth } from "@/contexts/auth-context";
+import { activationUrl, invitationToken } from "@/lib/invitation";
 import { env } from "@/lib/env";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -17,7 +19,10 @@ type InvitationValidateData = {
 export default function AcceptInviteScreen(): React.ReactElement {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ token?: string }>();
-  const token = typeof params.token === "string" ? params.token : "";
+  const token = invitationToken(params.token);
+  const router = useRouter();
+  const { session } = useAuth();
+  const [retry, setRetry] = useState(0);
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,6 +30,10 @@ export default function AcceptInviteScreen(): React.ReactElement {
   const [tenantFullName, setTenantFullName] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+    setTenantFullName(null);
     async function loadInvitation(): Promise<void> {
       if (!token) {
         setError(t("auth.invalidLink"));
@@ -36,6 +45,7 @@ export default function AcceptInviteScreen(): React.ReactElement {
         `/api/mobile/invitations/validate?token=${encodeURIComponent(token)}`
       );
 
+      if (cancelled) return;
       if (!result.success) {
         setError(result.error);
         setIsLoading(false);
@@ -47,11 +57,12 @@ export default function AcceptInviteScreen(): React.ReactElement {
     }
 
     void loadInvitation();
-  }, [t, token]);
+    return () => { cancelled = true; };
+  }, [t, token, retry]);
 
   function openWebActivation(): void {
-    const url = `${env.apiBaseUrl}/invite?token=${encodeURIComponent(token)}`;
-    void Linking.openURL(url);
+    if (!token) return;
+    void Linking.openURL(activationUrl(env.apiBaseUrl, token)).catch(() => setError(t("common.error")));
   }
 
   return (
@@ -64,8 +75,13 @@ export default function AcceptInviteScreen(): React.ReactElement {
           <View style={styles.content}>
             {error ? (
               <View style={styles.card}>
-                <Text style={styles.title}>{t("auth.invalidLinkTitle")}</Text>
+                <Text style={styles.title}>{t("common.error")}</Text>
                 <Text style={styles.body}>{error}</Text>
+                {token ? (
+                  <Pressable style={styles.button} onPress={() => setRetry((value) => value + 1)}>
+                    <Text style={styles.buttonText}>{t("common.retry")}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               <View style={styles.card}>
@@ -80,6 +96,10 @@ export default function AcceptInviteScreen(): React.ReactElement {
                 </Pressable>
               </View>
             )}
+            <Pressable accessibilityRole="button" style={styles.button}
+              onPress={() => router.replace(session ? "/(tabs)" : "/(auth)/login")}>
+              <Text style={styles.buttonText}>{t(session ? "tabs.home" : "auth.backToLogin")}</Text>
+            </Pressable>
           </View>
         )}
       </View>

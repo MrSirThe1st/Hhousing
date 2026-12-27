@@ -48,7 +48,7 @@
     "takePhoto": "Appareil",
     "send": "Envoyer",
     "required": "Indiquez un titre et une description.",
-    "photoDenied": "L'accès aux photos est nécessaire pour joindre une image.",
+    "photoDenied": "Autorisez l’accès à l’appareil photo pour prendre une photo.",
     "uploadFailed": "Impossible d'envoyer la photo. Réessayez.",
     "missing": "Demande introuvable.",
     "assigned": "Pris en charge par {{name}}",
@@ -63,13 +63,14 @@
       "in_progress": "En cours",
       "resolved": "Résolue",
       "cancelled": "Annulée"
-    }
+    },
+    "photoFailed": "Impossible d’ouvrir l’appareil photo ou le sélecteur de photos. Réessayez."
   },
   "errors": {
     "networkTitle": "Pas de connexion",
     "networkBody": "Le réseau est faible ou coupé. Vérifiez votre connexion, puis réessayez.",
     "genericTitle": "Une erreur est survenue",
-    "genericBody": "Impossible de charger pour le moment. Réessayez.",
+    "genericBody": "Impossible de terminer cette action. Veuillez réessayer.",
     "sessionTitle": "Session expirée",
     "sessionBody": "Reconnectez-vous pour continuer.",
     "notFoundTitle": "Introuvable",
@@ -77,14 +78,16 @@
     "goneTitle": "Indisponible",
     "goneBody": "Cette action n’est plus disponible.",
     "notAuthenticated": "Non authentifié",
-    "apiInvalidResponse": "Réponse API invalide ({{status}}, {{contentType}}){{preview}}",
-    "apiUnexpectedResponse": "Réponse serveur inattendue ({{contentType}}){{preview}}",
-    "apiInvalidFrom": "Réponse API invalide ({{status}}, {{contentType}}) depuis {{url}}{{location}}",
     "networkUnreachable": "Impossible de joindre le serveur. Vérifiez la connexion internet ou réessayez dans quelques instants.",
     "phoneRequired": "Entrez votre numéro de téléphone.",
     "phoneInvalid": "Entrez un numéro congolais à 9 chiffres (ex. 990 000 000).",
-    "withoutContentType": "sans content-type",
-    "redirectPrefix": ", redirection: {{location}}"
+    "maintenanceTitle": "Maintenance en cours",
+    "maintenanceBody": "Mon Espace est temporairement indisponible. Réessayez dans quelques minutes.",
+    "timeoutTitle": "Délai de réponse dépassé",
+    "timeoutBody": "Le serveur tarde à répondre. Vérifiez votre connexion et réessayez.",
+    "timeoutWrite": "La réponse tarde à arriver. Vérifiez si votre demande a été prise en compte avant de la renvoyer.",
+    "accessTitle": "Accès indisponible",
+    "accessBody": "Votre compte ne permet pas cet accès. Contactez votre gestionnaire."
   },
   "auth": {
     "loginTitle": "Connexion",
@@ -133,7 +136,10 @@
     "changePasswordSuccess": "Votre mot de passe a été modifié avec succès.",
     "changePasswordSuccessBiometric": "La connexion biométrique a été désactivée pour des raisons de sécurité. Vous pouvez la réactiver dans les Paramètres.",
     "passwordMismatch": "Les mots de passe ne correspondent pas.",
-    "passwordMustDiffer": "Le nouveau mot de passe doit être différent de l'actuel."
+    "passwordMustDiffer": "Le nouveau mot de passe doit être différent de l'actuel.",
+    "signOutFailed": "Impossible d’effacer la session. Veuillez réessayer.",
+    "invalidCredentials": "Numéro ou mot de passe incorrect.",
+    "passwordUpdatedSignIn": "Mot de passe modifié. Reconnectez-vous avec votre nouveau mot de passe."
   },
   "biometric": {
     "lockTitle": "Déverrouillez pour continuer",
@@ -165,7 +171,7 @@
     "languageSubtitle": "Vous pourrez la modifier plus tard dans les Paramètres.",
     "continue": "Continuer",
     "biometricTitle": "Déverrouillage avec {{method}}",
-    "biometricSubtitle": "Utilisez {{method}} pour déverrouiller l'application et vous connecter plus rapidement. Vous pourrez modifier cela plus tard dans les Paramètres.",
+    "biometricSubtitle": "Utilisez {{method}} pour déverrouiller votre session sur cet appareil. Vous pourrez modifier ce choix dans les paramètres.",
     "biometricEnable": "Activer {{method}}",
     "biometricSkip": "Pas maintenant"
   },
@@ -255,20 +261,19 @@
     "failed": "Le paiement a échoué.",
     "success": {
       "title": "Paiement réussi",
-      "subtitle": "Votre loyer a bien été enregistré. Vous pouvez télécharger ou partager votre facture.",
+      "subtitle": "Votre paiement a été enregistré.",
       "method": "Méthode",
       "phone": "Numéro",
       "date": "Date",
       "reference": "Référence",
-      "download": "Télécharger la facture",
       "done": "Terminer",
-      "receiptTitle": "Facture de paiement — Haraka",
+      "receiptTitle": "Récapitulatif de paiement — Mon Espace",
       "receiptAmount": "Montant : {{amount}}",
       "receiptMethod": "Méthode : {{provider}}",
       "receiptPhone": "Numéro : {{phone}}",
       "receiptDate": "Date : {{date}}",
       "receiptRef": "Référence : {{ref}}",
-      "receiptFooter": "Conservez cette facture comme preuve de paiement."
+      "receiptFooter": "Pour obtenir un reçu officiel, contactez votre gestionnaire."
     },
     "failure": {
       "title": "Paiement échoué",
@@ -283,8 +288,7 @@
       "dueDate": "Échéance",
       "paidDate": "Payé le",
       "invoiceNumber": "N° facture",
-      "download": "Télécharger la facture",
-      "share": "Partager",
+      "share": "Partager le récapitulatif",
       "receiptTitleLine": "Objet : {{title}}",
       "receiptInvoice": "Facture : {{number}}"
     }
@@ -346,7 +350,7 @@
     "freqQuarterly": "Tous les 3 mois",
     "freqYearly": "Chaque année",
     "aboutTagline": "Votre espace locataire Haraka Property",
-    "aboutDescription": "Haraka Property aide locataires et bailleurs à gérer baux, loyers et communication au même endroit.",
+    "aboutDescription": "Haraka Property aide les locataires et les bailleurs à gérer les contrats de bail, les loyers et les échanges au même endroit.",
     "madeInDrc": "Fait en RDC 🇨🇩",
     "visitWebsite": "Visiter harakaproperty.com",
     "version": "Version {{version}}",
@@ -368,7 +372,7 @@
     "languageFr": "Français",
     "languageEn": "English",
     "biometric": "Authentification biométrique",
-    "biometricHint": "Face ID / empreinte pour déverrouiller et se connecter",
+    "biometricHint": "Déverrouiller ma session avec Face ID ou mon empreinte",
     "darkMode": "Mode sombre",
     "themeDark": "Thème sombre",
     "themeLight": "Thème clair",
@@ -390,7 +394,7 @@
     "confirmAction": "Supprimer",
     "infoTitle": "Comment fonctionne la suppression",
     "infoAccess": "Vous perdez l'accès à l'application locataire après le délai de grâce de 30 jours.",
-    "infoLandlord": "Les baux, factures et paiements restent chez votre bailleur et peuvent être anonymisés.",
+    "infoLandlord": "Les contrats de bail, factures et paiements restent chez votre bailleur et peuvent être anonymisés.",
     "infoGrace": "Vous avez 30 jours pour changer d'avis avant que la suppression soit définitive.",
     "infoRecover": "Pour annuler, reconnectez-vous pendant le délai de grâce et appuyez sur Annuler la suppression sur cet écran. Se reconnecter ne suffit pas.",
     "infoGotIt": "Compris",

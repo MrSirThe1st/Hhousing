@@ -117,7 +117,12 @@ describe("selectActiveTenantMembership", () => {
     });
 
     expect(selectActiveTenantMembership([inactive], tenant)).toBeNull();
-    expect(selectActiveTenantMembership([inactive], tenant, true)?.id).toBe("mem-ten");
+    expect(selectActiveTenantMembership([inactive], tenant, true)).toBeNull();
+    expect(selectActiveTenantMembership([inactive], {
+      ...tenant,
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: new Date().toISOString()
+    }, true)?.id).toBe("mem-ten");
   });
 
   it("does not fall back to a different tenant organization", () => {
@@ -139,6 +144,31 @@ describe("selectActiveTenantMembership", () => {
 
 describe("resolveActiveTenantSession", () => {
   const request = new Request("https://www.harakaproperty.com/api/mobile/lease");
+
+  it("limits a pending account to recovery during the grace period", async () => {
+    const pending: Tenant = {
+      ...tenant,
+      accountStatus: "pending_deletion",
+      deletionRequestedAtIso: new Date().toISOString()
+    };
+    const input = {
+      request,
+      userId: "user-1",
+      deps: deps({
+        listMembershipsByUserId: async () => [membership({
+          id: "mem-ten", organizationId: "org-tenant", role: "tenant", status: "inactive"
+        })],
+        getTenantByAuthUserIdAndOrganization: async () => pending
+      })
+    };
+    expect((await resolveActiveTenantSession(input)).success).toBe(false);
+    const recovery = { ...input, allowPendingDeletion: true };
+    expect((await resolveActiveTenantSession(recovery)).success).toBe(true);
+    pending.deletionRequestedAtIso = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    expect((await resolveActiveTenantSession(recovery)).success).toBe(false);
+    pending.accountStatus = "active";
+    expect((await resolveActiveTenantSession(recovery)).success).toBe(false);
+  });
 
   it("keeps tenant access when a newer operator membership exists", async () => {
     const result = await resolveActiveTenantSession({

@@ -1,13 +1,17 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
+import { AppState } from "react-native";
+import * as SplashScreen from "expo-splash-screen";
+import { useTranslation } from "react-i18next";
 import type { Session } from "@supabase/supabase-js";
-import { clearPendingBiometricCredentials } from "@/lib/pending-biometric-credentials";
-import { supabase } from "@/lib/supabase";
+import { ErrorState } from "@/components/error-state";
+import { clearBiometricCredentials } from "@/lib/biometrics";
+import { clearLocalSession, supabase } from "@/lib/supabase";
+import { usePreferences } from "./preferences-context";
 
 type AuthContextValue = {
   session: Session | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<string | null>;
   signInWithSession: (accessToken: string, refreshToken: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 };
@@ -15,106 +19,114 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren): React.ReactElement {
+  const { t } = useTranslation();
+  const { resetTenantPreferences } = usePreferences();
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
+  const signingOut = useRef(false);
+
+  const signOut = useCallback(async (): Promise<void> => {
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setIsLoading(true);
+    setSession(null);
+    try {
+      // Supabase may return early without clearing storage when offline.
+      // Remote revocation is best effort, local cleanup is mandatory.
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        // Continue with explicit local cleanup below.
+      }
+      await clearLocalSession();
+      await clearBiometricCredentials();
+      await resetTenantPreferences();
+      setCleanupFailed(false);
+    } catch {
+      setCleanupFailed(true);
+      // The navigator normally hides this, but cannot mount during a storage failure.
+      void SplashScreen.hideAsync();
+    } finally {
+      signingOut.current = false;
+      setIsLoading(false);
+    }
+  }, [resetTenantPreferences]);
 
   useEffect(() => {
     let mounted = true;
-
     async function bootstrap(): Promise<void> {
       try {
-        const {
-          data: { session: currentSession },
-          error
-        } = await supabase.auth.getSession();
-
+        await clearBiometricCredentials();
+        const { data, error } = await supabase.auth.getSession();
+        if (!mounted) return;
         if (error) {
-          console.warn("Auth session bootstrap error, clearing storage:", error.message);
-          try {
-            await supabase.auth.signOut();
-          } catch (signOutErr) {
-            console.error("Failed to sign out on bootstrap error:", signOutErr);
-          }
+          await signOut();
+          return;
         }
-
-        if (mounted) {
-          setSession(error ? null : currentSession);
-        }
-      } catch (err) {
-        console.error("Error bootstrapping auth session:", err);
-      } finally {
-        if (mounted) {
-          setIsLoading(false);
-        }
+        setSession(data.session);
+        setIsLoading(false);
+      } catch {
+        if (mounted) await signOut();
       }
     }
-
     void bootstrap();
 
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((event, updatedSession) => {
-      if (!mounted) {
-        return;
-      }
-      // Ignore transient nulls during token refresh — they caused login↔home blinks.
-      if (!updatedSession && event === "TOKEN_REFRESHED") {
-        return;
-      }
-      setSession(updatedSession);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted || signingOut.current || event === "INITIAL_SESSION") return;
+      if (event === "TOKEN_REFRESHED" && !nextSession) return;
+      setSession(nextSession);
     });
 
+    function updateRefresh(state: string): void {
+      if (state === "active") {
+        void supabase.auth.startAutoRefresh();
+      } else {
+        void supabase.auth.stopAutoRefresh();
+      }
+    }
+    updateRefresh(AppState.currentState);
+    const subscription = AppState.addEventListener("change", updateRefresh);
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      subscription.remove();
+      listener.subscription.unsubscribe();
+      void supabase.auth.stopAutoRefresh();
     };
-  }, []);
+  }, [signOut]);
+
+  const signInWithSession = useCallback(async (accessToken: string, refreshToken: string) => {
+    if (signingOut.current || cleanupFailed) return t("auth.signInFailed");
+    try {
+      // A password change renews the same account's session.
+      if (!session) await resetTenantPreferences();
+      const { data, error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      });
+      if (error || !data.session) return t("auth.signInFailed");
+      return null;
+    } catch {
+      return t("auth.signInFailed");
+    }
+  }, [cleanupFailed, resetTenantPreferences, session, t]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({
-      session,
-      isLoading,
-      signIn: async (email: string, password: string): Promise<string | null> => {
-        const result = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password
-        });
-
-        if (result.error) {
-          return result.error.message;
-        }
-
-        return null;
-      },
-      signInWithSession: async (accessToken: string, refreshToken: string): Promise<string | null> => {
-        const result = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken
-        });
-
-        if (result.error) {
-          return result.error.message;
-        }
-
-        return null;
-      },
-      signOut: async (): Promise<void> => {
-        clearPendingBiometricCredentials();
-        await supabase.auth.signOut();
-      }
-    }),
-    [isLoading, session]
+    () => ({ session, isLoading, signInWithSession, signOut }),
+    [session, isLoading, signInWithSession, signOut]
   );
+
+  if (cleanupFailed) {
+    return <ErrorState error={t("auth.signOutFailed")} onRetry={() => { void signOut(); }} />;
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
-
   if (!context) {
     throw new Error("useAuth must be used within AuthProvider");
   }
-
   return context;
 }

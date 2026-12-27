@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
-import { Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
+  MOBILE_MONEY_PROVIDERS,
   MobileMoneyLogo,
   type MobileMoneyProviderCode
 } from "@/components/mobile-money-logos";
+import { getWithAuth } from "@/lib/api-client";
+import { env } from "@/lib/env";
+import { ScreenLoader } from "@/components/universal-loading-state";
 import { formatAmount, formatLocaleDateTime } from "@/i18n/format";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -16,31 +20,49 @@ function isProviderCode(value: string | undefined): value is MobileMoneyProvider
   return value === "AIRTEL_COD" || value === "ORANGE_COD" || value === "VODACOM_MPESA_COD";
 }
 
+type Transaction = {
+  transactionId: string;
+  status: string;
+  totalAmount: number;
+  currencyCode: string;
+  provider: string;
+  completedAtIso: string | null;
+};
+
 export default function PaymentSuccessScreen(): React.ReactElement {
+  const { transactionId } = useLocalSearchParams<{ transactionId?: string }>();
+  if (!env.mobilePaymentsEnabled || typeof transactionId !== "string" || !/^[a-zA-Z0-9_-]+$/.test(transactionId)) {
+    return <Redirect href="/(tabs)/payments" />;
+  }
+  return <VerifiedPayment key={transactionId} transactionId={transactionId} />;
+}
+
+function VerifiedPayment({ transactionId }: { transactionId: string }): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [sharing, setSharing] = useState(false);
+  const [payment, setPayment] = useState<Transaction | null>();
 
-  const params = useLocalSearchParams<{
-    amount?: string;
-    currencyCode?: string;
-    provider?: string;
-    providerCode?: string;
-    phone?: string;
-    transactionId?: string;
-    paidAt?: string;
-  }>();
+  useEffect(() => {
+    let current = true;
+    void getWithAuth<Transaction>(`/api/mobile/payments/pay-balance/${transactionId}/status`).then((result) => {
+      if (!current) return;
+      const record = result.success ? result.data : null;
+      setPayment(record?.transactionId === transactionId && record.status === "completed"
+        && Number.isFinite(record.totalAmount) && record.totalAmount > 0 && record.currencyCode
+        ? record : null);
+    });
+    return () => { current = false; };
+  }, [transactionId]);
 
-  const amount = Number(params.amount ?? 0);
-  const currencyCode = params.currencyCode ?? "CDF";
-  const providerLabel = params.provider ?? "Mobile Money";
-  const providerCode = isProviderCode(params.providerCode) ? params.providerCode : null;
-  const phone = params.phone ?? "";
-  const transactionId = params.transactionId ?? "";
-  const paidAtLabel = params.paidAt
-    ? formatLocaleDateTime(params.paidAt, {
+  if (payment === undefined) return <ScreenLoader />;
+  if (!payment) return <Redirect href="/(tabs)/payments" />;
+
+  const providerCode = isProviderCode(payment.provider) ? payment.provider : null;
+  const providerLabel = MOBILE_MONEY_PROVIDERS.find((item) => item.code === providerCode)?.label ?? "Mobile Money";
+  const paidAtLabel = payment.completedAtIso
+    ? formatLocaleDateTime(payment.completedAtIso, {
         day: "2-digit",
         month: "short",
         year: "numeric",
@@ -49,33 +71,7 @@ export default function PaymentSuccessScreen(): React.ReactElement {
       })
     : "";
 
-  const amountLabel = formatAmount(amount, currencyCode);
-
-  async function handleDownloadInvoice(): Promise<void> {
-    setSharing(true);
-    try {
-      const message = [
-        t("payments.success.receiptTitle"),
-        "",
-        t("payments.success.receiptAmount", { amount: amountLabel }),
-        t("payments.success.receiptMethod", { provider: providerLabel }),
-        phone ? t("payments.success.receiptPhone", { phone }) : null,
-        paidAtLabel ? t("payments.success.receiptDate", { date: paidAtLabel }) : null,
-        transactionId ? t("payments.success.receiptRef", { ref: transactionId }) : null,
-        "",
-        t("payments.success.receiptFooter")
-      ]
-        .filter(Boolean)
-        .join("\n");
-
-      await Share.share({
-        title: t("payments.success.receiptTitle"),
-        message
-      });
-    } finally {
-      setSharing(false);
-    }
-  }
+  const amountLabel = formatAmount(payment.totalAmount, payment.currencyCode);
 
   return (
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
@@ -96,10 +92,6 @@ export default function PaymentSuccessScreen(): React.ReactElement {
             </View>
           ) : null}
           <Text style={styles.providerLabel}>{providerLabel}</Text>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>{t("payments.success.phone")}</Text>
-            <Text style={styles.rowValue}>{phone || "—"}</Text>
-          </View>
           {paidAtLabel ? (
             <View style={styles.row}>
               <Text style={styles.rowLabel}>{t("payments.success.date")}</Text>
@@ -117,14 +109,6 @@ export default function PaymentSuccessScreen(): React.ReactElement {
         </View>
 
         <View style={styles.actions}>
-          <Pressable
-            style={[styles.primaryBtn, sharing && styles.btnDisabled]}
-            disabled={sharing}
-            onPress={() => { void handleDownloadInvoice(); }}
-          >
-            <Ionicons name="download-outline" size={18} color={colors.onBrand} />
-            <Text style={styles.primaryBtnText}>{t("payments.success.download")}</Text>
-          </Pressable>
           <Pressable
             style={styles.secondaryBtn}
             onPress={() => { router.replace("/(tabs)/payments"); }}
@@ -224,20 +208,6 @@ function createStyles(colors: ThemeColors) {
     actions: {
       gap: 10
     },
-    primaryBtn: {
-      height: 52,
-      borderRadius: 12,
-      backgroundColor: colors.brand,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8
-    },
-    primaryBtnText: {
-      color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: "700"
-    },
     secondaryBtn: {
       height: 52,
       borderRadius: 12,
@@ -251,9 +221,6 @@ function createStyles(colors: ThemeColors) {
       color: colors.text,
       fontSize: fontSize.body,
       fontWeight: "700"
-    },
-    btnDisabled: {
-      opacity: 0.7
     }
   });
 }

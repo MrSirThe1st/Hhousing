@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 import { Appearance, Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import i18n from "@/i18n";
 import { detectDeviceLanguage, isAppLanguage, type AppLanguage } from "@/i18n/types";
@@ -51,6 +52,7 @@ type PreferencesContextValue = {
   themeMode: ThemeMode;
   language: AppLanguage;
   amountsSensitive: boolean;
+  resetTenantPreferences: () => Promise<void>;
   setBiometricEnabled: (enabled: boolean) => Promise<void>;
   markLanguageSelected: () => Promise<void>;
   markBiometricPromptShown: () => Promise<void>;
@@ -91,7 +93,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
           languageSelectedRaw,
           amountsSensitiveRaw
         ] = await Promise.all([
-          AsyncStorage.getItem(BIOMETRIC_KEY),
+          SecureStore.getItemAsync(BIOMETRIC_KEY),
           AsyncStorage.getItem(BIOMETRIC_PROMPT_SHOWN_KEY),
           AsyncStorage.getItem(THEME_KEY),
           AsyncStorage.getItem(LANGUAGE_KEY),
@@ -131,6 +133,13 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
         if (i18n.language !== nextLanguage) {
           await i18n.changeLanguage(nextLanguage);
         }
+      } catch {
+        // If storage cannot be read, protect a potentially saved session.
+        if (mounted) {
+          setBiometricEnabledState(true);
+          setBiometricPromptShownState(true);
+          setLanguageSelectedState(true);
+        }
       } finally {
         if (mounted) {
           setIsReady(true);
@@ -145,8 +154,19 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
   }, []);
 
   const setBiometricEnabled = useCallback(async (enabled: boolean): Promise<void> => {
+    await SecureStore.setItemAsync(BIOMETRIC_KEY, enabled ? "true" : "false", {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
+    });
     setBiometricEnabledState(enabled);
-    await AsyncStorage.setItem(BIOMETRIC_KEY, enabled ? "true" : "false");
+  }, []);
+
+  const resetTenantPreferences = useCallback(async (): Promise<void> => {
+    setBiometricEnabledState(false);
+    setBiometricPromptShownState(false);
+    setAmountsSensitiveState(true);
+    await SecureStore.deleteItemAsync(BIOMETRIC_KEY);
+    await Promise.all([BIOMETRIC_KEY, BIOMETRIC_PROMPT_SHOWN_KEY, AMOUNTS_SENSITIVE_KEY]
+      .map((key) => AsyncStorage.removeItem(key)));
   }, []);
 
   const markLanguageSelected = useCallback(async (): Promise<void> => {
@@ -190,6 +210,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
       themeMode,
       language,
       amountsSensitive,
+      resetTenantPreferences,
       setBiometricEnabled,
       markLanguageSelected,
       markBiometricPromptShown,
@@ -206,6 +227,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
       themeMode,
       language,
       amountsSensitive,
+      resetTenantPreferences,
       setBiometricEnabled,
       markLanguageSelected,
       markBiometricPromptShown,

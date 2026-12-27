@@ -87,9 +87,14 @@ function statusBadgeLabel(status: Payment["status"], t: TFunction): string {
 }
 
 export default function PaymentDetailScreen(): React.ReactElement {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const paymentId = typeof id === "string" ? id : "";
+  return <PaymentDetail key={paymentId} id={paymentId} />;
+}
+
+function PaymentDetail({ id }: { id: string }): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -111,62 +116,25 @@ export default function PaymentDetailScreen(): React.ReactElement {
     setErrorCode(null);
     setErrorMessage(null);
 
-    // Prefer detail query on the existing list route (works once API is updated).
-    const detailByQuery = await getWithAuth<PaymentDetailOutput | { payments: Payment[] }>(
+    const result = await getWithAuth<PaymentDetailOutput | { payments: Payment[] }>(
       `/api/mobile/payments?id=${encodeURIComponent(id)}`
     );
 
-    if (detailByQuery.success) {
-      if ("payment" in detailByQuery.data && detailByQuery.data.payment) {
-        setDetail(detailByQuery.data as PaymentDetailOutput);
-        setLoading(false);
-        return;
-      }
-
-      if ("payments" in detailByQuery.data) {
-        const payment = detailByQuery.data.payments.find((item) => item.id === id);
-        if (payment) {
-          setDetail({ payment, invoice: null, mobileMoney: null });
-          setLoading(false);
-          return;
-        }
+    if (!result.success) {
+      setDetail(null);
+      setErrorCode(result.code);
+      setErrorMessage(result.error);
+    } else {
+      const data = result.data;
+      const payment = "payment" in data ? data.payment : data.payments.find((item) => item.id === id);
+      if (payment?.id === id) {
+        setDetail("payment" in data ? data : { payment, invoice: null, mobileMoney: null });
+      } else {
         setDetail(null);
         setErrorCode("NOT_FOUND");
         setErrorMessage(t("errors.notFoundBody"));
-        setLoading(false);
-        return;
       }
     }
-
-    // Legacy path + final list fallback when detail routes are not deployed yet.
-    const detailById = await getWithAuth<PaymentDetailOutput>(
-      `/api/mobile/payments/${encodeURIComponent(id)}`
-    );
-    if (detailById.success) {
-      setDetail(detailById.data);
-      setLoading(false);
-      return;
-    }
-
-    const listResult = await getWithAuth<{ payments: Payment[] }>("/api/mobile/payments");
-    if (!listResult.success) {
-      setDetail(null);
-      setErrorCode(listResult.code);
-      setErrorMessage(listResult.error);
-      setLoading(false);
-      return;
-    }
-
-    const payment = listResult.data.payments.find((item) => item.id === id);
-    if (!payment) {
-      setDetail(null);
-      setErrorCode("NOT_FOUND");
-      setErrorMessage(t("errors.notFoundBody"));
-      setLoading(false);
-      return;
-    }
-
-    setDetail({ payment, invoice: null, mobileMoney: null });
     setLoading(false);
   }, [id, t]);
 
@@ -194,10 +162,10 @@ export default function PaymentDetailScreen(): React.ReactElement {
   const dueLabel = payment ? formatNumericDate(payment.dueDate) : "";
   const methodCode = isProviderCode(mobileMoney?.provider) ? mobileMoney.provider : null;
   const methodLabel = providerLabel(mobileMoney?.provider);
-  const canShareInvoice = Boolean(payment && paid);
+  const canShareSummary = Boolean(payment && paid);
 
-  async function handleShareInvoice(): Promise<void> {
-    if (!payment || !canShareInvoice) {
+  async function handleShareSummary(): Promise<void> {
+    if (!payment || !canShareSummary) {
       return;
     }
 
@@ -364,27 +332,17 @@ export default function PaymentDetailScreen(): React.ReactElement {
         </View>
       </ScrollView>
 
-      {canShareInvoice ? (
+      {canShareSummary ? (
         <View style={styles.actions}>
           <Pressable
             style={[styles.primaryBtn, sharing && styles.btnDisabled]}
             disabled={sharing}
             onPress={() => {
-              void handleShareInvoice();
+              void handleShareSummary();
             }}
           >
-            <Ionicons name="download-outline" size={18} color={colors.onBrand} />
-            <Text style={styles.primaryBtnText}>{t("payments.detail.download")}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.secondaryBtn, sharing && styles.btnDisabled]}
-            disabled={sharing}
-            onPress={() => {
-              void handleShareInvoice();
-            }}
-          >
-            <Ionicons name="share-outline" size={18} color={colors.text} />
-            <Text style={styles.secondaryBtnText}>{t("payments.detail.share")}</Text>
+            <Ionicons name="share-outline" size={18} color={colors.onBrand} />
+            <Text style={styles.primaryBtnText}>{t("payments.detail.share")}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -501,22 +459,6 @@ function createStyles(colors: ThemeColors) {
     },
     primaryBtnText: {
       color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: "700"
-    },
-    secondaryBtn: {
-      height: 52,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8
-    },
-    secondaryBtnText: {
-      color: colors.text,
       fontSize: fontSize.body,
       fontWeight: "700"
     },

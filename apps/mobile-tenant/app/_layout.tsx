@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Slot, useRouter, useSegments } from "expo-router";
+import { Slot, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
 import { Text, TextInput } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -17,7 +17,7 @@ import { BiometricLockScreen } from "@/components/biometric-lock-screen";
 import { BlockingLoadingScreen } from "@/components/universal-loading-state";
 import { getWithAuth } from "@/lib/api-client";
 import { subscribeAccountDeletionChanged } from "@/lib/account-deletion-gate";
-import { clearPendingBiometricCredentials } from "@/lib/pending-biometric-credentials";
+import { invitationToken } from "@/lib/invitation";
 import { maxFontSizeMultiplier, useTheme } from "@/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -52,6 +52,9 @@ function RootNavigator(): React.ReactElement {
 
   const group = segments[0];
   const leaf = segments[1];
+  const { token } = useGlobalSearchParams();
+  const isInvitation = group === "(auth)" && (leaf === "invite" || leaf === "accept-invite");
+  const pendingInvite = useRef<string | null>(null);
   const isAuthRoute = group === "(auth)";
   const isOnboardingRoute = group === "(onboarding)";
   const isDeleteAccountRoute =
@@ -103,16 +106,18 @@ function RootNavigator(): React.ReactElement {
       if (next !== pendingDeletionRef.current) {
         pendingDeletionRef.current = next;
         setPendingDeletion(next);
-        if (next) {
-          clearPendingBiometricCredentials();
-        }
+
       }
     }
 
     void checkDeletion();
-    return subscribeAccountDeletionChanged(() => {
+    const unsubscribe = subscribeAccountDeletionChanged(() => {
       void checkDeletion();
     });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [sessionUserId, signOut]);
 
   // Imperative replace avoids stacked Redirect + Modal races.
@@ -122,11 +127,21 @@ function RootNavigator(): React.ReactElement {
     }
 
     if (!languageSelected) {
+      if (isInvitation) pendingInvite.current = invitationToken(token);
       if (!(isOnboardingRoute && leaf === "language")) {
         router.replace("/(onboarding)/language");
       }
       return;
     }
+
+    if (pendingDeletion) pendingInvite.current = null;
+    if (!pendingDeletion && pendingInvite.current) {
+      const savedToken = pendingInvite.current;
+      pendingInvite.current = null;
+      router.replace({ pathname: "/(auth)/accept-invite", params: { token: savedToken } });
+      return;
+    }
+    if (isInvitation && !pendingDeletion) return;
 
     if (!sessionUserId) {
       if (!isAuthRoute) {
@@ -158,6 +173,8 @@ function RootNavigator(): React.ReactElement {
     sessionUserId,
     pendingDeletion,
     biometricPromptShown,
+    isInvitation,
+    token,
     isAuthRoute,
     isOnboardingRoute,
     isDeleteAccountRoute,
@@ -170,11 +187,11 @@ function RootNavigator(): React.ReactElement {
   }
 
   // While logged-in routing settles, show one blocker — never login+home together.
-  if (sessionUserId && !pendingDeletion && !biometricPromptShown && !(isOnboardingRoute && leaf === "biometric")) {
+  if (sessionUserId && !isInvitation && !pendingDeletion && !biometricPromptShown && !(isOnboardingRoute && leaf === "biometric")) {
     return <BlockingLoadingScreen />;
   }
 
-  if (sessionUserId && biometricPromptShown && !pendingDeletion && (isAuthRoute || isOnboardingRoute)) {
+  if (sessionUserId && !isInvitation && biometricPromptShown && !pendingDeletion && (isAuthRoute || isOnboardingRoute)) {
     return <BlockingLoadingScreen />;
   }
 
@@ -182,7 +199,7 @@ function RootNavigator(): React.ReactElement {
     return <BlockingLoadingScreen />;
   }
 
-  return <Slot />;
+  return <Slot key={sessionUserId ?? "guest"} />;
 }
 
 function ThemedApp(): React.ReactElement {

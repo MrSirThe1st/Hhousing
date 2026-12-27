@@ -1,10 +1,28 @@
 import { createHash } from "crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptTenantInvitation } from "./tenant-invitations";
+import { acceptTenantInvitation, validateTenantInvitation } from "./tenant-invitations";
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+describe("validateTenantInvitation", () => {
+  it("hides the tenant preview when the brand or organization is unavailable", async () => {
+    const assertOrganizationAvailable = vi.fn().mockResolvedValue(false);
+    const result = await validateTenantInvitation({ token: "invite-token" }, {
+      repository: {
+        getTenantInvitationPreviewByTokenHash: vi.fn().mockResolvedValue({
+          organizationId: "org-1",
+          tenantFullName: "Private Tenant"
+        })
+      } as never,
+      assertOrganizationAvailable
+    });
+    expect(assertOrganizationAvailable).toHaveBeenCalledWith("org-1");
+    expect(result.status).toBe(404);
+    expect(result.body.success).toBe(false);
+  });
+});
 
 describe("acceptTenantInvitation", () => {
   afterEach(() => {
@@ -106,6 +124,11 @@ describe("acceptTenantInvitation", () => {
       }
     );
 
-    expect(result.status).toBe(403);
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      success: false,
+      code: "NOT_FOUND",
+      error: "Invitation not found or expired"
+    });
   });
 });

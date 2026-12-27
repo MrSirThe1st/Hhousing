@@ -1,29 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View
 } from "react-native";
-import { AppLoader } from "@/components/universal-loading-state";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { usePreferences } from "@/contexts/preferences-context";
-import { getWithAuth } from "@/lib/api-client";
 import {
   authenticateWithBiometrics,
-  clearBiometricCredentials,
-  getBiometricAvailability,
-  saveBiometricCredentials
+  getBiometricAvailability
 } from "@/lib/biometrics";
-import { toDrcE164, nationalFromStoredPhone } from "@/lib/phone-input";
-import type { Tenant } from "@/lib/domain-types";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -47,14 +39,6 @@ type ToggleRowProps = {
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
 };
-
-type ProfileOutput = {
-  tenant: Tenant;
-};
-
-type ResolvePhoneResult =
-  | { ok: true; phone: string }
-  | { ok: false; reason: "auth" | "missing" | "other"; message: string };
 
 function ToggleRow({
   icon,
@@ -107,11 +91,6 @@ export default function SettingsScreen(): React.ReactElement {
   const languageHint = language === "en" ? t("settings.languageEn") : t("settings.languageFr");
 
   const [biometricBusy, setBiometricBusy] = useState(false);
-  const [passwordModalVisible, setPasswordModalVisible] = useState(false);
-  const [enablePassword, setEnablePassword] = useState("");
-  const [enablePhoneE164, setEnablePhoneE164] = useState<string | null>(null);
-  const [enableError, setEnableError] = useState<string | null>(null);
-
   const links: SettingLink[] = [
     {
       key: "password",
@@ -135,34 +114,9 @@ export default function SettingsScreen(): React.ReactElement {
     }
   ];
 
-  useEffect(() => {
-    if (!passwordModalVisible) {
-      setEnablePassword("");
-      setEnableError(null);
-    }
-  }, [passwordModalVisible]);
-
-  async function resolvePhoneE164(): Promise<ResolvePhoneResult> {
-    const result = await getWithAuth<ProfileOutput>("/api/mobile/profile");
-    if (!result.success) {
-      if (result.code === "UNAUTHORIZED") {
-        return { ok: false, reason: "auth", message: t("common.sessionExpired") };
-      }
-      return { ok: false, reason: "other", message: result.error };
-    }
-
-    const stored = result.data.tenant.phone ?? result.data.tenant.phoneNumber ?? null;
-    const national = nationalFromStoredPhone(stored);
-    if (national.length !== 9) {
-      return { ok: false, reason: "missing", message: t("biometric.phoneMissing") };
-    }
-    return { ok: true, phone: toDrcE164(national) };
-  }
-
   async function handleDisableBiometric(): Promise<void> {
     setBiometricBusy(true);
     try {
-      await clearBiometricCredentials();
       await setBiometricEnabled(false);
     } finally {
       setBiometricBusy(false);
@@ -187,41 +141,10 @@ export default function SettingsScreen(): React.ReactElement {
         return;
       }
 
-      const phoneResult = await resolvePhoneE164();
-      if (!phoneResult.ok) {
-        Alert.alert(t("common.error"), phoneResult.message);
-        return;
-      }
-
-      setEnablePhoneE164(phoneResult.phone);
-      setPasswordModalVisible(true);
-    } finally {
-      setBiometricBusy(false);
-    }
-  }
-
-  async function confirmEnableWithPassword(): Promise<void> {
-    if (!enablePhoneE164) {
-      setEnableError(t("biometric.phoneMissing"));
-      return;
-    }
-    if (enablePassword.length < 8) {
-      setEnableError(t("auth.passwordTooShort"));
-      return;
-    }
-
-    setBiometricBusy(true);
-    setEnableError(null);
-    try {
-      await saveBiometricCredentials({
-        phone: enablePhoneE164,
-        password: enablePassword
-      });
       await setBiometricEnabled(true);
       await markBiometricPromptShown();
-      setPasswordModalVisible(false);
     } catch {
-      setEnableError(t("biometric.enableFailed"));
+      Alert.alert(t("common.error"), t("biometric.enableFailed"));
     } finally {
       setBiometricBusy(false);
     }
@@ -303,51 +226,6 @@ export default function SettingsScreen(): React.ReactElement {
           styles={styles}
         />
       </View>
-
-      <Modal
-        visible={passwordModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => { setPasswordModalVisible(false); }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t("biometric.confirmPasswordTitle")}</Text>
-            <Text style={styles.modalBody}>{t("biometric.confirmPasswordBody")}</Text>
-            <TextInput
-              value={enablePassword}
-              onChangeText={setEnablePassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder={t("auth.passwordPlaceholder")}
-              placeholderTextColor={colors.textFaint}
-              style={styles.modalInput}
-            />
-            {enableError ? <Text style={styles.modalError}>{enableError}</Text> : null}
-            <View style={styles.modalActions}>
-              <Pressable
-                style={styles.modalCancel}
-                onPress={() => { setPasswordModalVisible(false); }}
-                disabled={biometricBusy}
-              >
-                <Text style={styles.modalCancelText}>{t("common.cancel")}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalConfirm, biometricBusy ? styles.buttonDisabled : null]}
-                onPress={() => { void confirmEnableWithPassword(); }}
-                disabled={biometricBusy}
-              >
-                {biometricBusy ? (
-                  <AppLoader size="small" tone="onBrand" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>{t("common.confirm")}</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -432,76 +310,5 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.border,
       marginLeft: 58
     },
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 24
-    },
-    modalCard: {
-      width: "100%",
-      maxWidth: 400,
-      backgroundColor: colors.surface,
-      borderRadius: 14,
-      padding: 20,
-      gap: 12
-    },
-    modalTitle: {
-      fontSize: fontSize.title,
-      fontWeight: "700",
-      color: colors.text
-    },
-    modalBody: {
-      fontSize: fontSize.secondary,
-      color: colors.textMuted,
-      lineHeight: 20
-    },
-    modalInput: {
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      borderRadius: 10,
-      backgroundColor: colors.inputBg,
-      paddingHorizontal: 12,
-      minHeight: 48,
-      fontSize: fontSize.body,
-      color: colors.text
-    },
-    modalError: {
-      color: colors.danger,
-      fontSize: fontSize.secondary
-    },
-    modalActions: {
-      flexDirection: "row",
-      justifyContent: "flex-end",
-      gap: 10,
-      marginTop: 4
-    },
-    modalCancel: {
-      paddingHorizontal: 14,
-      paddingVertical: 12
-    },
-    modalCancelText: {
-      color: colors.textMuted,
-      fontSize: fontSize.secondary,
-      fontWeight: "600"
-    },
-    modalConfirm: {
-      minWidth: 96,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: 10,
-      backgroundColor: colors.brand
-    },
-    modalConfirmText: {
-      color: colors.onBrand,
-      fontSize: fontSize.secondary,
-      fontWeight: "700"
-    },
-    buttonDisabled: {
-      opacity: 0.65
-    }
   });
 }

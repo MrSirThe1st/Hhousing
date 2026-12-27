@@ -41,7 +41,9 @@ export default function InvitePage(): React.ReactElement {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search);
+    const searchParams = new URLSearchParams(
+      window.location.pathname === "/tenant/activate" ? window.location.hash.slice(1) : window.location.search
+    );
     const nextToken = searchParams.get("token")?.trim() ?? "";
     setToken(nextToken);
 

@@ -7,6 +7,7 @@ import {
   createTenantLeaseRepositoryFromEnv
 } from "@hhousing/data-access";
 import { resolveBrandForHostname } from "../brand/resolve-request-brand";
+import { withinDeletionGracePeriod } from "./tenant-deletion-grace";
 import { readHostnameFromRequest } from "../maintenance/read-maintenance-edge";
 
 export type TenantSession = MembershipAuthSession & { role: "tenant" };
@@ -37,19 +38,14 @@ export function selectActiveTenantMembership(
   tenant: Tenant | null,
   allowPendingDeletion = false
 ): OrganizationMembership | null {
-  const eligible = memberships.filter((membership) => {
-    if (membership.role !== "tenant") {
-      return false;
-    }
-    if (membership.status === "active") {
-      return true;
-    }
-    return allowPendingDeletion && membership.status === "inactive";
-  });
-  if (!tenant) {
-    return null;
-  }
-  return eligible.find((membership) => membership.organizationId === tenant.organizationId) ?? null;
+  if (!tenant || tenant.accountStatus === "deleted") return null;
+  const pending = tenant.accountStatus === "pending_deletion";
+  if (pending && !(allowPendingDeletion && withinDeletionGracePeriod(tenant))) return null;
+  return memberships.find((membership) =>
+    membership.organizationId === tenant.organizationId &&
+    membership.userId === tenant.authUserId &&
+    isEligibleTenantMembership(membership, pending)
+  ) ?? null;
 }
 
 function isEligibleTenantMembership(
@@ -165,13 +161,7 @@ export async function resolveActiveTenantSession(input: {
     if (organizationBrandId(organization) !== requestBrandId) {
       continue;
     }
-    if (tenant.accountStatus === "deleted") {
-      continue;
-    }
-
-    const isPendingDeletion =
-      tenant.accountStatus === "pending_deletion" || membership.status === "inactive";
-    if (isPendingDeletion && !input.allowPendingDeletion) {
+    if (!selectActiveTenantMembership([membership], tenant, input.allowPendingDeletion)) {
       continue;
     }
 
@@ -209,9 +199,7 @@ export async function resolveActiveTenantSession(input: {
           error: "This account has been deleted"
         };
       }
-      const pending =
-        tenant?.accountStatus === "pending_deletion" || preferredMembership.status === "inactive";
-      if (pending && !input.allowPendingDeletion) {
+      if (tenant && withinDeletionGracePeriod(tenant) && !input.allowPendingDeletion) {
         return {
           success: false,
           code: "ACCOUNT_PENDING_DELETION",
