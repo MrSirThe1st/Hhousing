@@ -29,7 +29,9 @@ alter table public.resellers
 -- ---------------------------------------------------------------------------
 -- Reseller-admin commercial permissions. Distinct from organization team
 -- functions. Principal always has the full set at runtime.
--- Existing admins keep full commercial administration.
+-- Existing non-principal administrators receive the default commercial grant:
+-- commercial, customers, packages and reports. Settings and administrator
+-- management stay reserved for the principal or an explicit later grant.
 -- ---------------------------------------------------------------------------
 alter table public.reseller_admins
   add column if not exists permissions jsonb not null default '{
@@ -37,8 +39,8 @@ alter table public.reseller_admins
     "customers": true,
     "packages": true,
     "reports": true,
-    "settings": true,
-    "admins": true
+    "settings": false,
+    "admins": false
   }'::jsonb;
 
 update public.reseller_admins
@@ -50,8 +52,19 @@ set permissions = '{
   "settings": true,
   "admins": true
 }'::jsonb
-where permissions is null
-   or permissions = '{}'::jsonb;
+where is_principal = true;
+
+update public.reseller_admins
+set permissions = '{
+  "commercial": true,
+  "customers": true,
+  "packages": true,
+  "reports": true,
+  "settings": false,
+  "admins": false
+}'::jsonb
+where is_principal = false
+  and (permissions is null or permissions = '{}'::jsonb);
 
 -- ---------------------------------------------------------------------------
 -- Commercial list pricing. Display only; does not create invoices or imply

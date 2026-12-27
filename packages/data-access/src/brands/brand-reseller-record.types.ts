@@ -25,8 +25,19 @@ export interface ActiveResellerAdminRecord {
   brandId: string;
 }
 
+export interface ResellerCustomerIdentity {
+  id: string;
+  name: string;
+  status: Organization["status"];
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+}
+
 export interface ResellerCustomerDetail {
-  organization: Organization;
+  organization: ResellerCustomerIdentity;
   packageId: string;
   packageCode: string;
   packageName: string;

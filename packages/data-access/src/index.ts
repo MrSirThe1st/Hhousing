@@ -371,6 +371,7 @@ export type {
   ResellerCommercialUsageAggregate,
   ResellerCommercialUsageRow,
   ResellerCustomerDetail,
+  ResellerCustomerIdentity,
   ResellerDashboardStats,
   UpdateCommercialPackageInput,
   UpdatePackageEntitlementsInput,

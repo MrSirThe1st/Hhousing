@@ -4,6 +4,7 @@ import type { BrandResellerRepository } from "@hhousing/data-access";
 import {
   getResellerCustomer,
   getResellerReport,
+  patchResellerPackage,
   patchResellerSettings,
   revokeResellerStaff
 } from "./reseller-console";
@@ -184,6 +185,59 @@ describe("reseller console isolation", () => {
     expect(result.status).toBe(401);
   });
 
+  it("returns only commercial customer identity fields", async () => {
+    const result = await getResellerCustomer(resellerA, "org_1", {
+      brandResellerRepository: makeRepo({
+        getResellerCustomerDetail: vi.fn().mockResolvedValue({
+          organization: {
+            id: "org_1",
+            name: "Client SA",
+            status: "active",
+            address: "1 Avenue",
+            city: "Kinshasa",
+            country: "CD",
+            contactEmail: "ops@example.test",
+            contactPhone: null
+          },
+          packageId: "pkg_1",
+          packageCode: "core_pilot",
+          packageName: "Core Pilot",
+          subscriptionStatus: "active",
+          subscriptionStartsAtIso: "2026-12-20T00:00:00.000Z",
+          subscriptionEndsAtIso: null,
+          subscriptionUpdatedAtIso: "2026-12-20T00:00:00.000Z",
+          propertyCount: 1,
+          unitCount: 5,
+          principalUserId: "user_1",
+          principalEmail: "admin@example.test",
+          commercialContactEmail: "contact@example.test",
+          commercialContactName: "Contact",
+          registrationSource: "invite",
+          registeredAtIso: "2026-12-20T00:00:00.000Z",
+          activatedAtIso: "2026-12-20T00:00:00.000Z"
+        })
+      }),
+      requestBrandId: "brand_a"
+    });
+    expect(result.status).toBe(200);
+    if (!result.body.success) {
+      throw new Error("expected customer detail");
+    }
+    expect(result.body.data.organization).toEqual({
+      id: "org_1",
+      name: "Client SA",
+      status: "active",
+      address: "1 Avenue",
+      city: "Kinshasa",
+      country: "CD",
+      contactEmail: "ops@example.test",
+      contactPhone: null
+    });
+    expect(result.body.data.organization).not.toHaveProperty("vatNumber");
+    expect(result.body.data.organization).not.toHaveProperty("emailSignature");
+    expect(result.body.data.organization).not.toHaveProperty("reportingCurrency");
+  });
+
   it("persists reseller settings for an authorized administrator", async () => {
     const updated = {
       id: "reseller_a",
@@ -201,5 +255,20 @@ describe("reseller console isolation", () => {
     );
     expect(result.status).toBe(200);
     expect(repo.updateResellerProfile).toHaveBeenCalled();
+  });
+
+  it("hides another reseller package behind 404", async () => {
+    const result = await patchResellerPackage(
+      resellerA,
+      "pkg_other",
+      { name: "Stolen" },
+      {
+        brandResellerRepository: makeRepo({
+          updatePackage: vi.fn().mockRejectedValue(new Error("PACKAGE_RESELLER_MISMATCH"))
+        }),
+        requestBrandId: "brand_a"
+      }
+    );
+    expect(result.status).toBe(404);
   });
 });

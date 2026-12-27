@@ -49,7 +49,7 @@ organization_memberships (
 
 - Operators and tenants: `organization_memberships`.
 - Platform admins: `platform_admins`.
-- Reseller admins: `reseller_admins`. The designated reseller principal always has the full commercial permission set. Other reseller administrators receive default-deny grants for commercial management, customer administration, packages, reporting, settings and administrator management. These grants never confer `platform_admin` privileges or customer operational records.
+- Reseller admins: `reseller_admins`. The designated reseller principal always has the full commercial permission set. Other reseller administrators receive default-deny grants for commercial management, customer administration, packages, reporting, settings and administrator management. Existing non-principal administrators keep commercial, customer, package and reporting access; settings and administrator management require an explicit grant. These grants never confer `platform_admin` privileges or customer operational records.
 - Suspended users cannot obtain a session.
 - Suspended organizations cannot be used by operators.
 - Tenants are rejected from web-manager.

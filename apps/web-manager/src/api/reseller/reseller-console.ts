@@ -256,7 +256,7 @@ export async function patchResellerPackage(
     return { status: 200, body: { success: true, data: { package: updated.package } } };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (message === "COMMERCIAL_PACKAGE_NOT_FOUND") {
+    if (message === "COMMERCIAL_PACKAGE_NOT_FOUND" || message === "PACKAGE_RESELLER_MISMATCH") {
       return {
         status: 404,
         body: { success: false, code: "NOT_FOUND", error: "Package not found" }

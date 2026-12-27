@@ -2227,52 +2227,153 @@ export function createPostgresBrandResellerRepository(
       userId: string;
       expectedBrandId: string;
     }): Promise<ResellerAdminAssignment> {
-      const invitation = await this.getResellerAdminInvitationByTokenHash(input.tokenHash);
-      if (!invitation) {
-        throw new Error("RESELLER_ADMIN_INVITATION_NOT_FOUND");
+      if (!("connect" in client) || typeof client.connect !== "function") {
+        throw new Error("BRAND_RESELLER_REPOSITORY_REQUIRES_POOL");
       }
-      if (invitation.brandId !== input.expectedBrandId) {
-        throw new Error("RESELLER_ADMIN_INVITATION_BRAND_MISMATCH");
-      }
-      if (invitation.status !== "pending" || invitation.revokedAtIso) {
-        throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
-      }
-      if (new Date(invitation.expiresAtIso).getTime() <= Date.now()) {
-        await db.query(
-          `update reseller_admin_invitations
-           set status = 'expired', updated_at = now()
-           where id = $1 and status = 'pending'`,
-          [invitation.id]
+
+      const poolClient = await client.connect();
+      let finished = false;
+      try {
+        await poolClient.query("begin");
+
+        const locked = await poolClient.query<ResellerAdminInvitationRow>(
+          `select ${RESELLER_ADMIN_INVITATION_SELECT}
+           from reseller_admin_invitations
+           where token_hash = $1
+           for update`,
+          [input.tokenHash]
         );
-        throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+        const invitationRow = locked.rows[0];
+        if (!invitationRow) {
+          throw new Error("RESELLER_ADMIN_INVITATION_NOT_FOUND");
+        }
+        const invitation = mapResellerAdminInvitation(invitationRow);
+        if (invitation.brandId !== input.expectedBrandId) {
+          throw new Error("RESELLER_ADMIN_INVITATION_BRAND_MISMATCH");
+        }
+        if (invitation.status !== "pending" || invitation.revokedAtIso) {
+          throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+        }
+        if (new Date(invitation.expiresAtIso).getTime() <= Date.now()) {
+          await poolClient.query(
+            `update reseller_admin_invitations
+             set status = 'expired', updated_at = now()
+             where id = $1 and status = 'pending'`,
+            [invitation.id]
+          );
+          await poolClient.query("commit");
+          finished = true;
+          throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+        }
+
+        const emailResult = await poolClient.query<{ email: string | null }>(
+          `select email from auth.users where id = $1::uuid limit 1`,
+          [input.userId]
+        );
+        const email = emailResult.rows[0]?.email ?? null;
+        if (!email || email.trim().toLowerCase() !== invitation.contactEmail.trim().toLowerCase()) {
+          throw new Error("RESELLER_ADMIN_INVITATION_EMAIL_MISMATCH");
+        }
+
+        const reseller = await poolClient.query<{ brand_id: string; status: string }>(
+          `select brand_id, status from resellers where id = $1 limit 1`,
+          [invitation.resellerId]
+        );
+        const resellerRow = reseller.rows[0];
+        if (!resellerRow || resellerRow.status !== "active") {
+          throw new Error("RESELLER_NOT_ACTIVE");
+        }
+        if (resellerRow.brand_id !== input.expectedBrandId) {
+          throw new Error("RESELLER_ADMIN_INVITATION_BRAND_MISMATCH");
+        }
+
+        const accepted = await poolClient.query(
+          `update reseller_admin_invitations
+           set status = 'accepted',
+               used_at = now(),
+               accepted_user_id = $2::uuid,
+               updated_at = now()
+           where id = $1
+             and status = 'pending'
+             and revoked_at is null
+           returning id`,
+          [invitation.id, input.userId]
+        );
+        if ((accepted.rowCount ?? 0) !== 1) {
+          throw new Error("RESELLER_ADMIN_INVITATION_NOT_USABLE");
+        }
+
+        const existing = await poolClient.query<{ status: string }>(
+          `select status
+           from reseller_admins
+           where user_id = $1::uuid
+             and reseller_id = $2
+           for update`,
+          [input.userId, invitation.resellerId]
+        );
+        if (existing.rows[0]?.status === "active") {
+          // Already an administrator: consume the invitation without changing grants.
+        } else {
+          await poolClient.query(
+            `insert into reseller_admins (user_id, reseller_id, status, created_by_user_id, permissions)
+             values ($1::uuid, $2, 'active', $3::uuid, $4::jsonb)
+             on conflict (user_id, reseller_id) do update set
+               status = 'active',
+               permissions = excluded.permissions,
+               created_by_user_id = coalesce(
+                 excluded.created_by_user_id,
+                 reseller_admins.created_by_user_id
+               )
+             where reseller_admins.status <> 'active'`,
+            [
+              input.userId,
+              invitation.resellerId,
+              invitation.createdByUserId ?? input.userId,
+              JSON.stringify(invitation.permissions)
+            ]
+          );
+        }
+
+        const assignmentResult = await poolClient.query<ResellerAdminRow>(
+          `select
+             ra.user_id::text as user_id,
+             ra.reseller_id,
+             r.brand_id,
+             u.email,
+             ra.status,
+             ra.is_principal,
+             ra.permissions,
+             ra.created_at
+           from reseller_admins ra
+           join resellers r on r.id = ra.reseller_id
+           left join auth.users u on u.id = ra.user_id
+           where ra.user_id = $1::uuid
+             and ra.reseller_id = $2
+           limit 1`,
+          [input.userId, invitation.resellerId]
+        );
+        const assignment = assignmentResult.rows[0]
+          ? mapResellerAdmin(assignmentResult.rows[0])
+          : null;
+        if (!assignment || assignment.status !== "active") {
+          throw new Error("RESELLER_ADMIN_NOT_FOUND");
+        }
+
+        await poolClient.query("commit");
+        finished = true;
+        return assignment;
+      } catch (error) {
+        if (!finished) {
+          try {
+            await poolClient.query("rollback");
+          } catch {
+            // ignore rollback errors
+          }
+        }
+        throw error;
+      } finally {
+        poolClient.release();
       }
-      const email = await this.findAuthUserEmailById(input.userId);
-      if (!email || email.trim().toLowerCase() !== invitation.contactEmail.trim().toLowerCase()) {
-        throw new Error("RESELLER_ADMIN_INVITATION_EMAIL_MISMATCH");
-      }
-      await this.grantResellerAdmin({
-        userId: input.userId,
-        resellerId: invitation.resellerId,
-        createdByUserId: invitation.createdByUserId ?? input.userId,
-        permissions: invitation.permissions
-      });
-      await db.query(
-        `update reseller_admin_invitations
-         set status = 'accepted',
-             used_at = now(),
-             accepted_user_id = $2::uuid,
-             updated_at = now()
-         where id = $1`,
-        [invitation.id, input.userId]
-      );
-      const assignment = await this.getResellerAdminAssignment(
-        input.userId,
-        invitation.resellerId
-      );
-      if (!assignment) {
-        throw new Error("RESELLER_ADMIN_NOT_FOUND");
-      }
-      return assignment;
     },
 
     async updateResellerProfile(input: UpdateResellerProfileInput): Promise<Reseller> {
@@ -2584,7 +2685,16 @@ export function createPostgresBrandResellerRepository(
         ? await this.findAuthUserEmailById(organization.principalUserId)
         : null;
       return {
-        organization,
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          status: organization.status,
+          address: organization.address,
+          city: organization.city ?? null,
+          country: organization.country ?? null,
+          contactEmail: organization.contactEmail,
+          contactPhone: organization.contactPhone
+        },
         packageId: row.packageId,
         packageCode: row.packageCode,
         packageName: row.packageName,
