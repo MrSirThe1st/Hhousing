@@ -1,7 +1,8 @@
+const PLAY_APP_SIGNING_SHA256 = "F9:0A:E0:7D:4A:8D:CC:DA:19:90:1E:46:50:63:2C:3B:7F:A0:C8:D5:31:C8:5A:B3:14:CF:E6:41:39:51:C6:FF";
 const SHA256_FINGERPRINT = /^[A-F0-9]{2}(?::[A-F0-9]{2}){31}$/;
 
 function configuredFingerprints(): string[] {
-  const raw = process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS ?? "";
+  const raw = process.env.ANDROID_APP_LINK_SHA256_FINGERPRINTS ?? PLAY_APP_SIGNING_SHA256;
   return [...new Set(raw.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean))]
     .filter((value) => SHA256_FINGERPRINT.test(value));
 }

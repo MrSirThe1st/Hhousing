@@ -32,7 +32,7 @@ Out of scope for this release: messages, general documents, push notifications, 
 
 ## Release notes
 
-- Bundle ID / package: `com.hhousing.tenant`
+- iOS bundle ID: `com.marcim.monespace`, Android package: `com.hhousing.tenant`
 - Expo SDK 54 / React Native 0.81
 - Version `1.0.0`. EAS production uses remote app versioning with `autoIncrement`. Confirm the next unused Play `versionCode` and App Store `CFBundleVersion` before uploading.
 - Sessions persist in SecureStore. Existing installs need one fresh login after this upgrade.

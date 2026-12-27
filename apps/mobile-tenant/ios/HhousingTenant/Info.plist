@@ -28,7 +28,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>hhousing-tenant</string>
-				<string>com.hhousing.tenant</string>
+				<string>com.marcim.monespace</string>
 			</array>
 		</dict>
 	</array>

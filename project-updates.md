@@ -2098,3 +2098,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Show the authenticated account and offer account switching, logout and home navigation during setup. The public account menu uses the brand-scoped workspace destination. Failed login stays on the login form and registration requiring verification stays on signup.
 - Impact: Account exit clears the browser session and workspace selectors. Setup drafts resume per account in the current tab. Invitation destinations and maintenance settings are preserved.
 - Tests: Web TypeScript, 27 focused tests and isolated desktop and mobile Chromium checks passed with mocked accounts.
+
+---
+
+## 2026-12-27
+- Type: Infra
+- Description: Restored Mon Espace’s registered iOS bundle ID and verified Apple prefix for invite links. Configured the Play signing SHA-256 as the Android association default with the existing environment override.
+- Impact: Initialized Android versionCode at 1 and confirmed the existing iOS buildNumber of 1. Production auto-increment targets 2 for both stores. No build, deployment or submission. Verify both public association responses and any Android override after deployment.
+- Tests: Three Android association tests passed. Checked Apple association against Expo config, Xcode project and plist syntax, production payment flag and remote EAS counters.

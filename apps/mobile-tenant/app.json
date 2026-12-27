@@ -12,7 +12,7 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.hhousing.tenant",
+      "bundleIdentifier": "com.marcim.monespace",
       "buildNumber": "2",
       "associatedDomains": [
         "applinks:www.harakaproperty.com"
