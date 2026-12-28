@@ -1,12 +1,12 @@
+import { FormInput, KeyboardForm } from "@/components/keyboard-form";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
   RefreshControl,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -90,6 +90,7 @@ export default function MaintenanceScreen(): React.ReactElement {
   }, [load]);
 
   async function addPhoto(fromCamera: boolean): Promise<void> {
+    Keyboard.dismiss();
     if (photos.length >= 4) {
       return;
     }
@@ -127,6 +128,7 @@ export default function MaintenanceScreen(): React.ReactElement {
   }
 
   async function submit(): Promise<void> {
+    Keyboard.dismiss();
     if (title.trim().length === 0 || description.trim().length === 0) {
       setFormError(t("maintenance.required"));
       return;
@@ -180,7 +182,7 @@ export default function MaintenanceScreen(): React.ReactElement {
     <ScreenShell title={t("maintenance.title")}>
       <PageHeader title={t("maintenance.title")} onBack={() => { router.back(); }} />
       {isLoading ? <ScreenLoader /> : (
-        <ScrollView
+        <KeyboardForm
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { void load(true); }} tintColor={colors.brand} />}
         >
@@ -216,14 +218,16 @@ export default function MaintenanceScreen(): React.ReactElement {
 
           {composing ? (
             <View style={styles.form}>
-              <TextInput
+              <FormInput
+                accessibilityLabel={t("maintenance.titlePlaceholder")}
                 value={title}
                 onChangeText={setTitle}
                 placeholder={t("maintenance.titlePlaceholder")}
                 placeholderTextColor={colors.textFaint}
                 style={styles.input}
               />
-              <TextInput
+              <FormInput
+                accessibilityLabel={t("maintenance.descriptionPlaceholder")}
                 value={description}
                 onChangeText={setDescription}
                 placeholder={t("maintenance.descriptionPlaceholder")}
@@ -235,7 +239,7 @@ export default function MaintenanceScreen(): React.ReactElement {
                 {PRIORITIES.map((value) => (
                   <Pressable
                     key={value}
-                    onPress={() => { setPriority(value); }}
+                    onPress={() => { Keyboard.dismiss(); setPriority(value); }}
                     style={[styles.chip, priority === value ? styles.chipActive : null]}
                   >
                     <Text style={[styles.chipText, priority === value ? styles.chipTextActive : null]}>
@@ -263,12 +267,12 @@ export default function MaintenanceScreen(): React.ReactElement {
               <Pressable style={styles.primary} disabled={submitting} onPress={() => { void submit(); }}>
                 <Text style={styles.primaryText}>{submitting ? t("common.inProgress") : t("maintenance.send")}</Text>
               </Pressable>
-              <Pressable onPress={() => { setComposing(false); }}>
+              <Pressable onPress={() => { Keyboard.dismiss(); setComposing(false); }}>
                 <Text style={styles.cancel}>{t("common.cancel")}</Text>
               </Pressable>
             </View>
           ) : null}
-        </ScrollView>
+        </KeyboardForm>
       )}
     </ScreenShell>
   );
@@ -299,7 +303,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.text,
       fontSize: fontSize.secondary
     },
-    multiline: { minHeight: 110, textAlignVertical: "top" },
+    multiline: { minHeight: 110, maxHeight: 160, textAlignVertical: "top" },
     priorities: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
       borderRadius: 999,
@@ -311,9 +315,9 @@ function createStyles(colors: ThemeColors) {
     chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
     chipText: { color: colors.text, fontSize: fontSize.caption },
     chipTextActive: { color: colors.onBrand },
-    photoRow: { flexDirection: "row", gap: 8 },
+    photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     thumb: { width: 64, height: 64, borderRadius: 10, backgroundColor: colors.surfaceMuted },
-    photoActions: { flexDirection: "row", gap: 8 },
+    photoActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     secondary: {
       flexDirection: "row",
       alignItems: "center",

@@ -1,16 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Stack, useRouter } from "expo-router";
-import {
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View
-} from "react-native";
+import { Keyboard, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
-import { AppLoader } from "@/components/universal-loading-state";
+import { AuthField, AuthScreen, FormAction, FormText } from "@/components/auth-form";
+import { usePreferences } from "@/contexts/preferences-context";
+import { useTheme } from "@/theme";
 import { postWithoutAuth } from "@/lib/api-client";
 import {
   extractDrcNationalNumber,
@@ -18,9 +13,6 @@ import {
   toDrcE164,
   validateDrcPhoneInput
 } from "@/lib/phone-input";
-import { fontSize, fontWeight, useTheme } from "@/theme";
-import type { ThemeColors } from "@/theme";
-
 type Mode = "phone" | "email";
 
 type ForgotPasswordOutput = {
@@ -31,7 +23,7 @@ export default function ForgotPasswordScreen(): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { language } = usePreferences();
   const [mode, setMode] = useState<Mode>("phone");
   const [phoneNational, setPhoneNational] = useState("");
   const [email, setEmail] = useState("");
@@ -40,6 +32,8 @@ export default function ForgotPasswordScreen(): React.ReactElement {
   const [sent, setSent] = useState(false);
 
   async function handleSubmit(): Promise<void> {
+    if (isSubmitting) return;
+    Keyboard.dismiss();
     setError(null);
 
     if (mode === "phone") {
@@ -48,7 +42,7 @@ export default function ForgotPasswordScreen(): React.ReactElement {
         setError(phoneError);
         return;
       }
-    } else if (!email.trim().includes("@")) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError(t("auth.forgotInvalidEmail"));
       return;
     }
@@ -61,7 +55,7 @@ export default function ForgotPasswordScreen(): React.ReactElement {
           : { email: email.trim().toLowerCase() };
 
       const result = await postWithoutAuth<ForgotPasswordOutput>(
-        "/api/mobile/auth/forgot-password",
+        `/api/mobile/auth/forgot-password?lang=${language}`,
         body
       );
 
@@ -71,6 +65,8 @@ export default function ForgotPasswordScreen(): React.ReactElement {
       }
 
       setSent(true);
+    } catch {
+      setError(t("errors.genericBody"));
     } finally {
       setIsSubmitting(false);
     }
@@ -79,234 +75,65 @@ export default function ForgotPasswordScreen(): React.ReactElement {
   return (
     <>
       <Stack.Screen options={{ title: t("auth.forgotTitle"), headerShown: false }} />
-      <SafeAreaView style={styles.safeRoot}>
-        <View style={styles.root}>
-          <View style={styles.topBar}>
-            <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-              <Ionicons name="arrow-back" size={22} color={colors.brand} />
-            </Pressable>
-            <Text style={styles.topTitle}>{t("auth.forgotTitle")}</Text>
-            <View style={styles.topSpacer} />
-          </View>
-
-          {sent ? (
-            <View style={styles.card}>
-              <Ionicons name="mail-outline" size={36} color={colors.brand} />
-              <Text style={styles.successTitle}>{t("auth.forgotSentTitle")}</Text>
-              <Text style={styles.successBody}>{t("auth.forgotSentBody")}</Text>
-              <Text style={styles.helpText}>{t("auth.forgotNoEmailAccess")}</Text>
-              <Pressable
-                style={styles.button}
-                onPress={() => {
-                  router.replace("/(auth)/login");
-                }}
-              >
-                <Text style={styles.buttonText}>{t("auth.backToLogin")}</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.card}>
-              <Text style={styles.subtitle}>{t("auth.forgotSubtitle")}</Text>
-
-              {mode === "phone" ? (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>{t("auth.phoneLabel")}</Text>
-                  <View style={styles.inputWrap}>
-                    <Ionicons name="call-outline" size={18} color={colors.iconMuted} />
-                    <Text style={styles.prefix}>+243</Text>
-                    <TextInput
-                      value={formatDrcNationalDisplay(phoneNational)}
-                      onChangeText={(next) => {
-                        setPhoneNational(extractDrcNationalNumber(next));
-                      }}
-                      keyboardType="phone-pad"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      style={styles.input}
-                      placeholder="990 000 000"
-                      placeholderTextColor={colors.textFaint}
-                      maxLength={11}
-                    />
-                  </View>
-                  <Text style={styles.hint}>{t("auth.phoneHint")}</Text>
-                </View>
-              ) : (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>{t("auth.emailLabel")}</Text>
-                  <View style={styles.inputWrap}>
-                    <Ionicons name="mail-outline" size={18} color={colors.iconMuted} />
-                    <TextInput
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      autoComplete="email"
-                      style={styles.input}
-                      placeholder={t("auth.emailPlaceholder")}
-                      placeholderTextColor={colors.textFaint}
-                    />
-                  </View>
-                </View>
-              )}
-
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-
-              <Pressable
-                style={[styles.button, isSubmitting ? styles.buttonDisabled : null]}
-                onPress={() => {
-                  void handleSubmit();
-                }}
+      <AuthScreen title={t(sent ? "auth.forgotSentTitle" : "auth.forgotTitle")}>
+        {sent ? (
+          <>
+            <Ionicons name="mail-open-outline" size={36} color={colors.brand} style={{ alignSelf: "center" }} />
+            <FormText>{t("auth.forgotSentBody")}</FormText>
+          </>
+        ) : (
+          <>
+            <FormText>{t("auth.forgotSubtitle")}</FormText>
+            {mode === "phone" ? (
+              <AuthField
+                key="phone"
+                kind="phone"
+                label={t("auth.phoneLabel")}
+                hint={t("auth.phoneHint")}
+                value={formatDrcNationalDisplay(phoneNational)}
+                editable={!isSubmitting}
+                onChangeText={value => { setError(null); setPhoneNational(extractDrcNationalNumber(value)); }}
+              />
+            ) : (
+              <AuthField
+                key="email"
+                kind="email"
+                label={t("auth.emailLabel")}
+                value={email}
+                editable={!isSubmitting}
+                onChangeText={value => { setError(null); setEmail(value); }}
+                returnKeyType="send"
+                onSubmitEditing={handleSubmit}
+              />
+            )}
+            {error && <FormText error>{error}</FormText>}
+            <View>
+              <FormAction label={t("auth.forgotSubmit")} onPress={handleSubmit} busy={isSubmitting} />
+              <FormAction
+                secondary
+                label={t(mode === "phone" ? "auth.forgotUseEmail" : "auth.forgotUsePhone")}
                 disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <AppLoader size="small" tone="onBrand" />
-                ) : (
-                  <Text style={styles.buttonText}>{t("auth.forgotSubmit")}</Text>
-                )}
-              </Pressable>
-
-              <Pressable
                 onPress={() => {
+                  Keyboard.dismiss();
                   setError(null);
-                  setMode((prev) => (prev === "phone" ? "email" : "phone"));
+                  setMode(prev => prev === "phone" ? "email" : "phone");
                 }}
-                style={styles.switchMode}
-              >
-                <Text style={styles.switchModeText}>
-                  {mode === "phone" ? t("auth.forgotUseEmail") : t("auth.forgotUsePhone")}
-                </Text>
-              </Pressable>
-
-              <Text style={styles.helpText}>{t("auth.forgotNoEmailAccess")}</Text>
+              />
             </View>
-          )}
-        </View>
-      </SafeAreaView>
+          </>
+        )}
+        <FormText>{t("auth.forgotNoEmailAccess")}</FormText>
+        <FormAction
+          label={t("auth.backToLogin")}
+          secondary={!sent}
+          disabled={isSubmitting}
+          onPress={() => {
+            Keyboard.dismiss();
+            if (router.canGoBack()) router.back();
+            else router.replace("/(auth)/login");
+          }}
+        />
+      </AuthScreen>
     </>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    safeRoot: {
-      flex: 1,
-      backgroundColor: colors.backgroundAlt
-    },
-    root: {
-      flex: 1,
-      paddingHorizontal: 12,
-      gap: 12
-    },
-    topBar: {
-      minHeight: 48,
-      flexDirection: "row",
-      alignItems: "center"
-    },
-    backBtn: {
-      width: 40,
-      height: 40,
-      alignItems: "center",
-      justifyContent: "center"
-    },
-    topTitle: {
-      flex: 1,
-      textAlign: "center",
-      fontSize: fontSize.body,
-      fontWeight: fontWeight.semibold,
-      color: colors.text
-    },
-    topSpacer: { width: 40 },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      padding: 20,
-      gap: 14
-    },
-    subtitle: {
-      color: colors.textSecondary,
-      fontSize: fontSize.body,
-      lineHeight: 22
-    },
-    fieldGroup: {
-      gap: 6
-    },
-    label: {
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary
-    },
-    inputWrap: {
-      minHeight: 52,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      backgroundColor: colors.inputBg,
-      paddingHorizontal: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8
-    },
-    prefix: {
-      color: colors.textMuted,
-      fontSize: fontSize.body,
-      fontWeight: fontWeight.semibold
-    },
-    input: {
-      flex: 1,
-      color: colors.text,
-      fontSize: fontSize.body,
-      paddingVertical: 12
-    },
-    hint: {
-      fontSize: fontSize.caption,
-      color: colors.textFaint
-    },
-    error: {
-      color: colors.danger,
-      fontSize: fontSize.secondary
-    },
-    button: {
-      minHeight: 52,
-      borderRadius: 12,
-      backgroundColor: colors.brand,
-      alignItems: "center",
-      justifyContent: "center"
-    },
-    buttonDisabled: {
-      opacity: 0.6
-    },
-    buttonText: {
-      color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: fontWeight.semibold
-    },
-    switchMode: {
-      alignItems: "center",
-      paddingVertical: 4
-    },
-    switchModeText: {
-      color: colors.brand,
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.semibold
-    },
-    helpText: {
-      color: colors.textMuted,
-      fontSize: fontSize.secondary,
-      lineHeight: 20,
-      textAlign: "center"
-    },
-    successTitle: {
-      fontSize: fontSize.emphasis,
-      fontWeight: fontWeight.bold,
-      color: colors.text
-    },
-    successBody: {
-      color: colors.textSecondary,
-      fontSize: fontSize.body,
-      lineHeight: 22
-    }
-  });
 }

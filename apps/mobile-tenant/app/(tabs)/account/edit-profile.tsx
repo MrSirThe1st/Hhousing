@@ -1,11 +1,11 @@
+import { FormInput, KeyboardForm } from "@/components/keyboard-form";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -115,6 +115,7 @@ export default function EditProfileScreen(): React.ReactElement {
   }, [isAuthLoading, load, session?.access_token, t]);
 
   const handleSave = useCallback(async (): Promise<void> => {
+    Keyboard.dismiss();
     if (!fullName.trim()) {
       Alert.alert(t("common.error"), t("account.fullNameRequired"));
       return;
@@ -177,12 +178,13 @@ export default function EditProfileScreen(): React.ReactElement {
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} style={styles.flex} contentContainerStyle={styles.content}>
+      <KeyboardForm showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.field}>
           <Text style={styles.label}>{t("account.fullName")}</Text>
           <View style={styles.inputWrap}>
             <Ionicons name="person-outline" size={16} color={colors.textMuted} />
-            <TextInput
+            <FormInput
+              accessibilityLabel={t("account.fullName")}
               value={fullName}
               onChangeText={setFullName}
               style={styles.input}
@@ -200,7 +202,8 @@ export default function EditProfileScreen(): React.ReactElement {
           <View style={styles.inputWrap}>
             <Ionicons name="call-outline" size={16} color={colors.textMuted} />
             <Text style={styles.prefix}>+243</Text>
-            <TextInput
+            <FormInput
+              accessibilityLabel={t("account.phone")}
               value={formatDrcNationalDisplay(phone)}
               onChangeText={(nextValue) => setPhone(extractDrcNationalNumber(nextValue))}
               style={styles.input}
@@ -224,23 +227,23 @@ export default function EditProfileScreen(): React.ReactElement {
             </Text>
           </View>
         </View>
-      </ScrollView>
 
-      <View style={styles.footerActions}>
-        <Pressable
-          style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
-          onPress={() => { void handleSave(); }}
-          disabled={isSaving}
-        >
-          {isSaving
-            ? <AppLoader tone="onBrand" size="small" />
-            : <Text style={styles.saveBtnText}>{t("account.saveChanges")}</Text>}
-        </Pressable>
+        <View style={styles.footerActions}>
+          <Pressable
+            style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
+            onPress={() => { void handleSave(); }}
+            disabled={isSaving}
+          >
+            {isSaving
+              ? <AppLoader tone="onBrand" size="small" />
+              : <Text style={styles.saveBtnText}>{t("account.saveChanges")}</Text>}
+          </Pressable>
 
-        <Pressable style={styles.cancelBtn} onPress={() => { router.back(); }}>
-          <Text style={styles.cancelBtnText}>{t("common.cancel")}</Text>
-        </Pressable>
-      </View>
+          <Pressable style={styles.cancelBtn} onPress={() => { router.back(); }}>
+            <Text style={styles.cancelBtnText}>{t("common.cancel")}</Text>
+          </Pressable>
+        </View>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }
@@ -251,7 +254,6 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       backgroundColor: colors.backgroundAlt
     },
-    flex: { flex: 1 },
     loadingWrap: {
       flex: 1,
       alignItems: "center",
@@ -272,6 +274,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: "center"
     },
     content: {
+      flexGrow: 1,
       paddingHorizontal: 16,
       paddingTop: 16,
       paddingBottom: 20,
@@ -338,6 +341,7 @@ function createStyles(colors: ThemeColors) {
       fontWeight: fontWeight.regular
     },
     footerActions: {
+      marginTop: "auto",
       borderTopWidth: 1,
       borderTopColor: colors.borderStrong,
       paddingHorizontal: 12,

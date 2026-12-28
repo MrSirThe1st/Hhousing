@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { ScreenLoader } from "@/components/universal-loading-state";
+import { AppLoader } from "@/components/universal-loading-state";
 import { getWithoutAuth } from "@/lib/api-client";
 import { useAuth } from "@/contexts/auth-context";
 import { activationUrl, invitationToken } from "@/lib/invitation";
 import { env } from "@/lib/env";
-import { fontWeight, fontSize, useTheme } from "@/theme";
-import type { ThemeColors } from "@/theme";
+import { AuthScreen, FormAction, FormText } from "@/components/auth-form";
+import { usePreferences } from "@/contexts/preferences-context";
 
 type InvitationValidateData = {
   invitation: {
@@ -23,8 +23,8 @@ export default function AcceptInviteScreen(): React.ReactElement {
   const router = useRouter();
   const { session } = useAuth();
   const [retry, setRetry] = useState(0);
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { language } = usePreferences();
+  const [opening, setOpening] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tenantFullName, setTenantFullName] = useState<string | null>(null);
@@ -60,94 +60,51 @@ export default function AcceptInviteScreen(): React.ReactElement {
     return () => { cancelled = true; };
   }, [t, token, retry]);
 
-  function openWebActivation(): void {
-    if (!token) return;
-    void Linking.openURL(activationUrl(env.apiBaseUrl, token)).catch(() => setError(t("common.error")));
+  async function openWebActivation(): Promise<void> {
+    if (!token || opening) return;
+    setOpening(true);
+    try {
+      await Linking.openURL(activationUrl(env.apiBaseUrl, token, language));
+    } catch {
+      setError(t("auth.activationOpenFailed"));
+    } finally {
+      setOpening(false);
+    }
   }
+
+  const title = isLoading || error ? t("auth.inviteTitle")
+    : tenantFullName ? t("auth.welcomeNamed", { name: tenantFullName }) : t("auth.welcome");
 
   return (
     <>
       <Stack.Screen options={{ title: t("auth.inviteTitle"), headerShown: false }} />
-      <View style={styles.root}>
+      <AuthScreen title={title}>
         {isLoading ? (
-          <ScreenLoader />
+          <>
+            <AppLoader />
+            <FormText>{t("auth.checkingInvite")}</FormText>
+          </>
         ) : (
-          <View style={styles.content}>
-            {error ? (
-              <View style={styles.card}>
-                <Text style={styles.title}>{t("common.error")}</Text>
-                <Text style={styles.body}>{error}</Text>
-                {token ? (
-                  <Pressable style={styles.button} onPress={() => setRetry((value) => value + 1)}>
-                    <Text style={styles.buttonText}>{t("common.retry")}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : (
-              <View style={styles.card}>
-                <Text style={styles.title}>
-                  {tenantFullName
-                    ? t("auth.welcomeNamed", { name: tenantFullName })
-                    : t("auth.welcome")}
-                </Text>
-                <Text style={styles.body}>{t("auth.inviteBody")}</Text>
-                <Pressable style={styles.button} onPress={openWebActivation}>
-                  <Text style={styles.buttonText}>{t("auth.openActivation")}</Text>
-                </Pressable>
-              </View>
-            )}
-            <Pressable accessibilityRole="button" style={styles.button}
-              onPress={() => router.replace(session ? "/(tabs)" : "/(auth)/login")}>
-              <Text style={styles.buttonText}>{t(session ? "tabs.home" : "auth.backToLogin")}</Text>
-            </Pressable>
-          </View>
+          <>
+            {error ? <FormText error>{error}</FormText> : <FormText>{t("auth.inviteBody")}</FormText>}
+            <View>
+              {token && (
+                <FormAction
+                  label={error ? t("common.retry") : t("auth.openActivation")}
+                  busy={opening}
+                  onPress={error ? () => setRetry(value => value + 1) : openWebActivation}
+                />
+              )}
+              <FormAction
+                label={t(session ? "tabs.home" : "auth.backToLogin")}
+                secondary={Boolean(token)}
+                disabled={opening}
+                onPress={() => router.replace(session ? "/(tabs)" : "/(auth)/login")}
+              />
+            </View>
+          </>
         )}
-      </View>
+      </AuthScreen>
     </>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    root: {
-      flex: 1,
-      backgroundColor: colors.backgroundAlt
-    },
-    content: {
-      flex: 1,
-      justifyContent: "center",
-      paddingHorizontal: 20
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      padding: 24,
-      gap: 14
-    },
-    title: {
-      fontSize: fontSize.emphasis,
-      fontWeight: fontWeight.semibold,
-      color: colors.text
-    },
-    body: {
-      fontSize: fontSize.body,
-      lineHeight: 22,
-      color: colors.textMuted
-    },
-    button: {
-      marginTop: 8,
-      borderRadius: 10,
-      minHeight: 52,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.brand
-    },
-    buttonText: {
-      color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: "700"
-    }
-  });
 }

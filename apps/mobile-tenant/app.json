@@ -13,14 +13,14 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.marcim.monespace",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "associatedDomains": [
         "applinks:www.harakaproperty.com"
       ]
     },
     "android": {
       "package": "com.hhousing.tenant",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"

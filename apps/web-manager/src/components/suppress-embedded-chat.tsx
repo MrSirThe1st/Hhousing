@@ -2,11 +2,6 @@
 
 import { useEffect } from "react";
 
-type TawkApi = {
-  hideWidget?: () => void;
-  showWidget?: () => void;
-};
-
 /**
  * Maintenance is often served by a rewrite, so the browser URL is not /maintenance
  * and a chat widget loaded on a previous page can stay on screen. Hide it while
@@ -14,9 +9,8 @@ type TawkApi = {
  */
 export default function SuppressEmbeddedChat(): null {
   useEffect(() => {
-    const view = window as Window & { Tawk_API?: TawkApi };
     const hide = (): void => {
-      view.Tawk_API?.hideWidget?.();
+      window.Tawk_API?.hideWidget?.();
     };
     hide();
     const timer = window.setInterval(hide, 200);
@@ -24,7 +18,7 @@ export default function SuppressEmbeddedChat(): null {
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(stop);
-      view.Tawk_API?.showWidget?.();
+      window.Tawk_API?.showWidget?.();
     };
   }, []);
 

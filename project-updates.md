@@ -2114,3 +2114,19 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Fixed Mon Espace hosted tenant activation for existing Supabase accounts beyond the first Auth page. Production logs showed two HTTP 500 responses after duplicate account creation returned 422 email_exists. Paginate with a timeout and repeated-page protection, recheck concurrent signups, preserve existing passwords and provide safe French guidance for activation failures.
 - Impact: Web-manager invitation acceptance and hosted activation page only. Existing token, organization, brand, role and maintenance checks remain in force. Requires a web deployment. No mobile rebuild, deployment or production account writes performed.
 - Tests: Reproduced the page-two failure with synthetic users before the fix. Web TypeScript and 27 focused invitation, route, error handling and maintenance tests passed. Read-only checks verified production brand and invitation state and the later-page lookup. Independent security review completed. Physical-device retest pending deployment.
+
+---
+
+## 2026-12-28
+- Type: UX
+- Description: Unified Mon Espace login, invitation, recovery and password-change forms with the blue door identity, accessible themed password fields, keyboard-aware scrolling and localized feedback. Hosted activation and recovery receive French or English from the app, allow switching languages and open the app after success. Excluded Tawk from invitation and password setup and recovery routes.
+- Impact: Mobile and web-manager changes are local. The activation link keeps the token in the fragment. Recovery preserves the fixed callback destination. Existing verified launcher icon files remain unchanged. No build, deployment or submission.
+- Tests: Web and mobile TypeScript, 56 targeted web tests and 6 mobile tests passed. Mocked Chromium checks covered 24 hosted and 48 React Native Web layouts at 320, 390 and 430 pixels, French and English, light and dark. Independent security and UI review completed. Native keyboards, OS autofill, app handoff and live Tawk behavior still need device verification.
+
+---
+
+## 2026-12-28
+- Type: Mobile
+- Description: Prepare Mon Espace 1.0.0 (3) with shared keyboard-aware forms for authentication, profile, account deletion, maintenance requests and payment fields. Keep checkout disabled and verified launcher assets unchanged.
+- Impact: Global maintenance disabled through the production admin API. Haraka and Orbit brand flags are off. Existing maintenance messages and security checks preserved.
+- Tests: Mobile TypeScript and two focused keyboard geometry tests passed. Reused activation UI checks. Production synthetic activation, original-password login, invitation reuse rejection and cross-brand rejection passed. Both brands returned authorized web session, membership, mobile profile and maintenance data. The checkout endpoint denied payment. Temporary activation data removed.

@@ -4,6 +4,7 @@ import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useOptionalBrand } from "../contexts/brand-context";
+import { excludesEmbeddedChat, pauseEmbeddedChat } from "./tawk-visibility";
 
 const DEFAULT_PROPERTY_ID = "6a732b3e2502921d483ec339";
 const DEFAULT_WIDGET_ID = "1jvgcml3v";
@@ -13,7 +14,8 @@ const DEFAULT_WIDGET_ID = "1jvgcml3v";
  * Prefer brand.tawk* when present.
  * Haraka (or missing brand chrome): env / Haraka defaults.
  * Non-Haraka brands without DB Tawk IDs: widget disabled (ops must set brands.tawk_*).
- * Hidden on /admin, /reseller, and /maintenance. During a maintenance rewrite the
+ * Excluded from invitation, password setup, recovery, admin and maintenance routes.
+ * During a maintenance rewrite the
  * browser URL stays on the original path, so the root layout also skips this
  * widget when middleware sets x-hh-maintenance-page.
  * Hidden in the Electron desktop shell — Tawk's session API rejects the
@@ -22,23 +24,20 @@ const DEFAULT_WIDGET_ID = "1jvgcml3v";
 export default function TawkToWidget(): React.ReactElement | null {
   const pathname = usePathname();
   const brand = useOptionalBrand();
-  const [enabled, setEnabled] = useState(false);
+  const [browserEnabled, setBrowserEnabled] = useState(false);
+  const excluded = excludesEmbeddedChat(pathname);
 
   useEffect(() => {
-    if (
-      pathname.startsWith("/admin")
-      || pathname.startsWith("/reseller")
-      || pathname === "/maintenance"
-      || window.desktop
-    ) {
-      setEnabled(false);
-      return;
+    setBrowserEnabled(!window.desktop);
+  }, []);
+
+  useEffect(() => {
+    if (excluded && !window.desktop && window.Tawk_API) {
+      return pauseEmbeddedChat(window.Tawk_API);
     }
+  }, [excluded]);
 
-    setEnabled(true);
-  }, [pathname]);
-
-  if (!enabled) {
+  if (!browserEnabled || excluded) {
     return null;
   }
 

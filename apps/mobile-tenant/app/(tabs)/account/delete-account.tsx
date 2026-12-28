@@ -1,11 +1,11 @@
+import { FormInput, KeyboardForm } from "@/components/keyboard-form";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -204,7 +204,7 @@ export default function DeleteAccountScreen(): React.ReactElement {
         <Text style={styles.topTitle}>{t("deleteAccount.title")}</Text>
         <Pressable
           style={styles.infoBtn}
-          onPress={() => { setInfoVisible(true); }}
+          onPress={() => { Keyboard.dismiss(); setInfoVisible(true); }}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={t("deleteAccount.infoTitle")}
@@ -215,9 +215,8 @@ export default function DeleteAccountScreen(): React.ReactElement {
       <View style={styles.headerRule} />
 
       <View style={styles.flex}>
-          <ScrollView
+          <KeyboardForm
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
           >
             <View style={[styles.iconWrap, isPending ? styles.iconWrapPending : null]}>
               <Ionicons
@@ -261,7 +260,8 @@ export default function DeleteAccountScreen(): React.ReactElement {
                 <Text style={styles.confirmLabel}>
                   {t("deleteAccount.typeNameLabel", { name: fullName || "…" })}
                 </Text>
-                <TextInput
+                <FormInput
+                  accessibilityLabel={t("deleteAccount.typeNameLabel", { name: fullName || "…" })}
                   value={typedName}
                   onChangeText={setTypedName}
                   autoCapitalize="words"
@@ -273,14 +273,14 @@ export default function DeleteAccountScreen(): React.ReactElement {
                 />
                 <Pressable
                   style={[styles.dangerBtn, !canDelete ? styles.btnDisabled : null]}
-                  onPress={() => { setConfirmVisible(true); }}
+                  onPress={() => { Keyboard.dismiss(); setConfirmVisible(true); }}
                   disabled={!canDelete}
                 >
                   <Text style={styles.dangerBtnText}>{t("deleteAccount.deleteAction")}</Text>
                 </Pressable>
               </View>
             )}
-          </ScrollView>
+          </KeyboardForm>
         </View>
 
       <Modal

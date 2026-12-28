@@ -342,7 +342,7 @@
 				CODE_SIGN_ENTITLEMENTS = HhousingTenant/HhousingTenant.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = UKYV463CFH;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -381,7 +381,7 @@
 				CODE_SIGN_ENTITLEMENTS = HhousingTenant/HhousingTenant.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = UKYV463CFH;
 				INFOPLIST_FILE = HhousingTenant/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;

@@ -88,3 +88,44 @@ test("payment result ignores supplied amounts and accepts only the matching comp
     assert.equal(state, record === completed ? completed : null);
   }
 });
+
+test("activation keeps the token in the fragment and carries the selected language on the configured host", () => {
+  const { activationUrl, invitationToken } = load("src/lib/invitation.ts", {});
+  for (const language of ["fr", "en"]) {
+    const token = "mock +%&?/#=";
+    const url = new URL(activationUrl("https://tenant.invalid/path", token, language));
+    assert.equal(url.origin, "https://tenant.invalid");
+    assert.equal(url.pathname, "/tenant/activate");
+    assert.equal(url.search, "?lang=" + language);
+    assert.equal(new URLSearchParams(url.hash.slice(1)).get("token"), token);
+  }
+  assert.equal(invitationToken(["unexpected"]), null);
+  assert.equal(invitationToken("   "), null);
+  assert.equal(invitationToken("x".repeat(2049)), null);
+});
+
+test("auth and recovery translations have matching keys", () => {
+  const { auth: en } = require("../src/i18n/locales/en.json");
+  const { auth: fr } = require("../src/i18n/locales/fr.json");
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(fr).sort());
+  for (const key of ["passwordRequirements", "activationOpenFailed", "openActivation", "checkingInvite", "showPassword", "hidePassword"]) {
+    assert.ok(en[key] && fr[key]);
+    assert.notEqual(en[key], fr[key]);
+  }
+});
+
+test("keyboard insets account for headers, bottom tabs and already resized forms", () => {
+  const { keyboardOverlap } = load("src/lib/keyboard-layout.ts", {});
+  assert.equal(keyboardOverlap(80, 700, 520), 260);
+  assert.equal(keyboardOverlap(80, 440, 520), 0);
+  assert.equal(keyboardOverlap(80, 420, 520), 0);
+  assert.equal(keyboardOverlap(80, 300, 50), 300);
+});
+
+test("focused fields scroll into reach and reserve room for an action where possible", () => {
+  const { focusScrollDelta } = load("src/lib/keyboard-layout.ts", {});
+  assert.equal(focusScrollDelta(40, 48, 220), 0);
+  assert.equal(focusScrollDelta(-16, 44, 220), -28);
+  assert.equal(focusScrollDelta(208, 44, 220), 112);
+  assert.equal(focusScrollDelta(100, 160, 180), 88);
+});

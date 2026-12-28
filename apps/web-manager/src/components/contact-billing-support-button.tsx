@@ -2,16 +2,6 @@
 
 import { LEGAL_SITE_NAME, LEGAL_SUPPORT_EMAIL } from "../lib/legal/site-legal";
 
-declare global {
-  interface Window {
-    Tawk_API?: {
-      maximize?: () => void;
-      toggle?: () => void;
-      popup?: () => void;
-    };
-  }
-}
-
 export default function ContactBillingSupportButton(): React.ReactElement {
   function handleClick(): void {
     const api = window.Tawk_API;

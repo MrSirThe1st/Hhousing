@@ -4,14 +4,15 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
+  Keyboard,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { AppLoader, ScreenLoader } from "@/components/universal-loading-state";
+import { AuthField, FormScroll, FormText, FormAction } from "@/components/auth-form";
+import { ScreenLoader } from "@/components/universal-loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { usePreferences } from "@/contexts/preferences-context";
 import { postWithAuth } from "@/lib/api-client";
@@ -43,9 +44,6 @@ export default function ChangePasswordScreen(): React.ReactElement {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successVisible, setSuccessVisible] = useState(false);
@@ -95,6 +93,8 @@ export default function ChangePasswordScreen(): React.ReactElement {
   }
 
   async function handleSubmit(): Promise<void> {
+    if (isSubmitting) return;
+    Keyboard.dismiss();
     setError(null);
 
     if (currentPassword.length < 8) {
@@ -166,94 +166,35 @@ export default function ChangePasswordScreen(): React.ReactElement {
       <View style={styles.headerRule} />
 
       {unlocked ? (
-        <View style={styles.content}>
+        <FormScroll>
           <Text style={styles.subtitle}>{t("auth.changePasswordSubtitle")}</Text>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>{t("auth.currentPasswordLabel")}</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                secureTextEntry={!showCurrent}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-                placeholder={t("auth.passwordPlaceholder")}
-                placeholderTextColor={colors.textFaint}
-              />
-              <Pressable onPress={() => setShowCurrent((v) => !v)} hitSlop={8}>
-                <Ionicons
-                  name={showCurrent ? "eye-off-outline" : "eye-outline"}
-                  size={18}
-                  color={colors.iconMuted}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>{t("auth.newPasswordLabel")}</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                secureTextEntry={!showNew}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-                placeholder={t("auth.passwordPlaceholder")}
-                placeholderTextColor={colors.textFaint}
-              />
-              <Pressable onPress={() => setShowNew((v) => !v)} hitSlop={8}>
-                <Ionicons
-                  name={showNew ? "eye-off-outline" : "eye-outline"}
-                  size={18}
-                  color={colors.iconMuted}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>{t("auth.confirmPasswordLabel")}</Text>
-            <View style={styles.inputWrap}>
-              <TextInput
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!showConfirm}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-                placeholder={t("auth.passwordPlaceholder")}
-                placeholderTextColor={colors.textFaint}
-              />
-              <Pressable onPress={() => setShowConfirm((v) => !v)} hitSlop={8}>
-                <Ionicons
-                  name={showConfirm ? "eye-off-outline" : "eye-outline"}
-                  size={18}
-                  color={colors.iconMuted}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-
-          <Pressable
-            style={[styles.button, isSubmitting ? styles.buttonDisabled : null]}
-            onPress={() => {
-              void handleSubmit();
-            }}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <AppLoader size="small" tone="onBrand" />
-            ) : (
-              <Text style={styles.buttonText}>{t("auth.changePasswordSubmit")}</Text>
-            )}
-          </Pressable>
-        </View>
+          <AuthField
+            kind="current-password"
+            label={t("auth.currentPasswordLabel")}
+            value={currentPassword}
+            editable={!isSubmitting}
+            onChangeText={value => { setError(null); setCurrentPassword(value); }}
+          />
+          <AuthField
+            kind="new-password"
+            label={t("auth.newPasswordLabel")}
+            value={newPassword}
+            hint={t("auth.passwordRequirements")}
+            editable={!isSubmitting}
+            onChangeText={value => { setError(null); setNewPassword(value); }}
+          />
+          <AuthField
+            kind="new-password"
+            label={t("auth.confirmPasswordLabel")}
+            value={confirmPassword}
+            editable={!isSubmitting}
+            onChangeText={value => { setError(null); setConfirmPassword(value); }}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+          />
+          {error && <FormText error>{error}</FormText>}
+          <FormAction label={t("auth.changePasswordSubmit")} onPress={handleSubmit} busy={isSubmitting} />
+        </FormScroll>
       ) : (
         <View style={styles.loading}>
           <Text style={styles.subtitle}>{error ?? t("auth.changePasswordGateBody")}</Text>
@@ -333,45 +274,10 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: 24,
       gap: 16
     },
-    content: {
-      flex: 1,
-      paddingHorizontal: 20,
-      paddingTop: 20,
-      gap: 16
-    },
     subtitle: {
       color: colors.textSecondary,
       fontSize: fontSize.body,
       lineHeight: 22
-    },
-    fieldGroup: {
-      gap: 6
-    },
-    label: {
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary
-    },
-    inputWrap: {
-      minHeight: 52,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      backgroundColor: colors.inputBg,
-      paddingHorizontal: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8
-    },
-    input: {
-      flex: 1,
-      color: colors.text,
-      fontSize: fontSize.body,
-      paddingVertical: 12
-    },
-    error: {
-      color: colors.danger,
-      fontSize: fontSize.secondary
     },
     button: {
       minHeight: 52,
@@ -380,9 +286,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
       justifyContent: "center",
       marginTop: 8
-    },
-    buttonDisabled: {
-      opacity: 0.6
     },
     buttonText: {
       color: colors.onBrand,

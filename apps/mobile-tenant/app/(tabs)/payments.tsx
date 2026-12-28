@@ -1,12 +1,12 @@
+import { FormInput, KeyboardForm } from "@/components/keyboard-form";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
   RefreshControl,
-  ScrollView,
+  Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -276,6 +276,7 @@ export default function PaymentsScreen(): React.ReactElement {
   }, []);
 
   const closePayModal = useCallback((): void => {
+    Keyboard.dismiss();
     stopPolling();
     setIsPayModalVisible(false);
     setIsConfirmPopupVisible(false);
@@ -342,6 +343,7 @@ export default function PaymentsScreen(): React.ReactElement {
   }, [goToFailure, load, router, stopPolling, t]);
 
   const openPayModal = useCallback(async (): Promise<void> => {
+    Keyboard.dismiss();
     setPayError(null);
     setPayStep("form");
     setIsConfirmPopupVisible(false);
@@ -365,6 +367,7 @@ export default function PaymentsScreen(): React.ReactElement {
   }, [isLoading, openPayModal, params.pay, router, totalDue]);
 
   const handleContinueToConfirm = useCallback((): void => {
+    Keyboard.dismiss();
     if (!phoneNumber.trim()) {
       setPayError(t("payments.phoneRequired"));
       return;
@@ -433,6 +436,7 @@ export default function PaymentsScreen(): React.ReactElement {
   );
 
   const cycleFilter = useCallback((): void => {
+    Keyboard.dismiss();
     if (filter === "all") {
       setFilter("pending");
       return;
@@ -475,11 +479,10 @@ export default function PaymentsScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <ScrollView
+      <KeyboardForm
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={false}
@@ -524,7 +527,9 @@ export default function PaymentsScreen(): React.ReactElement {
         <View style={styles.searchRow}>
           <View style={styles.searchInputWrap}>
             <Ionicons name="search-outline" size={18} color={colors.iconMuted} />
-            <TextInput
+            <FormInput
+              accessibilityLabel={t("payments.searchPlaceholder")}
+              returnKeyType="search"
               value={search}
               onChangeText={setSearch}
               placeholder={t("payments.searchPlaceholder")}
@@ -643,7 +648,7 @@ export default function PaymentsScreen(): React.ReactElement {
             </View>
           ))
         )}
-      </ScrollView>
+      </KeyboardForm>
 
       {/* Live Mobile Money pay modal — gated until PawaPay production is ready. */}
       {env.mobilePaymentsEnabled ? (
@@ -658,7 +663,7 @@ export default function PaymentsScreen(): React.ReactElement {
           }
         }}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardForm style={styles.modalBackdrop} contentContainerStyle={styles.sheetContent}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>
@@ -689,7 +694,7 @@ export default function PaymentsScreen(): React.ReactElement {
                       <Pressable
                         key={option.code}
                         style={[styles.providerChip, active && styles.providerChipActive]}
-                        onPress={() => { setSelectedProvider(option.code); }}
+                        onPress={() => { Keyboard.dismiss(); setSelectedProvider(option.code); }}
                       >
                         <View style={styles.providerChipLogoSlot}>
                           <MobileMoneyLogo code={option.code} height={30} />
@@ -700,7 +705,8 @@ export default function PaymentsScreen(): React.ReactElement {
                 </View>
 
                 <Text style={styles.fieldLabel}>{t("payments.phoneLabel")}</Text>
-                <TextInput
+                <FormInput
+                  accessibilityLabel={t("payments.phoneLabel")}
                   value={phoneNumber}
                   onChangeText={setPhoneNumber}
                   placeholder="243973456789"
@@ -736,7 +742,7 @@ export default function PaymentsScreen(): React.ReactElement {
               </>
             ) : null}
           </View>
-        </View>
+        </KeyboardForm>
       </Modal>
 
       <Modal
@@ -1018,9 +1024,9 @@ function createStyles(colors: ThemeColors) {
       fontWeight: "700",
       fontSize: fontSize.secondary
     },
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: colors.overlay,
+    modalBackdrop: { flex: 1, backgroundColor: colors.overlay },
+    sheetContent: {
+      flexGrow: 1,
       justifyContent: "flex-end"
     },
     confirmPopupBackdrop: {

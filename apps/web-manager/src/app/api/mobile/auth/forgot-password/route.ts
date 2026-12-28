@@ -11,7 +11,10 @@ function resolveRedirectTo(request: Request): string {
     ? configured.replace(/\/$/, "")
     : new URL(request.url).origin;
 
-  const nextPath = "/tenant/reset-password";
+  const language = new URL(request.url).searchParams.get("lang");
+  const nextPath = language === "en" || language === "fr"
+    ? `/tenant/reset-password?lang=${language}`
+    : "/tenant/reset-password";
   return `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
 }
 
