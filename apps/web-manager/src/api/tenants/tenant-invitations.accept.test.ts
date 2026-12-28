@@ -29,12 +29,21 @@ describe("acceptTenantInvitation", () => {
     vi.unstubAllGlobals();
   });
 
-  it("does not rotate the password of an existing Auth user", async () => {
+  it.each([1, 2])("reuses an existing Auth user on page %i without changing credentials", async (page) => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).includes("/auth/v1/admin/users") && (!init?.method || init.method === "GET")) {
+        const current = Number(new URL(url).searchParams.get("page") ?? 1);
+        if (current < page) {
+          return Response.json({
+            users: Array.from({ length: 50 }, (_, i) => ({ id: String(i), email: `synthetic-${i}@example.com` }))
+          }, { headers: { link: '<https://example.supabase.co/auth/v1/admin/users?page=2&per_page=50>; rel="next"' } });
+        }
         return new Response(JSON.stringify({
           users: [{ id: "user-1", email: "tenant@example.com" }]
         }), { status: 200 });
+      }
+      if (init?.method === "POST") {
+        return Response.json({ error_code: "email_exists" }, { status: 422 });
       }
       throw new Error(`Unexpected fetch ${url} ${init?.method ?? ""}`);
     });

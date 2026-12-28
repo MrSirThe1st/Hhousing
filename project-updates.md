@@ -2106,3 +2106,11 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Restored Mon Espace’s registered iOS bundle ID and verified Apple prefix for invite links. Configured the Play signing SHA-256 as the Android association default with the existing environment override.
 - Impact: Initialized Android versionCode at 1 and confirmed the existing iOS buildNumber of 1. Production auto-increment targets 2 for both stores. No build, deployment or submission. Verify both public association responses and any Android override after deployment.
 - Tests: Three Android association tests passed. Checked Apple association against Expo config, Xcode project and plist syntax, production payment flag and remote EAS counters.
+
+---
+
+## 2026-12-28
+- Type: Bugfix
+- Description: Fixed Mon Espace hosted tenant activation for existing Supabase accounts beyond the first Auth page. Production logs showed two HTTP 500 responses after duplicate account creation returned 422 email_exists. Paginate with a timeout and repeated-page protection, recheck concurrent signups, preserve existing passwords and provide safe French guidance for activation failures.
+- Impact: Web-manager invitation acceptance and hosted activation page only. Existing token, organization, brand, role and maintenance checks remain in force. Requires a web deployment. No mobile rebuild, deployment or production account writes performed.
+- Tests: Reproduced the page-two failure with synthetic users before the fix. Web TypeScript and 27 focused invitation, route, error handling and maintenance tests passed. Read-only checks verified production brand and invitation state and the later-page lookup. Independent security review completed. Physical-device retest pending deployment.

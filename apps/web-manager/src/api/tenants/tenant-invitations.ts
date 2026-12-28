@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { tenantInviteUrl } from "../../lib/notifications/tenant-links";
 import {
   Permission,
@@ -25,10 +26,9 @@ import { isDeliverableTenantEmail } from "./tenant-password-reset";
 import { createAuditLogRepositoryFromEnv, getSharedPoolFromEnv, normalizeTenantPhoneNumber } from "@hhousing/data-access";
 import type { Tenant } from "@hhousing/domain";
 
-type SupabaseAdminUser = {
-  id: string;
-  email: string;
-};
+const authUserSchema = z.object({ id: z.string().min(1), email: z.string().nullish() });
+const authPageSchema = z.object({ users: z.array(authUserSchema) });
+const authErrorSchema = z.object({ error_code: z.string() });
 
 function buildSyntheticTenantEmail(phoneNormalized: string): string {
   return `${phoneNormalized}@phone.tenant.harakaproperty.local`;
@@ -85,24 +85,38 @@ async function findSupabaseUserByEmail(
   supabaseAdminUrl: string,
   supabaseServiceRoleKey: string,
   email: string
-): Promise<SupabaseAdminUser | null> {
-  const response = await fetch(`${supabaseAdminUrl}/auth/v1/admin/users`, {
-    method: "GET",
-    headers: {
-      apikey: supabaseServiceRoleKey,
-      Authorization: `Bearer ${supabaseServiceRoleKey}`
-    }
-  });
+): Promise<string | null> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const pageSize = 50;
+  // Never forward the service key to a URL supplied by a pagination header.
+  const seenPages = new Set<string>();
+  const signal = AbortSignal.timeout(15_000);
+  for (let page = 1; ; page++) {
+    const url = new URL("/auth/v1/admin/users", supabaseAdminUrl);
+    url.searchParams.set("page", String(page));
+    url.searchParams.set("per_page", String(pageSize));
+    const response = await fetch(url.href, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+      redirect: "error",
+      headers: {
+        apikey: supabaseServiceRoleKey,
+        Authorization: `Bearer ${supabaseServiceRoleKey}`
+      }
+    });
+    if (!response.ok) throw new Error("AUTH_LOOKUP_FAILED");
 
-  if (!response.ok) {
-    throw new Error(`SUPABASE_LOOKUP_FAILED:${response.status}`);
+    const { users } = authPageSchema.parse(await response.json());
+    const firstId = users[0]?.id;
+    if (firstId && seenPages.has(firstId)) throw new Error("AUTH_LOOKUP_FAILED");
+    if (firstId) seenPages.add(firstId);
+    const match = users.find(user => user.email?.trim().toLowerCase() === normalizedEmail);
+    if (match) return match.id;
+    const hasNext = /rel="?next"?/i.test(response.headers.get("link") ?? "");
+    if (users.length === 0 && hasNext) throw new Error("AUTH_LOOKUP_FAILED");
+    if (users.length < pageSize && !hasNext) return null;
   }
-
-  const payload = (await response.json()) as { users?: SupabaseAdminUser[] };
-  const normalizedEmail = email.toLowerCase();
-  return (
-    payload.users?.find((item) => item.email.toLowerCase() === normalizedEmail) ?? null
-  );
 }
 
 async function upsertSupabaseUser(params: {
@@ -111,7 +125,7 @@ async function upsertSupabaseUser(params: {
   email: string;
   password: string;
   phone: string | null;
-}): Promise<string> {
+}): Promise<ApiResult<string>> {
   const existingUser = await findSupabaseUserByEmail(
     params.supabaseAdminUrl,
     params.supabaseServiceRoleKey,
@@ -120,11 +134,12 @@ async function upsertSupabaseUser(params: {
 
   if (existingUser) {
     // Do not rotate an existing account password during tenant invitation accept.
-    return existingUser.id;
+    return { success: true, data: existingUser };
   }
 
   const response = await fetch(`${params.supabaseAdminUrl}/auth/v1/admin/users`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "content-type": "application/json",
       apikey: params.supabaseServiceRoleKey,
@@ -139,12 +154,19 @@ async function upsertSupabaseUser(params: {
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`SUPABASE_USER_UPSERT_FAILED:${response.status}:${text}`);
+    const failure = authErrorSchema.safeParse(await response.json().catch(() => null));
+    if (failure.success && failure.data.error_code === "weak_password") {
+      return { success: false, code: "VALIDATION_ERROR", error: "Choisissez un mot de passe plus robuste." };
+    }
+    if (failure.success && failure.data.error_code === "email_exists") {
+      // A concurrent signup may have completed after the lookup. Never reset its password.
+      const id = await findSupabaseUserByEmail(params.supabaseAdminUrl, params.supabaseServiceRoleKey, params.email);
+      if (id) return { success: true, data: id };
+    }
+    throw new Error("AUTH_CREATION_FAILED");
   }
 
-  const payload = (await response.json()) as { id: string };
-  return payload.id;
+  return { success: true, data: authUserSchema.parse(await response.json()).id };
 }
 
 export interface CreateTenantInvitationRequest {
@@ -503,13 +525,16 @@ export async function acceptTenantInvitation(
     };
   }
 
-  const userId = await upsertSupabaseUser({
+  const account = await upsertSupabaseUser({
     supabaseAdminUrl: deps.supabaseAdminUrl,
     supabaseServiceRoleKey: deps.supabaseServiceRoleKey,
     email: preview.tenantEmail,
     password: parsed.data.password,
     phone: parsed.data.phone ?? preview.tenantPhone
   });
+
+  if (!account.success) return { status: 400, body: account };
+  const userId = account.data;
 
   const existingMembership = await deps.authRepository.getMembershipByUserAndOrg(
     userId,

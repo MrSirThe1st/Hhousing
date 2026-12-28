@@ -1,5 +1,6 @@
 "use client";
 
+import { activationError } from "./activation-result";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
@@ -106,17 +107,15 @@ export default function InvitePage(): React.ReactElement {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, password })
       });
-      const payload = (await response.json()) as { success: boolean; error?: string };
-
-      if (!payload.success) {
-        setError(payload.error ?? "Activation impossible.");
-        setBusy(false);
+      const message = await activationError(response);
+      if (message) {
+        setError(message);
         return;
       }
 
       setPageState("success");
     } catch {
-      setError("Activation impossible. Réessayez.");
+      setError("Connexion au serveur impossible. Vérifiez votre connexion Internet puis réessayez.");
     } finally {
       setBusy(false);
     }
@@ -174,6 +173,9 @@ export default function InvitePage(): React.ReactElement {
             </p>
 
             <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+              <p className="text-sm text-[#475569]">
+                Si vous avez déjà un compte, cette invitation ne modifie pas votre mot de passe.
+              </p>
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold text-[#6B7280]">Mot de passe</span>
                 <div className="flex min-h-[52px] items-center gap-2.5 rounded-[10px] border border-[#C9CFDA] bg-[#F3F4F6] px-3">
@@ -254,7 +256,7 @@ export default function InvitePage(): React.ReactElement {
             </div>
             <h2 className="text-center text-xl font-bold text-[#010a19]">Compte activé !</h2>
             <p className="mt-2 text-center text-sm leading-6 text-[#6B7280]">
-              Connectez-vous dans l&apos;application avec votre numéro de téléphone et le mot de passe que vous venez de créer.
+              Connectez-vous dans Mon Espace avec votre numéro de téléphone. Si vous aviez déjà un compte, utilisez votre mot de passe habituel. Sinon, utilisez celui que vous venez de créer.
             </p>
 
             <div className="mt-6 space-y-3">
