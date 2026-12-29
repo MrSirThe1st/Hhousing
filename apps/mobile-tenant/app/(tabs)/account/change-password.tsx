@@ -14,7 +14,8 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/page-header";
 import { AppButton } from "@/components/app-button";
 import { goBackOrHome } from "@/lib/navigation";
-import { AuthField, FormScroll, FormText, FormAction } from "@/components/auth-form";
+import { KeyboardForm } from "@/components/keyboard-form";
+import { AuthField, FormText, FormAction } from "@/components/auth-form";
 import { ScreenLoader } from "@/components/universal-loading-state";
 import { useAuth } from "@/contexts/auth-context";
 import { usePreferences } from "@/contexts/preferences-context";
@@ -163,7 +164,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
       <PageHeader title={t("settings.changePassword")} onBack={goBackOrHome} />
 
       {unlocked ? (
-        <FormScroll>
+        <KeyboardForm showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <Text style={styles.subtitle}>{t("auth.changePasswordSubtitle")}</Text>
           <AuthField
             kind="current-password"
@@ -191,7 +192,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
           />
           {error && <FormText error>{error}</FormText>}
           <FormAction label={t("auth.changePasswordSubmit")} onPress={handleSubmit} busy={isSubmitting} />
-        </FormScroll>
+        </KeyboardForm>
       ) : (
         <View style={styles.loading}>
           <Text style={styles.subtitle}>{error ?? t("auth.changePasswordGateBody")}</Text>
@@ -266,6 +267,13 @@ function createStyles(colors: ThemeColors) {
       justifyContent: "center",
       paddingHorizontal: 20,
       gap: 16
+    },
+    content: {
+      flexGrow: 1,
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 20,
+      gap: 12
     },
     subtitle: {
       color: colors.textSecondary,

@@ -2136,3 +2136,9 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Prepare Mon Espace 1.0.0 (3) with shared keyboard-aware forms for authentication, profile, account deletion, maintenance requests and payment fields. Keep checkout disabled and verified launcher assets unchanged.
 - Impact: Global maintenance disabled through the production admin API. Haraka and Orbit brand flags are off. Existing maintenance messages and security checks preserved.
 - Tests: Mobile TypeScript and two focused keyboard geometry tests passed. Reused activation UI checks. Production synthetic activation, original-password login, invitation reuse rejection and cross-brand rejection passed. Both brands returned authorized web session, membership, mobile profile and maintenance data. The checkout endpoint denied payment. Temporary activation data removed.
+
+## 2026-12-29
+- Type: Mobile
+- Description: Top-align the Mon Espace change-password form using Edit Profile spacing and the same KeyboardForm container.
+- Impact: Layout only. Authentication, validation, themes and shared keyboard handling are unchanged.
+- Tests: Mobile typecheck with existing Expo route declarations and two keyboard geometry tests passed. React Native Web rendered the French screen in light and dark at four viewport sizes, including reduced-height scrolling. Native keyboard interaction was not tested because the simulator's Expo Go version was incompatible.
