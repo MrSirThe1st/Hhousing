@@ -3,6 +3,12 @@
 Use this file as the first project memory source before searching the codebase.
 
 ## 2026-12-29
+- Type: Fix (Mon Espace maintenance photo upload; migration prepared, not applied)
+- Description: Tenant maintenance photo uploads failed because `0089`/`0090` limited `user_org_ids()` to operators, while `0087` organization-prefix storage policies still required that helper. Mobile continues to upload `{organizationId}/maintenance/{userId}/...` with the tenant JWT. Prepared `0098` adds a tenant-only helper and storage policies for that path. `user_org_ids()` stays operator-only, the bucket stays private, and signed reads stay on the service role. The mobile form now reuses an uploaded object path on retry and deletes unused uploads on cancel. `0098` was not applied. No deploy or EAS build.
+- Impact: `db/migrations/0098_maintenance_photo_tenant_org_prefix.sql`; `apps/web-manager/scripts/verify-0098-storage-policies.mjs`; Mon Espace maintenance submit and photo upload helpers. Hosted storage policies unchanged until `0098` is approved and applied.
+- Tests: Isolated policy script printed `STORAGE_POLICY_OK`, including the post-`0090` tenant denial and the post-`0098` isolation checks. Mobile tests: 18 passed. Targeted maintenance, lease, photo-scope and signed-URL tests passed. `pnpm lint`, `pnpm typecheck` and `pnpm build` passed. `pnpm test`: 644 passed, 4 skipped, 3 pre-existing suite load failures and 2 pre-existing Messages 403s. `pnpm -C apps/mobile-tenant typecheck` passed. Production photo submit was not retried because `0098` is unapplied and production writes were not approved. Security review: PASS WITH NOTES.
+
+## 2026-12-29
 - Type: Mobile (Mon Espace UI, navigation and cache consistency)
 - Description: Maintenance and Prestataires now open as root stack screens so back and swipe return to the originating tab. Secondary headers, buttons and spacing follow Parameters. Home, Profile, Payments, Maintenance and Prestataires show cached data immediately, refresh in the background, keep content on temporary network failure, and support native pull-to-refresh. Cached tenant data is user-scoped and cleared on logout or account switch. Blocking loads use the four-square animation; buttons and pull-to-refresh keep the circular spinner. Mobile Money checkout stayed disabled. No rebuild, deploy or store submission.
 - Impact: `apps/mobile-tenant` navigation, shared UI, query cache and tenant screens. Native SecureStore session storage is unchanged.

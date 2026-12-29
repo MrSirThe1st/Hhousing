@@ -2,7 +2,10 @@ import { supabase } from "./supabase";
 
 const BUCKET = "maintenance-photos";
 
-function extensionFor(mimeType: string | null | undefined, uri: string): { ext: string; contentType: string } {
+export function resolveMaintenancePhotoFormat(
+  mimeType: string | null | undefined,
+  uri: string
+): { ext: string; contentType: string } {
   const mime = mimeType?.toLowerCase() ?? "";
   if (mime.includes("png") || uri.toLowerCase().endsWith(".png")) {
     return { ext: "png", contentType: "image/png" };
@@ -19,6 +22,15 @@ function extensionFor(mimeType: string | null | undefined, uri: string): { ext: 
   return { ext: "jpg", contentType: "image/jpeg" };
 }
 
+export function buildMaintenancePhotoObjectPath(
+  organizationId: string,
+  userId: string,
+  ext: string,
+  uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+): string {
+  return `${organizationId}/maintenance/${userId}/${uniqueSuffix}.${ext}`;
+}
+
 export async function uploadMaintenancePhoto(
   uri: string,
   organizationId: string,
@@ -27,8 +39,11 @@ export async function uploadMaintenancePhoto(
 ): Promise<string> {
   const response = await fetch(uri);
   const body = await response.arrayBuffer();
-  const { ext, contentType } = extensionFor(mimeType, uri);
-  const path = `${organizationId}/maintenance/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  if (body.byteLength === 0) {
+    throw new Error("EMPTY_PHOTO");
+  }
+  const { ext, contentType } = resolveMaintenancePhotoFormat(mimeType, uri);
+  const path = buildMaintenancePhotoObjectPath(organizationId, userId, ext);
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, {
     contentType,
     upsert: false
@@ -40,4 +55,17 @@ export async function uploadMaintenancePhoto(
 
   // Store object path (NHO-41). Clients receive short-lived signed URLs from the API.
   return path;
+}
+
+export async function deleteMaintenancePhotos(paths: string[]): Promise<void> {
+  const uniquePaths = [...new Set(paths.filter((path) => path.length > 0))];
+  if (uniquePaths.length === 0) {
+    return;
+  }
+
+  try {
+    await supabase.storage.from(BUCKET).remove(uniquePaths);
+  } catch {
+    // Best-effort cleanup. Cancel can be retried if the delete does not complete.
+  }
 }

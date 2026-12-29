@@ -78,6 +78,41 @@ describe("maintenance requests", () => {
     expect(stored.current?.photoUrls).toEqual(["org-1/maintenance/user-1/1710000000-abc.jpg"]);
   });
 
+  it("creates a tenant request without photos", async () => {
+    const stored: { current: MaintenanceRequest | null } = { current: null };
+    const repository = {
+      async createMaintenanceRequest(input: { unitId: string; tenantId: string | null; photoUrls?: string[] }) {
+        stored.current = sampleRequest({
+          unitId: input.unitId,
+          tenantId: input.tenantId,
+          photoUrls: input.photoUrls ?? []
+        });
+        return stored.current;
+      }
+    } as unknown as MaintenanceRequestRepository;
+
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      {
+        title: "Fuite",
+        description: "Sous l'évier",
+        priority: "medium"
+      },
+      {
+        repository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_plain"
+      }
+    );
+
+    expect(result.status).toBe(201);
+    expect(stored.current?.photoUrls).toEqual([]);
+  });
+
   it("rejects a tenant request when there is no lease", async () => {
     const result = await createTenantMaintenanceRequest(
       { userId: "user-1", organizationId: "org-1" },

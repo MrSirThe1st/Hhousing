@@ -25,7 +25,7 @@ import { getWithAuth, postWithAuth } from "@/lib/api-client";
 import { cachedGetWithAuth, invalidateQueryCache } from "@/lib/query-cache";
 import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
 import { goBackOrHome } from "@/lib/navigation";
-import { uploadMaintenancePhoto } from "@/lib/upload-maintenance-photo";
+import { deleteMaintenancePhotos, uploadMaintenancePhoto } from "@/lib/upload-maintenance-photo";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -43,6 +43,7 @@ type MaintenanceRequestView = {
 type PickedPhoto = {
   uri: string;
   mimeType?: string | null;
+  uploadedPath?: string;
 };
 
 const PRIORITIES: Priority[] = ["low", "medium", "high", "urgent"];
@@ -136,6 +137,9 @@ export default function MaintenanceScreen(): React.ReactElement {
 
   async function submit(): Promise<void> {
     Keyboard.dismiss();
+    if (submitting) {
+      return;
+    }
     if (title.trim().length === 0 || description.trim().length === 0) {
       setFormError(t("maintenance.required"));
       return;
@@ -156,9 +160,15 @@ export default function MaintenanceScreen(): React.ReactElement {
         setFormError(leaseResult.success ? t("home.noLeaseLinked") : leaseResult.error);
         return;
       }
+      const nextPhotos = [...photos];
       const photoUrls: string[] = [];
-      for (const photo of photos) {
-        photoUrls.push(await uploadMaintenancePhoto(photo.uri, organizationId, userId, photo.mimeType));
+      for (let index = 0; index < nextPhotos.length; index += 1) {
+        const photo = nextPhotos[index];
+        const uploadedPath = photo.uploadedPath
+          ?? await uploadMaintenancePhoto(photo.uri, organizationId, userId, photo.mimeType);
+        nextPhotos[index] = { ...photo, uploadedPath };
+        setPhotos([...nextPhotos]);
+        photoUrls.push(uploadedPath);
       }
 
       const result = await postWithAuth<MaintenanceRequestView>("/api/mobile/maintenance", {
@@ -186,6 +196,18 @@ export default function MaintenanceScreen(): React.ReactElement {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function cancelCompose(): Promise<void> {
+    Keyboard.dismiss();
+    const uploadedPaths = photos.flatMap((photo) => photo.uploadedPath ? [photo.uploadedPath] : []);
+    setTitle("");
+    setDescription("");
+    setPriority("medium");
+    setPhotos([]);
+    setFormError(null);
+    setComposing(false);
+    await deleteMaintenancePhotos(uploadedPaths);
   }
 
   return (
@@ -287,7 +309,7 @@ export default function MaintenanceScreen(): React.ReactElement {
                 pending={submitting}
                 onPress={() => { void submit(); }}
               />
-              <Pressable onPress={() => { Keyboard.dismiss(); setComposing(false); }}>
+              <Pressable disabled={submitting} onPress={() => { void cancelCompose(); }}>
                 <Text style={styles.cancel}>{t("common.cancel")}</Text>
               </Pressable>
             </View>
