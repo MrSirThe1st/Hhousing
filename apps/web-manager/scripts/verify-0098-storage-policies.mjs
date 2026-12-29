@@ -27,6 +27,7 @@ const operatorA = "33333333-3333-4333-8333-333333333333";
 const inactiveTenant = "44444444-4444-4444-8444-444444444444";
 const suspendedTenant = "55555555-5555-4555-8555-555555555555";
 const tenantC = "66666666-6666-4666-8666-666666666666";
+const suspendedAccount = "77777777-7777-4777-8777-777777777777";
 const orgA = "org-a";
 const orgB = "org-b";
 const orgSuspended = "org-suspended";
@@ -66,6 +67,11 @@ create table if not exists public.organization_memberships (
   role text not null default 'tenant',
   status text not null default 'active',
   primary key (user_id, organization_id)
+);
+
+create table if not exists public.platform_user_statuses (
+  user_id uuid primary key,
+  status text not null default 'active'
 );
 
 create or replace function public.user_org_ids()
@@ -173,6 +179,7 @@ try {
   await client.query(migration("0087_maintenance_photo_org_prefix.sql"));
   await client.query("delete from public.organization_memberships");
   await client.query("delete from public.organizations");
+  await client.query("delete from public.platform_user_statuses");
   await client.query("delete from storage.objects");
   await client.query(
     `insert into public.organizations (id, status) values
@@ -188,8 +195,13 @@ try {
      ($5, $2, 'operator', 'active'),
      ($6, $2, 'tenant', 'inactive'),
      ($7, $8, 'tenant', 'active'),
-     ($9, $2, 'tenant', 'active')`,
-    [tenantA, orgA, tenantB, orgB, operatorA, inactiveTenant, suspendedTenant, orgSuspended, tenantC]
+     ($9, $2, 'tenant', 'active'),
+     ($10, $2, 'tenant', 'active')`,
+    [tenantA, orgA, tenantB, orgB, operatorA, inactiveTenant, suspendedTenant, orgSuspended, tenantC, suspendedAccount]
+  );
+  await client.query(
+    "insert into public.platform_user_statuses (user_id, status) values ($1, 'suspended')",
+    [suspendedAccount]
   );
 
   const tenantPath = `${orgA}/maintenance/${tenantA}/photo.jpg`;
@@ -263,6 +275,18 @@ try {
   check(
     "tenant of a suspended organization cannot upload",
     await deniedInsert(suspendedTenant, `${orgSuspended}/maintenance/${suspendedTenant}/suspended.jpg`)
+  );
+  check(
+    "suspended user cannot upload organization prefix",
+    await deniedInsert(suspendedAccount, `${orgA}/maintenance/${suspendedAccount}/suspended-user.jpg`)
+  );
+  check(
+    "legacy user prefix upload is denied",
+    await deniedInsert(tenantA, `${tenantA}/legacy.jpg`)
+  );
+  check(
+    "suspended user cannot upload legacy user prefix",
+    await deniedInsert(suspendedAccount, `${suspendedAccount}/legacy.jpg`)
   );
 
   const operatorPath = `${orgA}/maintenance/${operatorA}/operator.jpg`;

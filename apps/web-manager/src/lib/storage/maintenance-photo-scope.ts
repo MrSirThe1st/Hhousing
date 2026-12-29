@@ -45,6 +45,28 @@ export function isOrganizationScopedMaintenancePhoto(objectPath: string, organiz
 }
 
 /**
+ * Tenant attachments must stay in the caller's organization folder and user id.
+ * Operators still read organization-scoped photos through signed URLs.
+ */
+export function isOwnedOrganizationMaintenancePhoto(
+  objectPath: string,
+  organizationId: string,
+  userId: string
+): boolean {
+  const decoded = decodeStoragePath(objectPath);
+  if (!decoded) {
+    return false;
+  }
+  const [organization, folder, ownerId, ...rest] = decoded.split("/");
+  return (
+    organization === organizationId &&
+    folder === MAINTENANCE_PHOTO_FOLDER &&
+    ownerId === userId &&
+    rest.length > 0
+  );
+}
+
+/**
  * One object key for every stored spelling.
  * `storage://`, signed or authenticated URLs, the bucket prefix, and percent-encoding
  * collapse to the decoded object path. A user id is not part of the comparison.

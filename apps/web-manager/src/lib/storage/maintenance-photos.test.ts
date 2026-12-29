@@ -13,6 +13,7 @@ vi.mock("./documents-storage", async () => {
 });
 
 import { resolveAccessibleMaintenancePhotoUrls } from "./maintenance-photos";
+import { isOwnedOrganizationMaintenancePhoto } from "./maintenance-photo-scope";
 
 describe("resolveAccessibleMaintenancePhotoUrls", () => {
   beforeEach(() => {
@@ -39,5 +40,18 @@ describe("resolveAccessibleMaintenancePhotoUrls", () => {
       objectPath: "org-1/maintenance/user-1/1710000000-abc.jpg",
       expiresInSeconds: 3600
     });
+  });
+
+  it("treats only the caller folder as an owned tenant attachment", () => {
+    expect(isOwnedOrganizationMaintenancePhoto(
+      "org-1/maintenance/user-1/1710000000-abc.jpg",
+      "org-1",
+      "user-1"
+    )).toBe(true);
+    expect(isOwnedOrganizationMaintenancePhoto(
+      "org-1/maintenance/user-2/1710000000-abc.jpg",
+      "org-1",
+      "user-1"
+    )).toBe(false);
   });
 });

@@ -9,7 +9,10 @@ import type {
 } from "@hhousing/domain";
 import { logOperatorAuditEvent } from "../audit-log";
 import { extractStorageObjectPath, MAINTENANCE_PHOTOS_BUCKET } from "../../lib/storage/documents-storage-paths";
-import { isOrganizationScopedMaintenancePhoto } from "../../lib/storage/maintenance-photo-scope";
+import {
+  isOrganizationScopedMaintenancePhoto,
+  isOwnedOrganizationMaintenancePhoto
+} from "../../lib/storage/maintenance-photo-scope";
 import { requirePermission, type TeamPermissionRepository } from "../organizations/permissions";
 import { mapErrorCodeToHttpStatus, requireOperatorSession } from "../shared";
 
@@ -98,6 +101,20 @@ export function organizationScopedPhotoError(urls: string[], organizationId: str
   for (const url of urls) {
     const objectPath = extractStorageObjectPath(url, MAINTENANCE_PHOTOS_BUCKET);
     if (!objectPath || !isOrganizationScopedMaintenancePhoto(objectPath, organizationId)) {
+      return "Chaque photo doit être un fichier de cette organisation.";
+    }
+  }
+  return null;
+}
+
+export function ownedMaintenancePhotoError(
+  urls: string[],
+  organizationId: string,
+  userId: string
+): string | null {
+  for (const url of urls) {
+    const objectPath = extractStorageObjectPath(url, MAINTENANCE_PHOTOS_BUCKET);
+    if (!objectPath || !isOwnedOrganizationMaintenancePhoto(objectPath, organizationId, userId)) {
       return "Chaque photo doit être un fichier de cette organisation.";
     }
   }
@@ -402,7 +419,7 @@ export async function createTenantMaintenanceRequest(
   if (!photos.ok) {
     return failure(400, "VALIDATION_ERROR", photos.error);
   }
-  const photoScope = organizationScopedPhotoError(photos.urls, actor.organizationId);
+  const photoScope = ownedMaintenancePhotoError(photos.urls, actor.organizationId, actor.userId);
   if (photoScope !== null) {
     return failure(400, "VALIDATION_ERROR", photoScope);
   }

@@ -132,6 +132,24 @@ describe("maintenance requests", () => {
     expect(result.body.success).toBe(false);
   });
 
+  it("rejects a tenant photo uploaded by another user in the same organization", async () => {
+    const result = await createTenantMaintenanceRequest(
+      { userId: "user-1", organizationId: "org-1" },
+      { title: "Fuite", description: "Sous l'évier", photoUrls: ["org-1/maintenance/user-2/1710000000-abc.jpg"] },
+      {
+        repository: {} as MaintenanceRequestRepository,
+        leaseRepository: {
+          async getCurrentLeaseByTenantAuthUserId() {
+            return { unitId: "unit-9", tenantId: "tenant-9" } as never;
+          }
+        },
+        createId: () => "mnt_new"
+      }
+    );
+    expect(result.status).toBe(400);
+    expect(result.body.success).toBe(false);
+  });
+
   it("rejects a user-scoped photo even when that user belongs to the organization", async () => {
     const result = await createTenantMaintenanceRequest(
       { userId: "user-shared", organizationId: "org-1" },
