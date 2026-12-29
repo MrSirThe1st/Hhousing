@@ -11,6 +11,8 @@ export interface MembershipCapabilities {
 }
 
 export interface OrganizationMembership {
+  teamFullName?: string | null;
+  teamPhone?: string | null;
   id: string;
   userId: string;
   organizationId: string;

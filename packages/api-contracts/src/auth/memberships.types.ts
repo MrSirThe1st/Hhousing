@@ -11,6 +11,9 @@ export interface ListTeamMemberInvitationsOutput {
 }
 
 export interface InviteOperatorInput {
+  fullName?: string | null;
+  phone?: string | null;
+  functionCodes?: string[];
   organizationId: string;
   email: string;
   role: TeamInviteRole;
@@ -27,6 +30,7 @@ export interface InviteOperatorOutput {
 }
 
 export interface TeamMemberInvitationPreview {
+  fullName?: string | null;
   invitationId: string;
   organizationId: string;
   organizationName: string;

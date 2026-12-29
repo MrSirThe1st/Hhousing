@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { TeamFunctionCode } from "../permissions.types";
 import type { ApiResult } from "../api-result.types";
 import type {
   AcceptTeamMemberInvitationInput,
@@ -23,6 +25,15 @@ function asTeamInviteRole(value: unknown): TeamInviteRole | null {
   return null;
 }
 
+const invitationDetails = z.object({
+  fullName: z.string().trim().min(1).max(120),
+  phone: z.string().trim().max(32).transform(value => value.replace(/[ ().-]/g, ""))
+    .pipe(z.string().regex(/^[+]?[0-9]{7,15}$/)),
+  functionCodes: z.array(z.enum(TeamFunctionCode)).min(1)
+    .max(Object.values(TeamFunctionCode).length)
+    .refine(codes => new Set(codes).size === codes.length)
+});
+
 export function parseInviteOperatorInput(
   input: unknown,
   sessionOrganizationId: string
@@ -36,10 +47,16 @@ export function parseInviteOperatorInput(
     return { success: false, code: "VALIDATION_ERROR", error: "email is required" };
   }
 
-  if (!email.includes("@") || email.length < 5) {
+  if (!z.email().safeParse(email).success) {
     return { success: false, code: "VALIDATION_ERROR", error: "email is not valid" };
   }
 
+  // Preserve email-only requests from older clients without silently dropping partial details.
+  const details = ["fullName", "phone", "functionCodes"].some(key => key in input)
+    ? invitationDetails.safeParse(input) : null;
+  if (details && !details.success) {
+    return { success: false, code: "VALIDATION_ERROR", error: "Vérifiez le nom, le téléphone et les fonctions sélectionnées." };
+  }
   const role = asTeamInviteRole(input.role);
   if (role === null) {
     return {
@@ -52,6 +69,7 @@ export function parseInviteOperatorInput(
   return {
     success: true,
     data: {
+      ...details?.data,
       organizationId: sessionOrganizationId,
       email: email.toLowerCase(),
       role,

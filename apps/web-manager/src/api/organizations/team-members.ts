@@ -1,4 +1,5 @@
 import {
+  canDelegateTeamFunction,
   Permission,
   TeamFunctionCode,
   parseAcceptTeamMemberInvitationInput,
@@ -86,6 +87,7 @@ function mapPreview(
   }
 
   return {
+    fullName: preview.fullName,
     invitationId: preview.invitationId,
     organizationId: preview.organizationId,
     organizationName: preview.organizationName,
@@ -102,21 +104,16 @@ async function findSupabaseUserByEmail(
   supabaseServiceRoleKey: string,
   email: string
 ): Promise<SupabaseAdminUser | null> {
-  const response = await fetch(`${supabaseAdminUrl}/auth/v1/admin/users`, {
-    method: "GET",
-    headers: {
-      apikey: supabaseServiceRoleKey,
-      Authorization: `Bearer ${supabaseServiceRoleKey}`
-    }
-  });
-
-  if (!response.ok) {
-    throw new Error(`SUPABASE_LOOKUP_FAILED:${response.status}`);
+  for (let page = 1; ; page++) {
+    const response = await fetch(`${supabaseAdminUrl}/auth/v1/admin/users?page=${page}&per_page=100`, {
+      headers: { apikey: supabaseServiceRoleKey, Authorization: `Bearer ${supabaseServiceRoleKey}` },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("SUPABASE_LOOKUP_FAILED");
+    const { users } = (await response.json()) as { users: SupabaseAdminUser[] };
+    const match = users.find(user => user.email?.toLowerCase() === email.toLowerCase());
+    if (match || users.length < 100) return match ?? null;
   }
-
-  const payload = (await response.json()) as { users?: SupabaseAdminUser[] };
-  const normalizedEmail = email.toLowerCase();
-  return payload.users?.find((item) => item.email.toLowerCase() === normalizedEmail) ?? null;
 }
 
 async function findSupabaseUserById(
@@ -160,26 +157,16 @@ async function hasSupabaseUserWithEmail(
   return user !== null;
 }
 
-async function upsertSupabaseUser(params: {
+async function createSupabaseUser(params: {
   supabaseAdminUrl: string;
   supabaseServiceRoleKey: string;
   email: string;
   password: string;
   fullName: string;
 }): Promise<string> {
-  const existingUser = await findSupabaseUserByEmail(
-    params.supabaseAdminUrl,
-    params.supabaseServiceRoleKey,
-    params.email
-  );
-
-  const endpoint = existingUser
-    ? `${params.supabaseAdminUrl}/auth/v1/admin/users/${existingUser.id}`
-    : `${params.supabaseAdminUrl}/auth/v1/admin/users`;
-  const method = existingUser ? "PUT" : "POST";
-
-  const response = await fetch(endpoint, {
-    method,
+  const response = await fetch(`${params.supabaseAdminUrl}/auth/v1/admin/users`, {
+    method: "POST",
+    signal: AbortSignal.timeout(10000),
     headers: {
       "content-type": "application/json",
       apikey: params.supabaseServiceRoleKey,
@@ -194,8 +181,7 @@ async function upsertSupabaseUser(params: {
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`SUPABASE_USER_UPSERT_FAILED:${response.status}:${text}`);
+    throw new Error("SUPABASE_USER_CREATE_FAILED");
   }
 
   const payload = (await response.json()) as { id: string };
@@ -278,7 +264,7 @@ async function requireTeamInviteAuthority(
     session.organizationId
   );
 
-  if (currentMembership === null) {
+  if (!currentMembership || currentMembership.status !== "active" || currentMembership.role !== "operator") {
     return {
       success: false,
       code: "FORBIDDEN",
@@ -310,6 +296,26 @@ async function requireTeamInviteAuthority(
   };
 }
 
+async function mayDelegate(
+  session: OperatorAuthSession,
+  repository: AuthRepository,
+  functions: TeamFunctionsRepository | undefined,
+  codes: string[]
+): Promise<boolean> {
+  if (!codes.length) return true;
+  if (!functions) return false;
+  const member = await repository.getMembershipByUserAndOrg(session.userId, session.organizationId);
+  if (!member || member.role !== "operator" || member.status !== "active") return false;
+  const { isAccountOwner } = await import("../../lib/operator-context");
+  const principal = await isAccountOwner(session);
+  const available = await functions.listFunctionsByOrganization(session.organizationId);
+  const held = (await functions.listMemberFunctions(member.id))
+    .filter(item => item.organizationId === session.organizationId)
+    .flatMap(item => item.permissions);
+  return codes.every(code => available.some(item => item.organizationId === session.organizationId
+    && item.functionCode === code && canDelegateTeamFunction(principal, held, item)));
+}
+
 async function createAndSendTeamMemberInvitation(params: {
   repository: AuthRepository;
   createId: () => string;
@@ -324,6 +330,9 @@ async function createAndSendTeamMemberInvitation(params: {
   organizationId: string;
   email: string;
   role: "operator";
+  fullName?: string | null;
+  phone?: string | null;
+  functionCodes?: string[];
   canOwnProperties: boolean;
   createdByUserId: string;
 }): Promise<InviteOperatorOutput> {
@@ -340,6 +349,9 @@ async function createAndSendTeamMemberInvitation(params: {
     id: params.createId(),
     organizationId: params.organizationId,
     email: params.email,
+    fullName: params.fullName,
+    phone: params.phone,
+    functionCodes: params.functionCodes,
     role: params.role,
     canOwnProperties: params.canOwnProperties,
     tokenHash,
@@ -512,6 +524,10 @@ export async function inviteOperator(
     return { status: mapErrorCodeToHttpStatus(parsed.code), body: parsed };
   }
 
+  if (!await mayDelegate(sessionResult.data, deps.repository, deps.teamFunctionsRepository, parsed.data.functionCodes ?? [])) {
+    return { status: 403, body: { success: false, code: "FORBIDDEN", error: "Fonctions non autorisées." } };
+  }
+
   const output = await createAndSendTeamMemberInvitation({
     repository: deps.repository,
     createId: deps.createId,
@@ -519,6 +535,9 @@ export async function inviteOperator(
     inviteLinkBaseUrl: deps.inviteLinkBaseUrl,
     sendInvitationEmail: deps.sendInvitationEmail,
     organizationId: parsed.data.organizationId,
+    fullName: parsed.data.fullName,
+    phone: parsed.data.phone,
+    functionCodes: parsed.data.functionCodes,
     email: parsed.data.email,
     role: parsed.data.role,
     canOwnProperties: parsed.data.canOwnProperties,
@@ -557,6 +576,7 @@ export interface ValidateTeamMemberInvitationResponse {
 }
 
 export interface ValidateTeamMemberInvitationDeps {
+  requestBrandId: string;
   repository: AuthRepository;
   supabaseAdminUrl?: string;
   supabaseServiceRoleKey?: string;
@@ -574,7 +594,7 @@ export async function validateTeamMemberInvitation(
     };
   }
 
-  const preview = await deps.repository.getTeamMemberInvitationPreviewByTokenHash(hashToken(token));
+  const preview = await deps.repository.getTeamMemberInvitationPreviewByTokenHash(hashToken(token), deps.requestBrandId);
   if (preview === null) {
     return {
       status: 404,
@@ -604,7 +624,7 @@ export async function validateTeamMemberInvitation(
 
 export interface AcceptTeamMemberInvitationRequest {
   body: unknown;
-  session: AuthSession | null;
+  session: Pick<AuthSession, "userId"> | null;
 }
 
 export interface AcceptTeamMemberInvitationResponse {
@@ -613,6 +633,7 @@ export interface AcceptTeamMemberInvitationResponse {
 }
 
 export interface AcceptTeamMemberInvitationDeps {
+  requestBrandId: string;
   repository: AuthRepository;
   createMembershipId: () => string;
   supabaseAdminUrl: string;
@@ -629,7 +650,7 @@ export async function acceptTeamMemberInvitation(
   }
 
   const preview = await deps.repository.getTeamMemberInvitationPreviewByTokenHash(
-    hashToken(parsed.data.token)
+    hashToken(parsed.data.token), deps.requestBrandId
   );
   if (preview === null) {
     return {
@@ -638,7 +659,7 @@ export async function acceptTeamMemberInvitation(
     };
   }
 
-  let userId: string;
+  let resolveUserId: () => Promise<string>;
 
   if (request.session !== null) {
     const signedInUser = await findSupabaseUserById(
@@ -661,9 +682,10 @@ export async function acceptTeamMemberInvitation(
       };
     }
 
-    userId = request.session.userId;
+    const verifiedId = request.session.userId;
+    resolveUserId = async () => verifiedId;
   } else {
-    if (!parsed.data.fullName || !parsed.data.password) {
+    if (!(preview.fullName || parsed.data.fullName) || !parsed.data.password) {
       return {
         status: 400,
         body: {
@@ -691,52 +713,37 @@ export async function acceptTeamMemberInvitation(
       };
     }
 
-    userId = await upsertSupabaseUser({
+    const password = parsed.data.password;
+    resolveUserId = () => createSupabaseUser({
       supabaseAdminUrl: deps.supabaseAdminUrl,
       supabaseServiceRoleKey: deps.supabaseServiceRoleKey,
       email: preview.email,
-      password: parsed.data.password,
-      fullName: parsed.data.fullName
+      password,
+      fullName: preview.fullName || parsed.data.fullName || ""
     });
   }
 
-  const existingMembership = await deps.repository.getMembershipByUserAndOrg(
-    userId,
-    preview.organizationId
-  );
-
-  if (existingMembership && existingMembership.role !== preview.role) {
-    return {
-      status: 409,
-      body: {
-        success: false,
-        code: "FORBIDDEN",
-        error: "User already belongs to this organization with another role"
-      }
-    };
+  const accepted = await deps.repository.acceptTeamInvitation({
+    tokenHash: hashToken(parsed.data.token),
+    brandId: deps.requestBrandId,
+    organizationId: preview.organizationId,
+    email: preview.email,
+    resolveUserId,
+    membershipId: deps.createMembershipId()
+  });
+  if (!accepted) {
+    return { status: 409, body: { success: false, code: "FORBIDDEN",
+      error: "Invitation indisponible ou membre déjà inscrit. Contactez votre administrateur." } };
   }
-
-  const membership =
-    existingMembership ??
-    (await deps.repository.createOrganizationMembership({
-      id: deps.createMembershipId(),
-      organizationId: preview.organizationId,
-      userId,
-      role: preview.role,
-      status: "active",
-      canOwnProperties: preview.canOwnProperties
-    }));
-
-  await deps.repository.markTeamMemberInvitationUsed(preview.invitationId);
 
   return {
     status: 200,
     body: {
       success: true,
       data: {
-        userId,
+        userId: accepted.userId,
         organizationId: preview.organizationId,
-        membershipId: membership.id
+        membershipId: accepted.membershipId
       }
     }
   };
@@ -790,6 +797,10 @@ export async function resendTeamMemberInvitation(
     };
   }
 
+  if (!await mayDelegate(sessionResult.data, deps.repository, deps.teamFunctionsRepository, invitation.functionCodes ?? [])) {
+    return { status: 403, body: { success: false, code: "FORBIDDEN", error: "Fonctions non autorisées." } };
+  }
+
   const output = await createAndSendTeamMemberInvitation({
     repository: deps.repository,
     createId: deps.createId,
@@ -797,6 +808,9 @@ export async function resendTeamMemberInvitation(
     inviteLinkBaseUrl: deps.inviteLinkBaseUrl,
     sendInvitationEmail: deps.sendInvitationEmail,
     organizationId: sessionResult.data.organizationId,
+    fullName: invitation.fullName,
+    phone: invitation.phone,
+    functionCodes: invitation.functionCodes,
     email: invitation.email,
     role: invitation.role,
     canOwnProperties: invitation.canOwnProperties,
@@ -987,7 +1001,7 @@ export async function updateMemberFunctions(
     sessionResult.data.userId,
     sessionResult.data.organizationId
   );
-  if (currentMembership === null) {
+  if (!currentMembership || currentMembership.status !== "active" || currentMembership.role !== "operator") {
     return {
       status: 403,
       body: { success: false, code: "FORBIDDEN", error: "Only the account owner or an admin can manage team invitations" }
@@ -1046,6 +1060,10 @@ export async function updateMemberFunctions(
         body: { success: false, code: "VALIDATION_ERROR", error: `Unknown function for this organization: ${functionCode}` }
       };
     }
+  }
+
+  if (!await mayDelegate(sessionResult.data, deps.repository, deps.teamFunctionsRepository, newFunctionCodes)) {
+    return { status: 403, body: { success: false, code: "FORBIDDEN", error: "Fonctions non autorisées." } };
   }
 
   // Replace: clear all current functions then assign the new set

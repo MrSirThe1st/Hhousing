@@ -2130,3 +2130,9 @@ Use this file as the first project memory source before searching the codebase.
 - Description: Prepare Mon Espace 1.0.0 (3) with shared keyboard-aware forms for authentication, profile, account deletion, maintenance requests and payment fields. Keep checkout disabled and verified launcher assets unchanged.
 - Impact: Global maintenance disabled through the production admin API. Haraka and Orbit brand flags are off. Existing maintenance messages and security checks preserved.
 - Tests: Mobile TypeScript and two focused keyboard geometry tests passed. Reused activation UI checks. Production synthetic activation, original-password login, invitation reuse rejection and cross-brand rejection passed. Both brands returned authorized web session, membership, mobile profile and maintenance data. The checkout endpoint denied payment. Temporary activation data removed.
+
+## 2026-12-29
+- Type: Feature
+- Description: Added organization-scoped team contact details and existing RBAC function choices to invitation creation, resend and acceptance for Haraka and Orbit. Acceptance checks the verified email and current sender authority and atomically records membership, grants and token consumption.
+- Impact: Apply additive migration 0097_team_invitation_details before rolling out the server. Existing invitations need no backfill. Roll back application code first and retain columns to preserve new details. Supabase identity creation is separate from PostgreSQL, so retry as a signed-in user if identity creation succeeded before a database failure.
+- Tests: Web TypeScript check and 45 targeted tests passed including isolated PostgreSQL migration and synthetic invitation flows with mocked Supabase Auth and email. No production migration or deployment.

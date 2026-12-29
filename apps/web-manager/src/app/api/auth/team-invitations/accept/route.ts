@@ -1,5 +1,10 @@
+import { getRequestBrandResolution } from "../../../../../lib/brand/resolve-request-brand";
+import { requestBrandIdForAuthorization } from "../../../../../lib/brand/request-brand-filter";
 import { acceptTeamMemberInvitation } from "../../../../../api";
-import { extractAuthSessionFromCookies } from "../../../../../auth/session-adapter";
+import { cookies } from "next/headers";
+import { writeSelectedOrganizationId } from "../../../../../lib/brand/organization-cookie";
+import { writeWorkspaceMode } from "../../../../../lib/auth/workspace-mode";
+import { verifiedCookieUserId } from "../../../../../auth/session-adapter";
 import {
   captureServerEvent,
   readPostHogDistinctId
@@ -28,26 +33,38 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
-  const session = await extractAuthSessionFromCookies();
+  const userId = await verifiedCookieUserId();
   const result = await acceptTeamMemberInvitation(
     {
       body,
-      session
+      session: userId ? { userId } : null
     },
     {
+      requestBrandId: requestBrandIdForAuthorization(await getRequestBrandResolution()),
       repository: createAuthRepo(),
       createMembershipId: () => createId("mbr"),
       supabaseAdminUrl,
       supabaseServiceRoleKey
     }
-  );
+  ).catch(() => null);
+  if (!result) {
+    return jsonResponse(500, {
+      success: false, code: "INTERNAL_ERROR",
+      error: "Activation interrompue. Rouvrez le lien et connectez-vous si votre compte a été créé."
+    });
+  }
 
-  if (result.body.success && session !== null) {
+  if (result.body.success) {
+    const store = await cookies();
+    writeSelectedOrganizationId(store, result.body.data.organizationId);
+    writeWorkspaceMode(store, "operator");
+  }
+  if (result.body.success && userId) {
     await captureServerEvent({
-      distinctId: readPostHogDistinctId(request, session.userId),
+      distinctId: readPostHogDistinctId(request, userId),
       event: "team_invitation_accepted",
       properties: {
-        organization_id: "organizationId" in session ? session.organizationId : undefined,
+        organization_id: result.body.data.organizationId,
         source: "api"
       }
     });

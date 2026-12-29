@@ -56,6 +56,7 @@ function TeamInvitePageContent(): React.ReactElement {
       }
 
       setInvitation(payload.data.invitation);
+      setFullName(payload.data.invitation.fullName ?? "");
       setMode(payload.data.invitation.accountExists ? "login" : "create");
       setLoading(false);
     }
@@ -219,6 +220,7 @@ function TeamInvitePageContent(): React.ReactElement {
                       <input
                         className="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/20"
                         value={fullName}
+                        readOnly={Boolean(invitation.fullName)}
                         onChange={(event) => setFullName(event.target.value)}
                         required
                         disabled={invitation.accountExists}

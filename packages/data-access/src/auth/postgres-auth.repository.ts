@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { Permission, canDelegateTeamFunction, type TeamFunctionCode } from "@hhousing/api-contracts";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { getSharedPool } from "../pg-pool";
 import type { DatabaseEnvSource } from "../database/database-env";
@@ -40,6 +42,8 @@ interface OrganizationRow extends QueryResultRow {
 }
 
 interface OrganizationMembershipRow extends QueryResultRow {
+  team_full_name?: string | null;
+  team_phone?: string | null;
   id: string;
   user_id: string;
   organization_id: string;
@@ -54,6 +58,9 @@ interface TeamMemberInvitationRow extends QueryResultRow {
   id: string;
   organization_id: string;
   organization_name: string;
+  full_name: string | null;
+  phone: string | null;
+  function_codes: string[];
   email: string;
   role: TeamMemberInvitationRole;
   can_own_properties: boolean;
@@ -67,6 +74,9 @@ interface TeamMemberInvitationPreviewRow extends QueryResultRow {
   invitation_id: string;
   organization_id: string;
   organization_name: string;
+  full_name: string | null;
+  phone: string | null;
+  function_codes: string[];
   email: string;
   role: TeamMemberInvitationRole;
   can_own_properties: boolean;
@@ -112,6 +122,8 @@ function mapMembership(row: OrganizationMembershipRow): OrganizationMembership {
   return {
     id: row.id,
     userId: row.user_id,
+    teamFullName: row.team_full_name,
+    teamPhone: row.team_phone,
     organizationId: row.organization_id,
     organizationName: row.organization_name,
     role: row.role,
@@ -128,10 +140,13 @@ function mapTeamMemberInvitation(row: TeamMemberInvitationRow): TeamMemberInvita
     id: row.id,
     organizationId: row.organization_id,
     organizationName: row.organization_name,
+    fullName: row.full_name,
     email: row.email,
     role: row.role,
     canOwnProperties: row.can_own_properties,
     expiresAtIso: toIso(row.expires_at),
+    phone: row.phone,
+    functionCodes: row.function_codes,
     usedAtIso: row.used_at ? toIso(row.used_at) : null,
     revokedAtIso: row.revoked_at ? toIso(row.revoked_at) : null,
     createdAtIso: toIso(row.created_at)
@@ -143,6 +158,7 @@ function mapTeamMemberInvitationPreview(row: TeamMemberInvitationPreviewRow): Te
     invitationId: row.invitation_id,
     organizationId: row.organization_id,
     organizationName: row.organization_name,
+    fullName: row.full_name,
     email: row.email,
     role: row.role,
     canOwnProperties: row.can_own_properties,
@@ -199,6 +215,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            organization.name as organization_name,
            membership.role,
            membership.status,
+           membership.team_full_name, membership.team_phone,
            membership.can_own_properties,
            membership.created_at
          from organization_memberships membership
@@ -220,6 +237,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            organization.name as organization_name,
            membership.role,
            membership.status,
+           membership.team_full_name, membership.team_phone,
            membership.can_own_properties,
            membership.created_at
          from organization_memberships membership
@@ -241,6 +259,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            organization.name as organization_name,
            membership.role,
            membership.status,
+           membership.team_full_name, membership.team_phone,
            membership.can_own_properties,
            membership.created_at
          from organization_memberships membership
@@ -261,6 +280,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            organization.name as organization_name,
            membership.role,
            membership.status,
+           membership.team_full_name, membership.team_phone,
            membership.can_own_properties,
            membership.created_at
          from organization_memberships membership
@@ -333,6 +353,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            organization.name as organization_name,
            membership.role,
            membership.status,
+           membership.team_full_name, membership.team_phone,
            membership.can_own_properties,
            membership.created_at`,
         [userId, organizationId, status]
@@ -376,6 +397,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            invitation.id,
            invitation.organization_id,
            organization.name as organization_name,
+           invitation.full_name, invitation.phone, invitation.function_codes,
            invitation.email,
            invitation.role,
            invitation.can_own_properties,
@@ -416,12 +438,13 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
            can_own_properties,
            token_hash,
            expires_at,
-           created_by_user_id
-         ) values ($1, $2, $3, $4, $5, $6, $7, $8)
+           created_by_user_id, full_name, phone, function_codes
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          returning
            id,
            organization_id,
            '' as organization_name,
+           full_name, phone, function_codes,
            email,
            role,
            can_own_properties,
@@ -437,7 +460,7 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
           input.canOwnProperties,
           input.tokenHash,
           input.expiresAtIso,
-          input.createdByUserId
+          input.createdByUserId, input.fullName ?? null, input.phone ?? null, input.functionCodes ?? []
         ]
       );
 
@@ -452,35 +475,123 @@ export function createPostgresAuthRepository(pool: Pool): AuthRepository {
       });
     },
 
-    async getTeamMemberInvitationPreviewByTokenHash(tokenHash: string): Promise<TeamMemberInvitationPreviewRecord | null> {
+    async getTeamMemberInvitationPreviewByTokenHash(tokenHash: string, brandId: string): Promise<TeamMemberInvitationPreviewRecord | null> {
       const result = await pool.query<TeamMemberInvitationPreviewRow>(
         `select
            invitation.id as invitation_id,
            invitation.organization_id,
            organization.name as organization_name,
+           invitation.full_name, invitation.phone, invitation.function_codes,
            invitation.email,
            invitation.role,
            invitation.can_own_properties,
            invitation.expires_at
          from team_member_invitations invitation
          join organizations organization on organization.id = invitation.organization_id
-         where invitation.token_hash = $1
+         where invitation.token_hash = $1 and organization.brand_id = $2 and organization.status = 'active'
            and invitation.used_at is null
            and invitation.revoked_at is null
            and invitation.expires_at > now()`,
-        [tokenHash]
+        [tokenHash, brandId]
       );
 
       return result.rows[0] ? mapTeamMemberInvitationPreview(result.rows[0]) : null;
     },
 
-    async markTeamMemberInvitationUsed(invitationId: string): Promise<void> {
-      await pool.query(
-        `update team_member_invitations
-         set used_at = now()
-         where id = $1`,
-        [invitationId]
-      );
+    async acceptTeamInvitation(input) {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const reject = async () => {
+          await client.query("rollback");
+          return null;
+        };
+        const org = input.organizationId;
+        // Serialize competing claims. Never trust contact details or roles from the accept body.
+        const { rows: [invite] } = await client.query<TeamMemberInvitationRow & {
+          created_by_user_id: string;
+          principal_user_id: string;
+        }>(
+          `select i.*, o.principal_user_id
+             from team_member_invitations i join organizations o on o.id = i.organization_id
+            where i.token_hash = $1 and i.organization_id = $2 and o.brand_id = $3
+              and lower(i.email) = lower($4) and i.role = 'operator' and o.status = 'active'
+              and i.used_at is null and i.revoked_at is null and i.expires_at > clock_timestamp()
+            for update of i for share of o`,
+          [input.tokenHash, org, input.brandId, input.email]
+        );
+        if (!invite) return await reject();
+
+        const { rows: [sender] } = await client.query<{ id: string }>(
+          `select id from organization_memberships where organization_id = $1 and user_id = $2
+              and role = 'operator' and status = 'active' for share`, [org, invite.created_by_user_id]
+        );
+        if (!sender) return await reject();
+        const principal = invite.principal_user_id === invite.created_by_user_id;
+        const { rows: grants } = await client.query<{ permissions: string[] }>(
+          `select f.permissions from member_functions m join team_functions f
+             on f.id = m.function_id and f.organization_id = m.organization_id
+           where m.organization_id = $1 and m.member_id = $2 for share of m, f`, [org, sender.id]
+        );
+        if (grants.some(g => !Array.isArray(g.permissions) || g.permissions.some(p => typeof p !== "string"))) {
+          return await reject();
+        }
+        const held = grants.flatMap(g => g.permissions);
+        if (!principal && !held.includes("*") && !held.includes(Permission.MANAGE_TEAM)) return await reject();
+
+        const { rows: targets } = await client.query<{
+          id: string; functionCode: TeamFunctionCode; permissions: string[];
+        }>(
+          `select id, function_code as "functionCode", permissions from team_functions
+           where organization_id = $1 and function_code = any($2::text[]) for share`,
+          [org, invite.function_codes]
+        );
+        if (targets.length !== invite.function_codes.length ||
+            !targets.every(target => Array.isArray(target.permissions) && target.permissions.every(p => typeof p === "string")
+              && canDelegateTeamFunction(principal, held, target))) return await reject();
+
+        const suspended = async (id: string) => (await client.query(
+          "select 1 from platform_user_statuses where user_id::text = $1 and status = 'suspended'", [id]
+        )).rows.length > 0;
+        if (await suspended(invite.created_by_user_id)) return await reject();
+        // Only create a new identity after locking and rechecking the invitation and grants.
+        const userId = await input.resolveUserId();
+        if (await suspended(userId)) return await reject();
+        const { rows: [created] } = await client.query<{ id: string }>(
+          `insert into organization_memberships
+             (id, organization_id, user_id, role, status, can_own_properties, team_full_name, team_phone)
+           values ($1, $2, $3, 'operator', 'active', $4, $5, $6)
+           on conflict (organization_id, user_id) do nothing returning id`,
+          [input.membershipId, org, userId, invite.can_own_properties, invite.full_name, invite.phone]
+        );
+        // Only legacy invitations can acknowledge an already active operator. Never change existing grants.
+        if (!created && targets.length) return await reject();
+        const member = created ?? (await client.query<{ id: string }>(
+          `select id from organization_memberships where organization_id = $1 and user_id = $2
+            and role = 'operator' and status = 'active' for share`, [org, userId]
+        )).rows[0];
+        if (!member) return await reject();
+        for (const target of targets) {
+          await client.query(
+            `insert into member_functions (id, organization_id, member_id, function_id, assigned_by)
+             values ($1, $2, $3, $4, $5)`,
+            [randomUUID(), org, member.id, target.id, invite.created_by_user_id]
+          );
+        }
+        const claimed = await client.query(
+          `update team_member_invitations set used_at = clock_timestamp()
+           where id = $1 and organization_id = $2 and used_at is null and revoked_at is null
+             and expires_at > clock_timestamp()`, [invite.id, org]
+        );
+        if (claimed.rowCount !== 1) return await reject();
+        await client.query("commit");
+        return { userId, membershipId: member.id };
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
     },
 
     async createOperatorAccount(

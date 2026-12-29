@@ -115,25 +115,23 @@ async function listMemberIdentities(userIds: string[]): Promise<Map<string, Memb
     return new Map();
   }
 
-  const response = await fetch(`${supabaseAdminUrl}/auth/v1/admin/users`, {
-    method: "GET",
-    headers: {
-      apikey: supabaseServiceRoleKey,
-      Authorization: `Bearer ${supabaseServiceRoleKey}`
-    },
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    return new Map();
+  const ids = new Set(userIds);
+  const matches: SupabaseAdminUser[] = [];
+  for (let page = 1; ids.size; page++) {
+    const response = await fetch(`${supabaseAdminUrl}/auth/v1/admin/users?page=${page}&per_page=100`, {
+      headers: { apikey: supabaseServiceRoleKey, Authorization: `Bearer ${supabaseServiceRoleKey}` },
+      cache: "no-store"
+    });
+    if (!response.ok) break;
+    const { users = [] } = (await response.json()) as { users?: SupabaseAdminUser[] };
+    for (const user of users) {
+      if (ids.delete(user.id)) matches.push(user);
+    }
+    if (users.length < 100) break;
   }
 
-  const payload = (await response.json()) as { users?: SupabaseAdminUser[] };
-  const ids = new Set(userIds);
-
   return new Map(
-    (payload.users ?? [])
-      .filter((user) => ids.has(user.id))
+    matches
       .map((user) => {
         const email = typeof user.email === "string" && user.email.trim().length > 0
           ? user.email.trim()
@@ -220,7 +218,7 @@ export default async function TeamPage(): Promise<React.ReactElement> {
   const members = dedupeMembersByUser(memberships.map((membership) => ({
     ...membership,
     displayName:
-      memberIdentities.get(membership.userId)?.displayName ??
+      membership.teamFullName ?? memberIdentities.get(membership.userId)?.displayName ??
       buildFallbackName(memberIdentities.get(membership.userId)?.email ?? null, membership.role),
     email: memberIdentities.get(membership.userId)?.email ?? null,
     avatarUrl: memberIdentities.get(membership.userId)?.avatarUrl ?? null,

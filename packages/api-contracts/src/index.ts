@@ -302,6 +302,7 @@ export {
 export {
   Permission,
   TeamFunctionCode,
+  canDelegateTeamFunction,
   type TeamFunction,
   type MemberFunction,
   type MemberWithFunctions

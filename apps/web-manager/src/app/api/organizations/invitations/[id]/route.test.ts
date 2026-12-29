@@ -10,6 +10,10 @@ const {
   extractAuthSessionFromCookiesMock: vi.fn()
 }));
 
+vi.mock("../../../../../lib/brand/team-invite-url", () => ({
+  teamInviteUrl: async () => "http://localhost:3000/team-invite"
+}));
+
 vi.mock("../../../../../api", async () => {
   const actual = await vi.importActual<typeof import("../../../../../api")>("../../../../../api");
   return {

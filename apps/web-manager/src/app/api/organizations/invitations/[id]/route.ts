@@ -1,3 +1,4 @@
+import { teamInviteUrl } from "../../../../../lib/brand/team-invite-url";
 import {
   resendTeamMemberInvitation,
   revokeTeamMemberInvitation
@@ -17,18 +18,21 @@ export async function POST(
 ): Promise<Response> {
   const { id } = await params;
 
+  const session = await extractAuthSessionFromCookies();
+  const inviteLinkBaseUrl = await teamInviteUrl(session);
+  if (!inviteLinkBaseUrl) {
+    return jsonResponse(403, { success: false, code: "FORBIDDEN", error: "Organisation non autorisée sur ce domaine." });
+  }
   const result = await resendTeamMemberInvitation(
     {
       invitationId: id,
-      session: await extractAuthSessionFromCookies()
+      session
     },
     {
       repository: createAuthRepo(),
       teamFunctionsRepository: createTeamFunctionsRepo(),
       createId: () => createId("tmi"),
-      inviteLinkBaseUrl:
-        process.env.TEAM_MEMBER_INVITE_URL_BASE?.trim() ||
-        "http://localhost:3000/team-invite",
+      inviteLinkBaseUrl,
       sendInvitationEmail: createTeamMemberInvitationEmailSenderFromEnv()
     }
   );

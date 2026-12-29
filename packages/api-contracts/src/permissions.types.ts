@@ -94,3 +94,16 @@ export interface MemberWithFunctions {
   status: 'active' | 'invited' | 'inactive';
   createdAt: Date;
 }
+
+/** Apply the same delegation ceiling when inviting, resending and accepting. */
+export function canDelegateTeamFunction(
+  principal: boolean,
+  held: readonly string[],
+  target: Pick<TeamFunction, "functionCode" | "permissions">
+): boolean {
+  if (!Object.values(TeamFunctionCode).includes(target.functionCode)) return false;
+  if (principal || held.includes("*")) return true;
+  return held.includes(Permission.MANAGE_TEAM)
+    && (target.functionCode !== TeamFunctionCode.ADMIN || held.includes(Permission.MANAGE_ORG))
+    && target.permissions.every(permission => held.includes(permission));
+}

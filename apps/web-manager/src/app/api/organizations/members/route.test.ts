@@ -18,6 +18,10 @@ const {
   sendTeamMemberInvitationEmailMock: vi.fn()
 }));
 
+vi.mock("../../../../lib/brand/team-invite-url", () => ({
+  teamInviteUrl: async () => "http://localhost:3000/team-invite"
+}));
+
 vi.mock("../../../../auth/session-adapter", () => ({
   extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
 }));

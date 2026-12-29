@@ -148,7 +148,7 @@ export async function extractTenantSessionFromRequest(
  * Extract auth session from request cookies (for API routes).
  * Request-scoped so multiple handlers in one render don't re-hit Supabase Auth.
  */
-export const extractAuthSessionFromCookies = cache(async function extractAuthSessionFromCookies(): Promise<AuthSession | null> {
+export const verifiedCookieUserId = cache(async function verifiedCookieUserId(): Promise<string | null> {
   const cookieStore = await cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -171,9 +171,10 @@ export const extractAuthSessionFromCookies = cache(async function extractAuthSes
     data: { user }
   } = await supabase.auth.getUser();
 
-  if (user === null) {
-    return null;
-  }
+  return user?.id ?? null;
+});
 
-  return resolveAuthSessionForUserId(user.id);
+export const extractAuthSessionFromCookies = cache(async function extractAuthSessionFromCookies(): Promise<AuthSession | null> {
+  const userId = await verifiedCookieUserId();
+  return userId ? resolveAuthSessionForUserId(userId) : null;
 });

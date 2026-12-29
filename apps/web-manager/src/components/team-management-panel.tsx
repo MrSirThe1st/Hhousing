@@ -5,7 +5,7 @@ import StatusBadge from "@/components/status-badge";
 import UiIcon from "@/components/ui-icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TeamFunctionCode, type TeamFunction } from "@hhousing/api-contracts";
+import { canDelegateTeamFunction, TeamFunctionCode, type TeamFunction } from "@hhousing/api-contracts";
 import type { OrganizationMembership, TeamMemberInvitation } from "@hhousing/domain";
 import { deleteWithAuth, patchWithAuth, postWithAuth } from "../lib/api-client";
 import ActionToast from "./action-toast";
@@ -128,19 +128,19 @@ function getRoleSummary(teamFunction: TeamFunction): string {
 
 function getFunctionLabel(teamFunction: TeamFunction): string {
   if (teamFunction.functionCode === TeamFunctionCode.LEASING_AGENT) {
-    return "Property Manager";
+    return "Gestionnaire locatif";
   }
 
   if (teamFunction.functionCode === TeamFunctionCode.ACCOUNTANT) {
-    return "Accountant";
+    return "Comptable";
   }
 
   if (teamFunction.functionCode === TeamFunctionCode.MAINTENANCE_MANAGER) {
-    return "Maintenance Technician";
+    return "Responsable maintenance";
   }
 
   if (teamFunction.functionCode === TeamFunctionCode.ADMIN) {
-    return "Admin";
+    return "Administrateur";
   }
 
   return teamFunction.displayName;
@@ -148,10 +148,10 @@ function getFunctionLabel(teamFunction: TeamFunction): string {
 
 function getPrimaryRoleLabel(member: TeamDashboardMember): string {
   if (member.functions.some((teamFunction) => isAdminFunction(teamFunction))) {
-    return "Administrator";
+    return "Administrateur";
   }
 
-  return member.functions[0] ? getFunctionLabel(member.functions[0]) : "No role";
+  return member.functions[0] ? getFunctionLabel(member.functions[0]) : "Aucune fonction";
 }
 
 function matchesMemberSearch(member: TeamDashboardMember, searchTerm: string): boolean {
@@ -163,6 +163,7 @@ function matchesMemberSearch(member: TeamDashboardMember, searchTerm: string): b
   return [
     member.displayName,
     member.email ?? "",
+    member.teamPhone ?? "",
     member.role,
     ...member.functions.map((teamFunction) => teamFunction.displayName)
   ].some((value) => value.toLowerCase().includes(normalizedSearchTerm));
@@ -174,7 +175,7 @@ function matchesInvitationSearch(invitation: TeamMemberInvitation, searchTerm: s
     return true;
   }
 
-  return invitation.email.toLowerCase().includes(normalizedSearchTerm);
+  return [invitation.email, invitation.fullName, invitation.phone].some(value => value?.toLowerCase().includes(normalizedSearchTerm));
 }
 
 function createFunctionDrafts(members: TeamDashboardMember[]): Record<string, string[]> {
@@ -200,6 +201,13 @@ export default function TeamManagementPanel({
   const [searchTerm, setSearchTerm] = useState("");
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [invitePhone, setInvitePhone] = useState("");
+  const [inviteCodes, setInviteCodes] = useState<string[]>([]);
+  const held = currentMember?.functions.flatMap(item => item.permissions) ?? [];
+  const assignable = availableFunctions.filter(item =>
+    canDelegateTeamFunction(accountOwner?.userId === currentUserId, held, item)
+  );
   const [busyInvite, setBusyInvite] = useState(false);
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
@@ -239,7 +247,10 @@ export default function TeamManagementPanel({
 
     try {
       const result = await postWithAuth<{ invitationId: string }>("/api/organizations/members", {
-        email: inviteEmail.trim()
+        email: inviteEmail.trim(),
+        fullName: inviteName.trim(),
+        phone: invitePhone.trim(),
+        functionCodes: inviteCodes
       });
 
       if (!result.success) {
@@ -250,6 +261,9 @@ export default function TeamManagementPanel({
 
       setMessage(`Invitation envoyée à ${inviteEmail.trim()}.`);
       setInviteEmail("");
+      setInviteName("");
+      setInvitePhone("");
+      setInviteCodes([]);
       setInviteModalOpen(false);
       setBusyInvite(false);
       router.refresh();
@@ -366,8 +380,8 @@ export default function TeamManagementPanel({
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Nom</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Statut</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Contact</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Email</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Role</th>
               </tr>
             </thead>
@@ -388,7 +402,7 @@ export default function TeamManagementPanel({
                   <td className="px-4 py-3">
                     <StatusBadge tone={member.status === "active" ? "positive" : member.status === "inactive" ? "neutral" : "pending"}>{formatStatus(member.status)}</StatusBadge>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{member.email || "—"}</td>
+                  <td className="px-4 py-3 text-slate-600">{member.email || "—"}{member.teamPhone && <div>{member.teamPhone}</div>}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       {accountOwner?.userId === member.userId ? (
@@ -501,7 +515,7 @@ export default function TeamManagementPanel({
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
               <h2 className="text-sm font-semibold text-slate-900">Comment ca fonctionne</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Le compte principal a deja l'acces complet. Les roles ne se donnent qu'aux membres invites, une fois leur compte active. Invite un membre, attends qu'il accepte, puis configure ses roles.
+                Le compte principal dispose de tous les accès. Choisissez les fonctions lors de l’invitation et ajustez-les ensuite depuis la fiche du membre.
               </p>
             </div>
 
@@ -543,7 +557,7 @@ export default function TeamManagementPanel({
                 </div>
                 <p className="text-base font-semibold text-slate-900">No members to configure</p>
                 <p className="mt-2 max-w-lg text-sm text-slate-600">
-                  Invitez un membre d'equipe pour commencer. Une fois son compte active, vous pourrez lui attribuer des roles.
+                  Invitez un membre et choisissez ses fonctions.
                 </p>
               </div>
             ) : (
@@ -552,8 +566,8 @@ export default function TeamManagementPanel({
                   <thead className="border-b border-slate-200 bg-slate-50">
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Nom</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Statut</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Contact</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Email</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Role</th>
                       {canManageTeam ? (
                         <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">Actions</th>
@@ -577,14 +591,14 @@ export default function TeamManagementPanel({
                         <td className="px-4 py-3 text-slate-600">
                           <StatusBadge tone={member.status === "active" ? "positive" : member.status === "inactive" ? "neutral" : "pending"}>{formatStatus(member.status)}</StatusBadge>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{member.email || "—"}</td>
+                        <td className="px-4 py-3 text-slate-600">{member.email || "—"}{member.teamPhone && <div>{member.teamPhone}</div>}</td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-1.5">
-                            <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${getPrimaryRoleLabel(member) === "Administrator" ? "bg-[#0063fe]/10 text-[#0063fe]" : "bg-slate-100 text-slate-700"}`}>
+                            <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${member.functions.some(isAdminFunction) ? "bg-[#0063fe]/10 text-[#0063fe]" : "bg-slate-100 text-slate-700"}`}>
                               {getPrimaryRoleLabel(member)}
                             </span>
                             {member.functions.length > 1
-                              ? member.functions.slice(1).map((teamFunction) => (
+                              ? member.functions.filter(item => item !== (member.functions.find(isAdminFunction) ?? member.functions[0])).map((teamFunction) => (
                                   <span key={teamFunction.id} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                                     {getFunctionLabel(teamFunction)}
                                   </span>
@@ -630,7 +644,11 @@ export default function TeamManagementPanel({
                     return (
                       <div key={invitation.id} className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">{invitation.email}</p>
+                          <p className="text-sm font-semibold text-slate-900">{invitation.fullName || invitation.email}</p>
+                          {invitation.fullName && <p className="text-sm text-slate-600">{invitation.email} · {invitation.phone}</p>}
+                          <p className="text-xs text-slate-600">{availableFunctions
+                            .filter(item => invitation.functionCodes?.includes(item.functionCode))
+                            .map(getFunctionLabel).join(" · ")}</p>
                           <p className="mt-0.5 text-xs text-slate-500">Expire le {formatDate(invitation.expiresAtIso)}</p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
@@ -677,14 +695,14 @@ export default function TeamManagementPanel({
           aria-label="Inviter un nouveau membre"
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl"
+            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
                 <h2 className="text-xl font-semibold text-slate-900">Inviter un nouveau membre</h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Les roles seront attribues apres activation du compte
+                  Les fonctions choisies prendront effet dès l’acceptation.
                 </p>
               </div>
               <button
@@ -699,6 +717,18 @@ export default function TeamManagementPanel({
 
             <form onSubmit={handleInvite} className="space-y-5 px-6 py-5">
               <div className="grid gap-4 md:grid-cols-2">
+                <label className="block text-sm font-medium text-slate-700">
+                  Nom complet
+                  <input required maxLength={120} value={inviteName} autoComplete="off"
+                    onChange={event => setInviteName(event.target.value)} disabled={busyInvite}
+                    className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15" />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  Téléphone
+                  <input required type="tel" value={invitePhone} maxLength={32} placeholder="+243 …"
+                    onChange={event => setInvitePhone(event.target.value)} disabled={busyInvite}
+                    className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0063fe] focus:ring-2 focus:ring-[#0063fe]/15" />
+                </label>
                 <label className="block md:col-span-2">
                   <span className="text-sm font-semibold text-slate-700">Email *</span>
                   <input
@@ -712,11 +742,21 @@ export default function TeamManagementPanel({
                   />
                 </label>
               </div>
-
-              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-                <p className="font-medium">Note importante</p>
-                <p className="mt-1 text-blue-600">Les champs nom, telephone et role detaille ne sont pas encore supportes. Cette fenetre reste fonctionnelle sur les donnees disponibles.</p>
-              </div>
+              <fieldset disabled={busyInvite} className="space-y-2">
+                <legend className="mb-2 text-sm font-semibold text-slate-900">Fonctions · au moins une</legend>
+                {assignable.map(item => (
+                  <label key={item.id} className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 px-3 py-2 hover:border-blue-400">
+                    <input type="checkbox" checked={inviteCodes.includes(item.functionCode)}
+                      onChange={() => setInviteCodes(previous => previous.includes(item.functionCode)
+                        ? previous.filter(code => code !== item.functionCode) : [...previous, item.functionCode])} />
+                    <span className="text-sm font-medium text-slate-900">{getFunctionLabel(item)}
+                      <span className="block text-xs font-normal text-slate-600">{getRoleSummary(item)}</span>
+                    </span>
+                  </label>
+                ))}
+                {!assignable.length && <p>Aucune fonction autorisée. Contactez le responsable du compte.</p>}
+              </fieldset>
+              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4">
                 <button
@@ -728,7 +768,7 @@ export default function TeamManagementPanel({
                 </button>
                 <PendingButton pending={busyInvite}
                   type="submit"
-                  disabled={!inviteAuthority || busyInvite || inviteEmail.trim().length === 0}
+                  disabled={!inviteAuthority || busyInvite || !inviteEmail.trim() || !inviteName.trim() || !invitePhone.trim() || !inviteCodes.length}
                   className="hh-btn hh-btn-primary"
                 >
                   Envoyer l'invitation
@@ -769,7 +809,7 @@ export default function TeamManagementPanel({
             <div className="space-y-4 bg-slate-50 px-6 py-5">
               <div className="grid gap-2 md:grid-cols-2">
                 {availableFunctions.map((teamFunction) => {
-                  const disabled = busyMemberId === configuringMember.id || (isAdminFunction(teamFunction) && !canAssignAdmin);
+                  const disabled = busyMemberId === configuringMember.id || !assignable.includes(teamFunction);
                   const selectedFunctions = functionDrafts[configuringMember.id] ?? [];
 
                   return (

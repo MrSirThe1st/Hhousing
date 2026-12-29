@@ -25,6 +25,9 @@ export interface CreateOrganizationMembershipRecordInput {
 }
 
 export interface CreateTeamMemberInvitationRecordInput {
+  fullName?: string | null;
+  phone?: string | null;
+  functionCodes?: string[];
   id: string;
   organizationId: string;
   email: string;
@@ -36,6 +39,7 @@ export interface CreateTeamMemberInvitationRecordInput {
 }
 
 export interface TeamMemberInvitationPreviewRecord {
+  fullName?: string | null;
   invitationId: string;
   organizationId: string;
   organizationName: string;
@@ -62,8 +66,15 @@ export interface AuthRepository {
   listTeamMemberInvitationsByOrganization(organizationId: string): Promise<TeamMemberInvitation[]>;
   revokeActiveTeamMemberInvitations(email: string, organizationId: string): Promise<void>;
   createTeamMemberInvitation(input: CreateTeamMemberInvitationRecordInput): Promise<TeamMemberInvitation>;
-  getTeamMemberInvitationPreviewByTokenHash(tokenHash: string): Promise<TeamMemberInvitationPreviewRecord | null>;
-  markTeamMemberInvitationUsed(invitationId: string): Promise<void>;
+  getTeamMemberInvitationPreviewByTokenHash(tokenHash: string, brandId: string): Promise<TeamMemberInvitationPreviewRecord | null>;
+  acceptTeamInvitation(input: {
+    tokenHash: string;
+    brandId: string;
+    organizationId: string;
+    email: string;
+    resolveUserId: () => Promise<string>;
+    membershipId: string;
+  }): Promise<{ userId: string; membershipId: string } | null>;
   createOperatorAccount(
     input: CreateOperatorAccountRecordInput
   ): Promise<CreateOperatorAccountRecordOutput>;

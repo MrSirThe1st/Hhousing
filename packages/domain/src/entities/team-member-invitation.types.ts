@@ -1,6 +1,9 @@
 export type TeamMemberInvitationRole = "operator";
 
 export interface TeamMemberInvitation {
+  fullName?: string | null;
+  phone?: string | null;
+  functionCodes?: string[];
   id: string;
   organizationId: string;
   organizationName: string;

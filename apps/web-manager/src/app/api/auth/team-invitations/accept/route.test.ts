@@ -4,8 +4,8 @@ const { acceptTeamMemberInvitationMock } = vi.hoisted(() => ({
   acceptTeamMemberInvitationMock: vi.fn()
 }));
 
-const { extractAuthSessionFromCookiesMock } = vi.hoisted(() => ({
-  extractAuthSessionFromCookiesMock: vi.fn()
+const { verifiedCookieUserIdMock } = vi.hoisted(() => ({
+  verifiedCookieUserIdMock: vi.fn()
 }));
 
 vi.mock("../../../../../api", async () => {
@@ -24,8 +24,10 @@ vi.mock("../../../shared", async () => {
   };
 });
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ set: vi.fn() }) }));
+
 vi.mock("../../../../../auth/session-adapter", () => ({
-  extractAuthSessionFromCookies: extractAuthSessionFromCookiesMock
+  verifiedCookieUserId: verifiedCookieUserIdMock
 }));
 
 import { POST } from "./route";
@@ -33,7 +35,7 @@ import { POST } from "./route";
 describe("/api/auth/team-invitations/accept", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    extractAuthSessionFromCookiesMock.mockResolvedValue(null);
+    verifiedCookieUserIdMock.mockResolvedValue(null);
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
   });
