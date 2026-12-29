@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { getWithAuth, type ApiResult } from "@/lib/api-client";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { useAuth } from "@/contexts/auth-context";
 import { openWhatsAppMessage } from "@/lib/whatsapp";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -54,22 +57,42 @@ export function HomeContactsUtiles({ refreshToken = 0 }: HomeContactsUtilesProps
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [providers, setProviders] = useState<ServiceProviderItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const { session } = useAuth();
+  const userId = session?.user.id ?? "";
 
-  const load = useCallback(async (): Promise<void> => {
-    const result: ApiResult<ServicesOutput> = await getWithAuth<ServicesOutput>("/api/mobile/services");
-    if (result.success) {
-      setProviders((result.data.providers ?? []).map(normalizeProvider));
-    } else {
-      setProviders([]);
+  const loadProviders = useCallback(async ({ force }: { force: boolean }) => {
+    const result: ApiResult<ServicesOutput> = await cachedGetWithAuth(
+      userId,
+      "/api/mobile/services",
+      () => getWithAuth<ServicesOutput>("/api/mobile/services"),
+      force
+    );
+    if (!result.success) {
+      return {
+        ok: false as const,
+        code: result.code,
+        offline: result.code === "NETWORK_ERROR",
+        error: result.error
+      };
     }
-    setLoaded(true);
-  }, []);
+    return {
+      ok: true as const,
+      data: (result.data.providers ?? []).map(normalizeProvider)
+    };
+  }, [userId]);
+
+  const { data, refresh } = useCachedScreenData<ServiceProviderItem[]>({
+    resource: "home-contacts",
+    enabled: Boolean(userId),
+    loader: loadProviders
+  });
+  const providers = data ?? [];
 
   useEffect(() => {
-    void load();
-  }, [load, refreshToken]);
+    if (refreshToken > 0) {
+      void refresh();
+    }
+  }, [refresh, refreshToken]);
 
   const visible = providers.slice(0, HOME_CONTACTS_LIMIT);
   const hasMore = providers.length > HOME_CONTACTS_LIMIT;
@@ -79,7 +102,7 @@ export function HomeContactsUtiles({ refreshToken = 0 }: HomeContactsUtilesProps
       <View style={styles.header}>
         <Text style={styles.title}>{t("home.contactsTitle")}</Text>
         {providers.length > 0 ? (
-          <Pressable onPress={() => { router.push("/(tabs)/services"); }} hitSlop={8}>
+          <Pressable onPress={() => { router.push("/services"); }} hitSlop={8}>
             <Text style={styles.link}>
               {hasMore ? t("home.contactsSeeAll") : t("home.contactsOpen")}
             </Text>
@@ -87,7 +110,7 @@ export function HomeContactsUtiles({ refreshToken = 0 }: HomeContactsUtilesProps
         ) : null}
       </View>
 
-      {!loaded ? null : providers.length === 0 ? (
+      {data === null ? null : providers.length === 0 ? (
         <View style={styles.emptyCard}>
           <Ionicons name="construct-outline" size={20} color={colors.textFaint} />
           <Text style={styles.emptyText}>{t("home.contactsEmpty")}</Text>

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
-  RefreshControl,
   Keyboard,
   StyleSheet,
   Text,
@@ -18,8 +17,14 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { ScreenLoader } from "@/components/universal-loading-state";
+import { AppButton } from "@/components/app-button";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
 import { useAuth } from "@/contexts/auth-context";
 import { getWithAuth, postWithAuth } from "@/lib/api-client";
+import { cachedGetWithAuth, invalidateQueryCache } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { goBackOrHome } from "@/lib/navigation";
 import { uploadMaintenancePhoto } from "@/lib/upload-maintenance-photo";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -48,11 +53,7 @@ export default function MaintenanceScreen(): React.ReactElement {
   const { colors } = useTheme();
   const { session } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [requests, setRequests] = useState<MaintenanceRequestView[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
+  const userId = session?.user.id ?? "";
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -61,33 +62,39 @@ export default function MaintenanceScreen(): React.ReactElement {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const load = useCallback(async (refresh = false): Promise<void> => {
-    if (refresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
+  const loadRequests = useCallback(async ({ force }: { force: boolean }) => {
+    const result = await cachedGetWithAuth(
+      userId,
+      "/api/mobile/maintenance",
+      () => getWithAuth<{ requests: MaintenanceRequestView[] }>("/api/mobile/maintenance"),
+      force
+    );
+    if (!result.success) {
+      return {
+        ok: false as const,
+        code: result.code,
+        offline: result.code === "NETWORK_ERROR",
+        error: result.code === "NETWORK_ERROR" ? t("common.offline") : result.error
+      };
     }
-    setError(null);
-    setIsOffline(false);
-    try {
-      const result = await getWithAuth<{ requests: MaintenanceRequestView[] }>("/api/mobile/maintenance");
-      if (!result.success) {
-        if (result.code === "NETWORK_ERROR") {
-          setIsOffline(true);
-        }
-        setError(result.code === "NETWORK_ERROR" ? t("common.offline") : result.error);
-        return;
-      }
-      setRequests(result.data.requests);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [t]);
+    return { ok: true as const, data: result.data.requests };
+  }, [t, userId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: cachedRequests,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<MaintenanceRequestView[]>({
+    resource: "maintenance",
+    enabled: Boolean(userId),
+    loader: loadRequests
+  });
+  const requests = cachedRequests ?? [];
 
   async function addPhoto(fromCamera: boolean): Promise<void> {
     Keyboard.dismiss();
@@ -170,7 +177,10 @@ export default function MaintenanceScreen(): React.ReactElement {
       setPriority("medium");
       setPhotos([]);
       setComposing(false);
-      router.push(`/(tabs)/maintenance/${result.data.id}`);
+      invalidateQueryCache(userId, "/api/mobile/maintenance");
+      invalidateQueryCache(userId, "maintenance");
+      await refresh();
+      router.push(`/maintenance/${result.data.id}`);
     } catch {
       setFormError(t("maintenance.uploadFailed"));
     } finally {
@@ -180,14 +190,18 @@ export default function MaintenanceScreen(): React.ReactElement {
 
   return (
     <ScreenShell title={t("maintenance.title")}>
-      <PageHeader title={t("maintenance.title")} onBack={() => { router.back(); }} />
-      {isLoading ? <ScreenLoader /> : (
+      <PageHeader title={t("maintenance.title")} onBack={goBackOrHome} />
+      {isLoading ? <ScreenLoader /> : error && !hasData ? (
+        <View style={styles.content}>
+          <ErrorState offline={isOffline} error={error} onRetry={() => { void reload(); }} />
+        </View>
+      ) : (
         <KeyboardForm
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { void load(true); }} tintColor={colors.brand} />}
+          refreshControl={<ScreenRefreshControl refreshing={isRefreshing} onRefresh={() => { void refresh(); }} />}
         >
           <Text style={styles.subtitle}>{t("maintenance.subtitle")}</Text>
-          {error ? <ErrorState offline={isOffline} error={error} onRetry={() => { void load(); }} /> : null}
+          {error && hasData ? <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} /> : null}
           {!error && requests.length === 0 && !composing ? (
             <EmptyState
               icon="construct-outline"
@@ -201,7 +215,7 @@ export default function MaintenanceScreen(): React.ReactElement {
             <Pressable
               key={request.id}
               style={styles.card}
-              onPress={() => { router.push(`/(tabs)/maintenance/${request.id}`); }}
+              onPress={() => { router.push(`/maintenance/${request.id}`); }}
             >
               <Text style={styles.cardTitle}>{request.title}</Text>
               <Text style={styles.meta}>
@@ -211,9 +225,7 @@ export default function MaintenanceScreen(): React.ReactElement {
           ))}
 
           {!composing && requests.length > 0 ? (
-            <Pressable style={styles.primary} onPress={() => { setComposing(true); }}>
-              <Text style={styles.primaryText}>{t("maintenance.newRequest")}</Text>
-            </Pressable>
+            <AppButton label={t("maintenance.newRequest")} onPress={() => { setComposing(true); }} />
           ) : null}
 
           {composing ? (
@@ -254,19 +266,27 @@ export default function MaintenanceScreen(): React.ReactElement {
                 ))}
               </View>
               <View style={styles.photoActions}>
-                <Pressable style={styles.secondary} onPress={() => { void addPhoto(false); }}>
-                  <Ionicons name="images-outline" size={18} color={colors.brand} />
-                  <Text style={styles.secondaryText}>{t("maintenance.addPhoto")}</Text>
-                </Pressable>
-                <Pressable style={styles.secondary} onPress={() => { void addPhoto(true); }}>
-                  <Ionicons name="camera-outline" size={18} color={colors.brand} />
-                  <Text style={styles.secondaryText}>{t("maintenance.takePhoto")}</Text>
-                </Pressable>
+                <AppButton
+                  variant="secondary"
+                  label={t("maintenance.addPhoto")}
+                  icon={<Ionicons name="images-outline" size={18} color={colors.brand} />}
+                  onPress={() => { void addPhoto(false); }}
+                  style={styles.photoButton}
+                />
+                <AppButton
+                  variant="secondary"
+                  label={t("maintenance.takePhoto")}
+                  icon={<Ionicons name="camera-outline" size={18} color={colors.brand} />}
+                  onPress={() => { void addPhoto(true); }}
+                  style={styles.photoButton}
+                />
               </View>
               {formError ? <Text style={styles.error}>{formError}</Text> : null}
-              <Pressable style={styles.primary} disabled={submitting} onPress={() => { void submit(); }}>
-                <Text style={styles.primaryText}>{submitting ? t("common.inProgress") : t("maintenance.send")}</Text>
-              </Pressable>
+              <AppButton
+                label={t("maintenance.send")}
+                pending={submitting}
+                onPress={() => { void submit(); }}
+              />
               <Pressable onPress={() => { Keyboard.dismiss(); setComposing(false); }}>
                 <Text style={styles.cancel}>{t("common.cancel")}</Text>
               </Pressable>
@@ -280,7 +300,7 @@ export default function MaintenanceScreen(): React.ReactElement {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    content: { paddingBottom: 40, gap: 12 },
+    content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 12 },
     subtitle: { color: colors.textMuted, fontSize: fontSize.secondary },
     card: {
       borderRadius: 14,
@@ -318,17 +338,7 @@ function createStyles(colors: ThemeColors) {
     photoRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     thumb: { width: 64, height: 64, borderRadius: 10, backgroundColor: colors.surfaceMuted },
     photoActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    secondary: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingHorizontal: 12,
-      paddingVertical: 8
-    },
-    secondaryText: { color: colors.brand, fontWeight: fontWeight.semibold, fontSize: fontSize.secondary },
+    photoButton: { flexGrow: 1 },
     primary: {
       alignItems: "center",
       borderRadius: 12,

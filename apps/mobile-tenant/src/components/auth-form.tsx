@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { FormInput, KeyboardForm } from "@/components/keyboard-form";
+import { AppButton } from "@/components/app-button";
 import { AppLoader } from "@/components/universal-loading-state";
 import { fontSize, fontWeight, lightColors, useTheme } from "@/theme";
 
@@ -58,6 +59,18 @@ export function FormAction({ label, onPress, secondary, disabled, busy }: Action
   const { colors, isDark } = useTheme();
   const { t } = useTranslation();
   const accent = isDark ? lightColors.brandMuted : colors.brand;
+
+  if (!secondary) {
+    return (
+      <AppButton
+        label={label}
+        onPress={onPress}
+        disabled={disabled}
+        pending={busy}
+      />
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -67,12 +80,12 @@ export function FormAction({ label, onPress, secondary, disabled, busy }: Action
       onPress={onPress}
       style={({ pressed }) => [
         styles.action,
-        { backgroundColor: secondary ? "transparent" : disabled ? colors.readonlyBg : lightColors.brand },
+        { backgroundColor: "transparent" },
         pressed && styles.pressed
       ]}
     >
-      {busy ? <AppLoader size="small" tone="onBrand" /> : (
-        <Text style={[styles.actionLabel, { color: disabled ? colors.textSecondary : secondary ? accent : colors.onBrand }]}>
+      {busy ? <AppLoader size="small" tone="brand" /> : (
+        <Text style={[styles.actionLabel, { color: disabled ? colors.textSecondary : accent }]}>
           {label}
         </Text>
       )}

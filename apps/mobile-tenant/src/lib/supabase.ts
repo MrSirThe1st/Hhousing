@@ -2,6 +2,7 @@ import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { env } from "./env";
 import { createSessionStorage } from "./session-storage";
 
@@ -10,11 +11,17 @@ const options = {
   keychainService: "hhousing.monespace.session",
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
 };
-const storage = createSessionStorage({
-  getItem: (key) => SecureStore.getItemAsync(key, options),
-  setItem: (key, value) => SecureStore.setItemAsync(key, value, options),
-  removeItem: (key) => SecureStore.deleteItemAsync(key, options)
-}, AsyncStorage);
+const nativeStore = {
+  getItem: (key: string) => SecureStore.getItemAsync(key, options),
+  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value, options),
+  removeItem: (key: string) => SecureStore.deleteItemAsync(key, options)
+};
+const webStore = {
+  getItem: (key: string) => AsyncStorage.getItem(key),
+  setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+  removeItem: (key: string) => AsyncStorage.removeItem(key)
+};
+const storage = createSessionStorage(Platform.OS === "web" ? webStore : nativeStore, AsyncStorage);
 
 export const supabase = createClient(env.supabaseUrl, env.supabasePublishableKey, {
   auth: {

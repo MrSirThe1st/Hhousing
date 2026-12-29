@@ -11,6 +11,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "@/components/page-header";
+import { AppButton } from "@/components/app-button";
+import { goBackOrHome } from "@/lib/navigation";
 import { AuthField, FormScroll, FormText, FormAction } from "@/components/auth-form";
 import { ScreenLoader } from "@/components/universal-loading-state";
 import { useAuth } from "@/contexts/auth-context";
@@ -89,7 +92,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
 
   function finishSuccess(): void {
     setSuccessVisible(false);
-    router.back();
+    goBackOrHome();
   }
 
   async function handleSubmit(): Promise<void> {
@@ -149,6 +152,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
   if (checkingGate) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
+        <PageHeader title={t("settings.changePassword")} onBack={goBackOrHome} />
         <ScreenLoader />
       </SafeAreaView>
     );
@@ -156,14 +160,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-        <Text style={styles.topTitle}>{t("settings.changePassword")}</Text>
-        <View style={styles.topSpacer} />
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader title={t("settings.changePassword")} onBack={goBackOrHome} />
 
       {unlocked ? (
         <FormScroll>
@@ -198,16 +195,14 @@ export default function ChangePasswordScreen(): React.ReactElement {
       ) : (
         <View style={styles.loading}>
           <Text style={styles.subtitle}>{error ?? t("auth.changePasswordGateBody")}</Text>
-          <Pressable
-            style={styles.button}
+          <AppButton
+            label={t("biometric.usePassword")}
             onPress={() => {
               // The server verifies the current password on submission.
               setError(null);
               setUnlocked(true);
             }}
-          >
-            <Text style={styles.buttonText}>{t("biometric.usePassword")}</Text>
-          </Pressable>
+          />
         </View>
       )}
 
@@ -227,9 +222,7 @@ export default function ChangePasswordScreen(): React.ReactElement {
             {clearedBiometrics ? (
               <Text style={styles.successNote}>{t("auth.changePasswordSuccessBiometric")}</Text>
             ) : null}
-            <Pressable style={styles.successBtn} onPress={finishSuccess}>
-              <Text style={styles.buttonText}>{t("common.done")}</Text>
-            </Pressable>
+            <AppButton label={t("common.done")} onPress={finishSuccess} />
           </View>
         </View>
       </Modal>
@@ -271,7 +264,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       gap: 16
     },
     subtitle: {
@@ -304,7 +297,7 @@ function createStyles(colors: ThemeColors) {
       maxWidth: 360,
       borderRadius: 16,
       backgroundColor: colors.surface,
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       paddingTop: 28,
       paddingBottom: 20,
       alignItems: "center",

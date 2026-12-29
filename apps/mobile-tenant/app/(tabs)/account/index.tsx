@@ -4,7 +4,6 @@ import {
   // Linking,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,8 +18,12 @@ import { useTranslation } from "react-i18next";
 import type { Tenant } from "@/lib/domain-types";
 import type { LeaseWithTenantView } from "@/lib/api-contracts-types";
 import { getWithAuth } from "@/lib/api-client";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
 import { useAuth } from "@/contexts/auth-context";
 import { ErrorState } from "@/components/error-state";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
 import { formatDrcNationalDisplay, nationalFromStoredPhone } from "@/lib/phone-input";
 import i18n from "@/i18n";
 import { fontWeight, fontSize, useTheme } from "@/theme";
@@ -103,87 +106,56 @@ export default function AccountScreen(): React.ReactElement {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session, isLoading: isAuthLoading, signOut } = useAuth();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [lease, setLease] = useState<LeaseWithTenantView | null>(null);
-  const [tenant, setTenant] = useState<Tenant | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const userId = session?.user.id ?? "";
 
-  const loadProfile = useCallback(async (refresh = false): Promise<void> => {
-    if (!session?.access_token) {
-      setError(t("common.sessionExpired"));
-      setIsOffline(false);
-      setIsLoading(false);
-      setIsRefreshing(false);
-      return;
-    }
+  const loadProfile = useCallback(async ({ force }: { force: boolean }) => {
+    const [profileResult, leaseResult] = await Promise.all([
+      cachedGetWithAuth(userId, "/api/mobile/profile", () => getWithAuth<ProfileOutput>("/api/mobile/profile"), force),
+      cachedGetWithAuth(userId, "/api/mobile/lease", () => getWithAuth<LeaseOutput>("/api/mobile/lease"), force)
+    ]);
 
-    if (refresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-
-    setError(null);
-    setIsOffline(false);
-
-    try {
-      const [profileResult, leaseResult] = await Promise.all([
-        getWithAuth<ProfileOutput>("/api/mobile/profile"),
-        getWithAuth<LeaseOutput>("/api/mobile/lease")
-      ]);
-
+    const lease = leaseResult.success ? leaseResult.data.lease : null;
+    if (!profileResult.success) {
+      const profileUnavailable =
+        profileResult.code === "NOT_FOUND"
+        || (profileResult.code === "INTERNAL_ERROR" && profileResult.error.includes("404"));
+      if (profileUnavailable) {
+        return { ok: true as const, data: { tenant: null, lease } };
+      }
       if (!leaseResult.success) {
-        if (leaseResult.code === "NETWORK_ERROR") {
-          setIsOffline(true);
-        }
-        setLease(null);
-      } else {
-        setLease(leaseResult.data.lease);
+        return {
+          ok: false as const,
+          code: profileResult.code,
+          offline: profileResult.code === "NETWORK_ERROR" || leaseResult.code === "NETWORK_ERROR",
+          error: profileResult.error
+        };
       }
-
-      if (!profileResult.success) {
-        if (profileResult.code === "NETWORK_ERROR") {
-          setIsOffline(true);
-        }
-        if (
-          profileResult.code === "NOT_FOUND"
-          || (profileResult.code === "INTERNAL_ERROR" && profileResult.error.includes("404"))
-        ) {
-          setTenant(null);
-          setError(null);
-        } else if (!leaseResult.success) {
-          setTenant(null);
-          setError(profileResult.error);
-        }
-      } else {
-        setTenant(profileResult.data.tenant);
-        setError(null);
-      }
-    } finally {
-      if (refresh) {
-        setIsRefreshing(false);
-      } else {
-        setIsLoading(false);
-      }
-    }
-  }, [session?.access_token, t]);
-
-  useEffect(() => {
-    if (isAuthLoading) {
-      return;
+      return { ok: true as const, data: { tenant: null, lease } };
     }
 
-    if (!session?.access_token) {
-      setError(t("common.sessionExpired"));
-      setIsLoading(false);
-      return;
-    }
+    return {
+      ok: true as const,
+      data: { tenant: profileResult.data.tenant, lease }
+    };
+  }, [userId]);
 
-    void loadProfile();
-  }, [isAuthLoading, loadProfile, session?.access_token, t]);
+  const {
+    data: profileData,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<{ tenant: Tenant | null; lease: LeaseWithTenantView | null }>({
+    resource: "profile",
+    enabled: Boolean(userId) && !isAuthLoading,
+    loader: loadProfile
+  });
+  const tenant = profileData?.tenant ?? null;
+  const lease = profileData?.lease ?? null;
 
   const handleSignOut = async (): Promise<void> => {
     setIsSigningOut(true);
@@ -218,13 +190,13 @@ export default function AccountScreen(): React.ReactElement {
       key: "services",
       label: t("account.services"),
       icon: "construct-outline",
-      onPress: () => { router.push("/(tabs)/services"); }
+      onPress: () => { router.push("/services"); }
     },
     {
       key: "maintenance",
       label: t("account.maintenance"),
       icon: "hammer-outline",
-      onPress: () => { router.push("/(tabs)/maintenance"); }
+      onPress: () => { router.push("/maintenance"); }
     },
     {
       key: "settings",
@@ -247,10 +219,37 @@ export default function AccountScreen(): React.ReactElement {
     // }
   ];
 
+  if (!isAuthLoading && !session?.access_token) {
+    return (
+      <SafeAreaView style={styles.root} edges={["top"]}>
+        <View style={styles.errorWrap}>
+          <ErrorState
+            error={t("common.sessionExpired")}
+            onRetry={() => { void reload(); }}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (isLoading || isAuthLoading) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
         <ScreenLoader />
+      </SafeAreaView>
+    );
+  }
+
+  if (error && !hasData) {
+    return (
+      <SafeAreaView style={styles.root} edges={["top"]}>
+        <View style={styles.errorWrap}>
+          <ErrorState
+            offline={isOffline}
+            error={error}
+            onRetry={() => { void reload(); }}
+          />
+        </View>
       </SafeAreaView>
     );
   }
@@ -262,10 +261,9 @@ export default function AccountScreen(): React.ReactElement {
         style={styles.container}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl
+          <ScreenRefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => { void loadProfile(true); }}
-            tintColor={colors.brand}
+            onRefresh={() => { void refresh(); }}
           />
         }
       >
@@ -288,13 +286,9 @@ export default function AccountScreen(): React.ReactElement {
           </View>
         </Pressable>
 
-        {error ? (
+        {error && hasData ? (
           <View style={styles.errorWrap}>
-            <ErrorState
-              offline={isOffline}
-              error={error}
-              onRetry={() => { void loadProfile(); }}
-            />
+            <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
           </View>
         ) : null}
 
@@ -347,7 +341,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
       paddingTop: 18,
       paddingBottom: 22,
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       position: "relative"
     },
     versionText: {
@@ -399,11 +393,11 @@ function createStyles(colors: ThemeColors) {
       fontSize: fontSize.secondary
     },
     errorWrap: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingTop: 12
     },
     notice: {
-      marginHorizontal: 16,
+      marginHorizontal: 20,
       marginTop: 12,
       borderRadius: 12,
       borderWidth: 1,

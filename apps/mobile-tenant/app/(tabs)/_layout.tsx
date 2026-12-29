@@ -59,27 +59,6 @@ export default function TabsLayout(): React.ReactElement {
           }
         }}
       />
-      {/* Support feature — reachable from Accueil + Menu, not a primary tab */}
-      <Tabs.Screen
-        name="services"
-        options={{ href: null }}
-      />
-      <Tabs.Screen
-        name="maintenance"
-        options={{ href: null }}
-      />
-      <Tabs.Screen
-        name="payment-success"
-        options={{ href: null }}
-      />
-      <Tabs.Screen
-        name="payment-failed"
-        options={{ href: null }}
-      />
-      <Tabs.Screen
-        name="payment-detail"
-        options={{ href: null }}
-      />
     </Tabs>
   );
 }

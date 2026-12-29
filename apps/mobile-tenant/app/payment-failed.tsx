@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
@@ -9,6 +9,7 @@ import {
   type MobileMoneyProviderCode
 } from "@/components/mobile-money-logos";
 import { env } from "@/lib/env";
+import { AppButton } from "@/components/app-button";
 import { formatAmount } from "@/i18n/format";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -77,19 +78,16 @@ export default function PaymentFailedScreen(): React.ReactElement {
         </View>
 
         <View style={styles.actions}>
-          <Pressable
-            style={styles.primaryBtn}
+          <AppButton
+            label={t("payments.failure.retry")}
+            icon={<Ionicons name="refresh-outline" size={18} color={colors.onBrand} />}
             onPress={() => { router.replace("/(tabs)/payments?pay=1"); }}
-          >
-            <Ionicons name="refresh-outline" size={18} color={colors.onBrand} />
-            <Text style={styles.primaryBtnText}>{t("payments.failure.retry")}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.secondaryBtn}
+          />
+          <AppButton
+            variant="secondary"
+            label={t("payments.failure.close")}
             onPress={() => { router.replace("/(tabs)/payments"); }}
-          >
-            <Text style={styles.secondaryBtnText}>{t("payments.failure.close")}</Text>
-          </Pressable>
+          />
         </View>
       </View>
     </SafeAreaView>

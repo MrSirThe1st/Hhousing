@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
-  Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,13 +7,19 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { PageHeader } from "@/components/page-header";
 import { ScreenLoader } from "@/components/universal-loading-state";
+import { goBackOrHome } from "@/lib/navigation";
 import type { ApiResult, LeaseWithTenantView } from "@/lib/api-contracts-types";
 import { getWithAuth } from "@/lib/api-client";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { useAuth } from "@/contexts/auth-context";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
 import { formatAmount, formatLocaleDate } from "@/i18n/format";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -43,59 +47,66 @@ function formatDateReadable(value: string): string {
 }
 
 export default function LeaseScreen(): React.ReactElement {
-  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [lease, setLease] = useState<LeaseWithTenantView | null>(null);
+  const { session } = useAuth();
+  const userId = session?.user.id ?? "";
 
-  const load = useCallback(async (refresh = false): Promise<void> => {
-    if (refresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
+  const loadLease = useCallback(async ({ force }: { force: boolean }) => {
+    const leaseResult: ApiResult<TenantLeaseOutput> = await cachedGetWithAuth(
+      userId,
+      "/api/mobile/lease",
+      () => getWithAuth<TenantLeaseOutput>("/api/mobile/lease"),
+      force
+    );
+    if (!leaseResult.success) {
+      return {
+        ok: false as const,
+        code: leaseResult.code,
+        offline: leaseResult.code === "NETWORK_ERROR",
+        error: leaseResult.code === "NETWORK_ERROR" ? t("common.offline") : leaseResult.error
+      };
     }
+    return { ok: true as const, data: { lease: leaseResult.data.lease } };
+  }, [t, userId]);
 
-    setError(null);
-    setIsOffline(false);
-
-    try {
-      const leaseResult: ApiResult<TenantLeaseOutput> = await getWithAuth<TenantLeaseOutput>(
-        "/api/mobile/lease"
-      );
-
-      if (!leaseResult.success) {
-        if (leaseResult.code === "NETWORK_ERROR") setIsOffline(true);
-        setLease(null);
-        setError(
-          leaseResult.code === "NETWORK_ERROR"
-            ? t("common.offline")
-            : leaseResult.error
-        );
-      } else {
-        setLease(leaseResult.data.lease);
-      }
-    } finally {
-      if (refresh) {
-        setIsRefreshing(false);
-      } else {
-        setIsLoading(false);
-      }
-    }
-  }, [t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<{ lease: LeaseWithTenantView | null }>({
+    resource: "lease",
+    enabled: Boolean(userId),
+    loader: loadLease
+  });
+  const lease = data?.lease ?? null;
 
   if (isLoading) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
+        <PageHeader title={t("account.myHome")} onBack={goBackOrHome} />
         <ScreenLoader />
+      </SafeAreaView>
+    );
+  }
+
+  if (error && !hasData) {
+    return (
+      <SafeAreaView style={styles.root} edges={["top"]}>
+        <PageHeader title={t("account.myHome")} onBack={goBackOrHome} />
+        <View style={styles.content}>
+          <ErrorState
+            offline={isOffline}
+            error={error}
+            onRetry={() => { void reload(); }}
+          />
+        </View>
       </SafeAreaView>
     );
   }
@@ -109,31 +120,21 @@ export default function LeaseScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader title={t("account.myHome")} onBack={goBackOrHome} />
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
+          <ScreenRefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => { void load(true); }}
-            tintColor={colors.brand}
+            onRefresh={() => { void refresh(); }}
           />
         }
       >
-        {error ? (
-          <ErrorState
-            offline={isOffline}
-            error={error}
-            onRetry={() => { void load(); }}
-          />
+        {error && hasData ? (
+          <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
         ) : null}
 
         {!error && !lease ? (

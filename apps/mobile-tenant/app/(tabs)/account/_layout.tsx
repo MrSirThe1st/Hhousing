@@ -6,7 +6,14 @@ export const unstable_settings = {
 
 export default function AccountLayout(): React.ReactElement {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        gestureEnabled: true,
+        animation: "slide_from_right",
+        fullScreenGestureEnabled: true
+      }}
+    >
       <Stack.Screen name="index" />
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="lease" />

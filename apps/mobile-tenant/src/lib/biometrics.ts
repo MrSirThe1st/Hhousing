@@ -151,5 +151,8 @@ export function biometricFailureMessage(result: BiometricAuthResult): string | n
 
 /** Delete the pre-upgrade phone/password pair without ever reading its contents. */
 export async function clearBiometricCredentials(): Promise<void> {
+  if (Platform.OS === "web") {
+    return;
+  }
   await SecureStore.deleteItemAsync(CREDENTIALS_KEY, { keychainService: KEYCHAIN_SERVICE });
 }

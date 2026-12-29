@@ -9,6 +9,7 @@ import {
   type ViewStyle
 } from "react-native";
 import { useTranslation } from "react-i18next";
+import { FourSquareLoader } from "@/components/four-square-loader";
 import { fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -23,7 +24,7 @@ type AppLoaderProps = {
 };
 
 /**
- * Brand-blue spinner only — for buttons / compact inline use.
+ * Circular spinner for button submissions, saving, uploads and compact inline use.
  * For full-page loads, use ScreenLoader so position stays consistent.
  */
 export function AppLoader({
@@ -63,7 +64,7 @@ export function ScreenLoader({
       accessibilityRole="progressbar"
       accessibilityLabel={message ?? t("common.loading")}
     >
-      <AppLoader size="large" />
+      <FourSquareLoader />
       {message ? <Text style={styles.message}>{message}</Text> : null}
     </View>
   );
@@ -109,7 +110,7 @@ export function FullScreenLoadingOverlay({
         accessibilityRole="progressbar"
         accessibilityLabel={message ?? t("common.loading")}
       >
-        <AppLoader size="large" />
+        <FourSquareLoader />
         {message ? <Text style={styles.overlayMessage}>{message}</Text> : null}
       </View>
     </Modal>

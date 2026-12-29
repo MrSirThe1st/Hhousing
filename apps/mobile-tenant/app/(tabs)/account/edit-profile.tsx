@@ -1,8 +1,7 @@
 import { FormInput, KeyboardForm } from "@/components/keyboard-form";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  Pressable,
   Keyboard,
   StyleSheet,
   Text,
@@ -10,13 +9,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import type { Tenant } from "@/lib/domain-types";
 import type { ApiResult } from "@/lib/api-client";
 import type { LeaseWithTenantView } from "@/lib/api-contracts-types";
 import { getWithAuth, patchWithAuth } from "@/lib/api-client";
-import { AppLoader, ScreenLoader } from "@/components/universal-loading-state";
+import { cachedGetWithAuth, invalidateQueryCache } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { ScreenLoader } from "@/components/universal-loading-state";
+import { PageHeader } from "@/components/page-header";
+import { AppButton } from "@/components/app-button";
+import { goBackOrHome } from "@/lib/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { ErrorState } from "@/components/error-state";
 import {
@@ -33,86 +36,71 @@ type ProfileOutput = { tenant: Tenant };
 type LeaseOutput = { lease: LeaseWithTenantView | null };
 
 export default function EditProfileScreen(): React.ReactElement {
-  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session, isLoading: isAuthLoading } = useAuth();
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const userId = session?.user.id ?? "";
+  const hydrated = useRef(false);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const load = useCallback(async (): Promise<void> => {
-    if (!session?.access_token) {
-      setError(t("common.sessionExpired"));
-      setIsOffline(false);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
+  const loadProfile = useCallback(async ({ force }: { force: boolean }) => {
     const [profileResult, leaseResult] = await Promise.all([
-      getWithAuth<ProfileOutput>("/api/mobile/profile"),
-      getWithAuth<LeaseOutput>("/api/mobile/lease")
+      cachedGetWithAuth(userId, "/api/mobile/profile", () => getWithAuth<ProfileOutput>("/api/mobile/profile"), force),
+      cachedGetWithAuth(userId, "/api/mobile/lease", () => getWithAuth<LeaseOutput>("/api/mobile/lease"), force)
     ]);
 
     if (profileResult.success) {
-      setIsOffline(false);
-      setTenant(profileResult.data.tenant);
-      setFullName(profileResult.data.tenant.fullName ?? "");
-      setPhone(nationalFromStoredPhone(profileResult.data.tenant.phone));
-      setWhatsappOptIn(Boolean(profileResult.data.tenant.whatsappOptIn));
-      setError(null);
-    } else {
-      const profileUnavailable = profileResult.code === "NOT_FOUND" || (profileResult.code === "INTERNAL_ERROR" && profileResult.error.includes("404"));
-
-      if (profileUnavailable && leaseResult.success && leaseResult.data.lease) {
-        const lease = leaseResult.data.lease;
-        const derivedTenant: Tenant = {
-          id: lease.tenantId,
-          organizationId: lease.organizationId,
-          fullName: lease.tenantFullName ?? "",
-          email: lease.tenantEmail ?? session.user.email ?? "",
-          phone: ""
-        };
-
-        setTenant(derivedTenant);
-        setFullName(derivedTenant.fullName ?? "");
-        setPhone("");
-        setError(null);
-        setIsOffline(false);
-      } else {
-        if (profileResult.code === "NETWORK_ERROR" || (!leaseResult.success && leaseResult.code === "NETWORK_ERROR")) {
-          setIsOffline(true);
-        }
-        setError(profileResult.error);
-      }
+      return { ok: true as const, data: profileResult.data.tenant };
     }
 
-    setIsLoading(false);
-  }, [session?.access_token, t]);
+    const profileUnavailable = profileResult.code === "NOT_FOUND" || (profileResult.code === "INTERNAL_ERROR" && profileResult.error.includes("404"));
+    if (profileUnavailable && leaseResult.success && leaseResult.data.lease) {
+      const lease = leaseResult.data.lease;
+      const derivedTenant: Tenant = {
+        id: lease.tenantId,
+        organizationId: lease.organizationId,
+        fullName: lease.tenantFullName ?? "",
+        email: lease.tenantEmail ?? session?.user.email ?? "",
+        phone: ""
+      };
+      return { ok: true as const, data: derivedTenant };
+    }
+
+    return {
+      ok: false as const,
+      code: profileResult.code,
+      offline: profileResult.code === "NETWORK_ERROR" || (!leaseResult.success && leaseResult.code === "NETWORK_ERROR"),
+      error: profileResult.error
+    };
+  }, [session?.user.email, userId]);
+
+  const {
+    data: tenant,
+    hasData,
+    isLoading,
+    error,
+    isOffline,
+    reload
+  } = useCachedScreenData<Tenant>({
+    resource: "edit-profile",
+    enabled: Boolean(userId) && !isAuthLoading,
+    loader: loadProfile
+  });
 
   useEffect(() => {
-    if (isAuthLoading) {
+    if (!tenant || hydrated.current) {
       return;
     }
-
-    if (!session?.access_token) {
-      setError(t("common.sessionExpired"));
-      setIsLoading(false);
-      return;
-    }
-
-    void load();
-  }, [isAuthLoading, load, session?.access_token, t]);
+    setFullName(tenant.fullName ?? "");
+    setPhone(nationalFromStoredPhone(tenant.phone));
+    setWhatsappOptIn(Boolean(tenant.whatsappOptIn));
+    hydrated.current = true;
+  }, [tenant]);
 
   const handleSave = useCallback(async (): Promise<void> => {
     Keyboard.dismiss();
@@ -143,27 +131,31 @@ export default function EditProfileScreen(): React.ReactElement {
         Alert.alert(t("common.error"), result.error);
       }
     } else {
-      setTenant(result.data.tenant);
-      router.back();
+      if (session?.user.id) {
+        invalidateQueryCache(session.user.id);
+      }
+      goBackOrHome();
     }
-  }, [fullName, phone, whatsappOptIn, router, t]);
+  }, [fullName, phone, session?.user.id, whatsappOptIn, t]);
 
   if (isLoading || isAuthLoading) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
+        <PageHeader title={t("account.profile")} onBack={goBackOrHome} />
         <ScreenLoader />
       </SafeAreaView>
     );
   }
 
-  if (error || !tenant) {
+  if ((error && !hasData) || !tenant) {
     return (
       <SafeAreaView style={styles.root}>
+        <PageHeader title={t("account.profile")} onBack={goBackOrHome} />
         <View style={styles.loadingWrap}>
           <ErrorState
             offline={isOffline}
             error={error ?? t("account.profileNotFound")}
-            onRetry={() => { void load(); }}
+            onRetry={() => { void reload(); }}
           />
         </View>
       </SafeAreaView>
@@ -171,12 +163,8 @@ export default function EditProfileScreen(): React.ReactElement {
   }
 
   return (
-    <SafeAreaView style={styles.root}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.root} edges={["top"]}>
+      <PageHeader title={t("account.profile")} onBack={goBackOrHome} />
 
       <KeyboardForm showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.field}>
@@ -229,19 +217,16 @@ export default function EditProfileScreen(): React.ReactElement {
         </View>
 
         <View style={styles.footerActions}>
-          <Pressable
-            style={[styles.saveBtn, isSaving && styles.saveBtnDisabled]}
+          <AppButton
+            label={t("account.saveChanges")}
+            pending={isSaving}
             onPress={() => { void handleSave(); }}
-            disabled={isSaving}
-          >
-            {isSaving
-              ? <AppLoader tone="onBrand" size="small" />
-              : <Text style={styles.saveBtnText}>{t("account.saveChanges")}</Text>}
-          </Pressable>
-
-          <Pressable style={styles.cancelBtn} onPress={() => { router.back(); }}>
-            <Text style={styles.cancelBtnText}>{t("common.cancel")}</Text>
-          </Pressable>
+          />
+          <AppButton
+            variant="secondary"
+            label={t("common.cancel")}
+            onPress={goBackOrHome}
+          />
         </View>
       </KeyboardForm>
     </SafeAreaView>
@@ -258,7 +243,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 16
+      paddingHorizontal: 20
     },
     topBar: {
       minHeight: 48,
@@ -275,7 +260,7 @@ function createStyles(colors: ThemeColors) {
     },
     content: {
       flexGrow: 1,
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingTop: 16,
       paddingBottom: 20,
       gap: 12
@@ -344,32 +329,10 @@ function createStyles(colors: ThemeColors) {
       marginTop: "auto",
       borderTopWidth: 1,
       borderTopColor: colors.borderStrong,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
       gap: 8,
       backgroundColor: colors.backgroundAlt
-    },
-    saveBtn: {
-      borderRadius: 10,
-      backgroundColor: colors.brand,
-      paddingVertical: 12,
-      alignItems: "center"
-    },
-    saveBtnDisabled: { backgroundColor: colors.brandMuted },
-    saveBtnText: {
-      color: colors.onBrand,
-      fontSize: fontSize.body,
-      fontWeight: fontWeight.semibold
-    },
-    cancelBtn: {
-      alignItems: "center",
-      justifyContent: "center",
-      minHeight: 34
-    },
-    cancelBtnText: {
-      color: colors.textMuted,
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.medium
     }
   });
 }

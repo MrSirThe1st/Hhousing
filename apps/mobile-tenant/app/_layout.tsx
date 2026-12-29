@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Slot, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
+import { Stack, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
 import { Text, TextInput } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -199,7 +199,25 @@ function RootNavigator(): React.ReactElement {
     return <BlockingLoadingScreen />;
   }
 
-  return <Slot key={sessionUserId ?? "guest"} />;
+  return (
+    <Stack
+      key={sessionUserId ?? "guest"}
+      screenOptions={{
+        headerShown: false,
+        gestureEnabled: true,
+        animation: "slide_from_right",
+        fullScreenGestureEnabled: true
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="(onboarding)" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="maintenance" />
+      <Stack.Screen name="services" />
+      <Stack.Screen name="payment-detail" />
+      <Stack.Screen name="payment-success" />
+      <Stack.Screen name="payment-failed" />
+    </Stack>
+  );
 }
 
 function ThemedApp(): React.ReactElement {

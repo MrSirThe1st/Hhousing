@@ -7,6 +7,31 @@ import i18n from "@/i18n";
 import { detectDeviceLanguage, isAppLanguage, type AppLanguage } from "@/i18n/types";
 
 const BIOMETRIC_KEY = "hhousing.prefs.biometricEnabled";
+
+async function readBiometricPreference(): Promise<string | null> {
+  if (Platform.OS === "web") {
+    return AsyncStorage.getItem(BIOMETRIC_KEY);
+  }
+  return SecureStore.getItemAsync(BIOMETRIC_KEY);
+}
+
+async function writeBiometricPreference(value: string): Promise<void> {
+  if (Platform.OS === "web") {
+    await AsyncStorage.setItem(BIOMETRIC_KEY, value);
+    return;
+  }
+  await SecureStore.setItemAsync(BIOMETRIC_KEY, value, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
+  });
+}
+
+async function clearBiometricPreference(): Promise<void> {
+  if (Platform.OS === "web") {
+    await AsyncStorage.removeItem(BIOMETRIC_KEY);
+    return;
+  }
+  await SecureStore.deleteItemAsync(BIOMETRIC_KEY);
+}
 const BIOMETRIC_PROMPT_SHOWN_KEY = "hhousing.prefs.biometricPromptShown";
 const THEME_KEY = "hhousing.prefs.themeMode";
 const LANGUAGE_KEY = "hhousing.prefs.language";
@@ -93,7 +118,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
           languageSelectedRaw,
           amountsSensitiveRaw
         ] = await Promise.all([
-          SecureStore.getItemAsync(BIOMETRIC_KEY),
+          readBiometricPreference(),
           AsyncStorage.getItem(BIOMETRIC_PROMPT_SHOWN_KEY),
           AsyncStorage.getItem(THEME_KEY),
           AsyncStorage.getItem(LANGUAGE_KEY),
@@ -154,9 +179,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
   }, []);
 
   const setBiometricEnabled = useCallback(async (enabled: boolean): Promise<void> => {
-    await SecureStore.setItemAsync(BIOMETRIC_KEY, enabled ? "true" : "false", {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
-    });
+    await writeBiometricPreference(enabled ? "true" : "false");
     setBiometricEnabledState(enabled);
   }, []);
 
@@ -164,7 +187,7 @@ export function PreferencesProvider({ children }: PropsWithChildren): React.Reac
     setBiometricEnabledState(false);
     setBiometricPromptShownState(false);
     setAmountsSensitiveState(true);
-    await SecureStore.deleteItemAsync(BIOMETRIC_KEY);
+    await clearBiometricPreference();
     await Promise.all([BIOMETRIC_KEY, BIOMETRIC_PROMPT_SHOWN_KEY, AMOUNTS_SENSITIVE_KEY]
       .map((key) => AsyncStorage.removeItem(key)));
   }, []);

@@ -1,5 +1,6 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { AppButton } from "@/components/app-button";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -48,9 +49,7 @@ export function EmptyState({
       <Text style={styles.body}>{body}</Text>
 
       {actionLabel && onAction ? (
-        <Pressable style={styles.action} onPress={onAction}>
-          <Text style={styles.actionText}>{actionLabel}</Text>
-        </Pressable>
+        <AppButton label={actionLabel} onPress={onAction} style={styles.action} />
       ) : null}
     </View>
   );
@@ -97,17 +96,7 @@ function createStyles(colors: ThemeColors, compact: boolean) {
     },
     action: {
       marginTop: 6,
-      minHeight: 44,
-      paddingHorizontal: 18,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.brand
-    },
-    actionText: {
-      color: colors.onBrand,
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.semibold
+      alignSelf: "stretch"
     }
   });
 }

@@ -1,6 +1,7 @@
 {
   "common": {
     "retry": "Réessayer",
+    "back": "Retour",
     "cancel": "Annuler",
     "confirm": "Confirmer",
     "done": "Terminé",

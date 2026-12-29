@@ -12,7 +12,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { AppLoader, ScreenLoader } from "@/components/universal-loading-state";
+import { ScreenLoader } from "@/components/universal-loading-state";
+import { AppButton } from "@/components/app-button";
+import { PageHeader } from "@/components/page-header";
+import { goBackOrHome } from "@/lib/navigation";
 import { getWithAuth, postWithAuth } from "@/lib/api-client";
 import { notifyAccountDeletionChanged } from "@/lib/account-deletion-gate";
 import { clearBiometricCredentials } from "@/lib/biometrics";
@@ -183,6 +186,10 @@ export default function DeleteAccountScreen(): React.ReactElement {
   if (loading) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
+        <PageHeader
+          title={t("deleteAccount.title")}
+          onBack={goBackOrHome}
+        />
         <ScreenLoader />
       </SafeAreaView>
     );
@@ -190,29 +197,21 @@ export default function DeleteAccountScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable
-          style={styles.backBtn}
-          onPress={() => { router.back(); }}
-          hitSlop={10}
-          disabled={isPending}
-        >
-          {!isPending ? (
-            <Ionicons name="arrow-back" size={22} color={colors.brand} />
-          ) : null}
-        </Pressable>
-        <Text style={styles.topTitle}>{t("deleteAccount.title")}</Text>
-        <Pressable
-          style={styles.infoBtn}
-          onPress={() => { Keyboard.dismiss(); setInfoVisible(true); }}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={t("deleteAccount.infoTitle")}
-        >
-          <Ionicons name="information-circle-outline" size={24} color={colors.brand} />
-        </Pressable>
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader
+        title={t("deleteAccount.title")}
+        onBack={goBackOrHome}
+        hideBack={isPending}
+        right={(
+          <Pressable
+            onPress={() => { Keyboard.dismiss(); setInfoVisible(true); }}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t("deleteAccount.infoTitle")}
+          >
+            <Ionicons name="information-circle-outline" size={24} color={colors.brand} />
+          </Pressable>
+        )}
+      />
 
       <View style={styles.flex}>
           <KeyboardForm
@@ -244,17 +243,12 @@ export default function DeleteAccountScreen(): React.ReactElement {
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             {isPending ? (
-              <Pressable
-                style={[styles.primaryBtn, busy ? styles.btnDisabled : null]}
+              <AppButton
+                label={t("deleteAccount.cancelDeletion")}
+                pending={busy}
+                disabled={endpointUnavailable}
                 onPress={() => { void handleCancelDeletion(); }}
-                disabled={busy || endpointUnavailable}
-              >
-                {busy ? (
-                  <AppLoader tone="onBrand" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>{t("deleteAccount.cancelDeletion")}</Text>
-                )}
-              </Pressable>
+              />
             ) : (
               <View style={styles.confirmBlock}>
                 <Text style={styles.confirmLabel}>
@@ -271,13 +265,12 @@ export default function DeleteAccountScreen(): React.ReactElement {
                   placeholderTextColor={colors.textFaint}
                   style={styles.input}
                 />
-                <Pressable
-                  style={[styles.dangerBtn, !canDelete ? styles.btnDisabled : null]}
-                  onPress={() => { Keyboard.dismiss(); setConfirmVisible(true); }}
+                <AppButton
+                  variant="danger"
+                  label={t("deleteAccount.deleteAction")}
                   disabled={!canDelete}
-                >
-                  <Text style={styles.dangerBtnText}>{t("deleteAccount.deleteAction")}</Text>
-                </Pressable>
+                  onPress={() => { Keyboard.dismiss(); setConfirmVisible(true); }}
+                />
               </View>
             )}
           </KeyboardForm>
@@ -298,24 +291,18 @@ export default function DeleteAccountScreen(): React.ReactElement {
             <Text style={styles.modalTitle}>{t("deleteAccount.confirmTitle")}</Text>
             <Text style={styles.modalBody}>{t("deleteAccount.confirmBody")}</Text>
             <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.modalConfirm, busy ? styles.btnDisabled : null]}
+              <AppButton
+                variant="danger"
+                label={t("deleteAccount.confirmAction")}
+                pending={busy}
                 onPress={() => { void confirmDelete(); }}
+              />
+              <AppButton
+                variant="secondary"
+                label={t("common.cancel")}
                 disabled={busy}
-              >
-                {busy ? (
-                  <AppLoader size="small" tone="onBrand" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>{t("deleteAccount.confirmAction")}</Text>
-                )}
-              </Pressable>
-              <Pressable
-                style={styles.modalCancel}
                 onPress={() => { setConfirmVisible(false); }}
-                disabled={busy}
-              >
-                <Text style={styles.modalCancelText}>{t("common.cancel")}</Text>
-              </Pressable>
+              />
             </View>
           </View>
         </View>
@@ -336,12 +323,10 @@ export default function DeleteAccountScreen(): React.ReactElement {
               <Text style={styles.infoBullet}>• {t("deleteAccount.infoGrace")}</Text>
               <Text style={styles.infoBullet}>• {t("deleteAccount.infoRecover")}</Text>
             </View>
-            <Pressable
-              style={styles.infoDismiss}
+            <AppButton
+              label={t("deleteAccount.infoGotIt")}
               onPress={() => { setInfoVisible(false); }}
-            >
-              <Text style={styles.infoDismissText}>{t("deleteAccount.infoGotIt")}</Text>
-            </Pressable>
+            />
           </View>
         </View>
       </Modal>
@@ -393,7 +378,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: "center"
     },
     content: {
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       paddingTop: 36,
       paddingBottom: 40,
       gap: 12
@@ -514,7 +499,7 @@ function createStyles(colors: ThemeColors) {
     infoDismiss: {
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingVertical: 12,
       borderRadius: 10,
       backgroundColor: colors.brand,
@@ -541,7 +526,7 @@ function createStyles(colors: ThemeColors) {
     modalConfirm: {
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingVertical: 12,
       borderRadius: 10,
       backgroundColor: colors.danger

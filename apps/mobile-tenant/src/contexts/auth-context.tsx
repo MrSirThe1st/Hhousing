@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { Session } from "@supabase/supabase-js";
 import { ErrorState } from "@/components/error-state";
 import { clearBiometricCredentials } from "@/lib/biometrics";
+import { clearQueryCache } from "@/lib/query-cache";
 import { clearLocalSession, supabase } from "@/lib/supabase";
 import { usePreferences } from "./preferences-context";
 
@@ -25,12 +26,14 @@ export function AuthProvider({ children }: PropsWithChildren): React.ReactElemen
   const [isLoading, setIsLoading] = useState(true);
   const [cleanupFailed, setCleanupFailed] = useState(false);
   const signingOut = useRef(false);
+  const activeUserId = useRef<string | null>(null);
 
   const signOut = useCallback(async (): Promise<void> => {
     if (signingOut.current) return;
     signingOut.current = true;
     setIsLoading(true);
     setSession(null);
+    activeUserId.current = null;
     try {
       // Supabase may return early without clearing storage when offline.
       // Remote revocation is best effort, local cleanup is mandatory.
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.ReactElemen
       }
       await clearLocalSession();
       await clearBiometricCredentials();
+      clearQueryCache();
       await resetTenantPreferences();
       setCleanupFailed(false);
     } catch {
@@ -64,6 +68,7 @@ export function AuthProvider({ children }: PropsWithChildren): React.ReactElemen
           await signOut();
           return;
         }
+        activeUserId.current = data.session?.user.id ?? null;
         setSession(data.session);
         setIsLoading(false);
       } catch {
@@ -75,6 +80,11 @@ export function AuthProvider({ children }: PropsWithChildren): React.ReactElemen
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted || signingOut.current || event === "INITIAL_SESSION") return;
       if (event === "TOKEN_REFRESHED" && !nextSession) return;
+      const nextUserId = nextSession?.user.id ?? null;
+      if (!nextSession || (activeUserId.current && nextUserId && activeUserId.current !== nextUserId)) {
+        clearQueryCache();
+      }
+      activeUserId.current = nextUserId;
       setSession(nextSession);
     });
 
@@ -99,7 +109,10 @@ export function AuthProvider({ children }: PropsWithChildren): React.ReactElemen
     if (signingOut.current || cleanupFailed) return t("auth.signInFailed");
     try {
       // A password change renews the same account's session.
-      if (!session) await resetTenantPreferences();
+      if (!session) {
+        clearQueryCache();
+        await resetTenantPreferences();
+      }
       const { data, error } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken

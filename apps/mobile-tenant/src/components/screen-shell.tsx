@@ -12,7 +12,7 @@ export function ScreenShell({ children }: ScreenShellProps): React.ReactElement 
   const { colors } = useTheme();
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top"]}>
       <View style={styles.content}>{children}</View>
     </SafeAreaView>
   );
@@ -24,8 +24,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    gap: 12,
-    paddingTop: 16,
-    paddingHorizontal: 24
+    gap: 0
   }
 });

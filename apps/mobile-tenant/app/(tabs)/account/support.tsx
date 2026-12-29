@@ -2,8 +2,9 @@ import { useMemo } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "@/components/page-header";
+import { goBackOrHome } from "@/lib/navigation";
 import { LEGAL_URLS, SUPPORT_EMAIL } from "@/lib/legal";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -24,21 +25,13 @@ async function openSupportEmail(): Promise<void> {
 }
 
 export default function SupportScreen(): React.ReactElement {
-  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-        <Text style={styles.topTitle}>{t("account.support")}</Text>
-        <View style={styles.topSpacer} />
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader title={t("account.support")} onBack={goBackOrHome} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.body}>{t("account.supportBody")}</Text>

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 import { useTheme } from "@/theme";
 
 interface SkeletonBoxProps {
@@ -12,8 +12,25 @@ interface SkeletonBoxProps {
 export function SkeletonBox({ width = "100%", height = 16, borderRadius = 8, style }: SkeletonBoxProps): React.ReactElement {
   const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      return;
+    }
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 0.4, duration: 700, useNativeDriver: true }),
@@ -22,7 +39,7 @@ export function SkeletonBox({ width = "100%", height = 16, borderRadius = 8, sty
     );
     anim.start();
     return () => { anim.stop(); };
-  }, [opacity]);
+  }, [opacity, reduceMotion]);
 
   return (
     <Animated.View

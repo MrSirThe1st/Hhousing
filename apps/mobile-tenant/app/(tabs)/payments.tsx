@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
-  RefreshControl,
   Keyboard,
   StyleSheet,
   Text,
@@ -22,6 +21,11 @@ import { ErrorState } from "@/components/error-state";
 import { SensitiveAmount, maskSensitiveAmount } from "@/components/sensitive-amount";
 import { useAmountPrivacy } from "@/contexts/amount-privacy-context";
 import { getWithAuth, postWithAuth } from "@/lib/api-client";
+import { cachedGetWithAuth, invalidateQueryCache } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
+import { useAuth } from "@/contexts/auth-context";
 import { userFacingErrorMessage } from "@/lib/user-facing-error";
 import {
   MobileMoneyLogo,
@@ -195,13 +199,11 @@ export default function PaymentsScreen(): React.ReactElement {
   const params = useLocalSearchParams<{ pay?: string }>();
   const { colors } = useTheme();
   const { amountsRevealed, amountsSensitive, toggleAmountsRevealed } = useAmountPrivacy();
+  const { session } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const statusBadgeBg = useMemo(() => getStatusBadgeBg(colors), [colors]);
   const statusBadgeText = useMemo(() => getStatusBadgeText(colors), [colors]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const userId = session?.user.id ?? "";
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PaymentFilter>("all");
   const [isPayModalVisible, setIsPayModalVisible] = useState(false);
@@ -216,34 +218,50 @@ export default function PaymentsScreen(): React.ReactElement {
     currencyCode: "CDF"
   });
 
-  const load = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
-    setIsOffline(false);
-
-    const result: ApiResult<MobilePaymentsOutput> = await getWithAuth<MobilePaymentsOutput>(
-      "/api/mobile/payments"
+  const loadPayments = useCallback(async ({ force }: { force: boolean }) => {
+    const result: ApiResult<MobilePaymentsOutput> = await cachedGetWithAuth(
+      userId,
+      "/api/mobile/payments",
+      () => getWithAuth<MobilePaymentsOutput>("/api/mobile/payments"),
+      force
     );
 
     if (!result.success) {
-      if (result.code === "NETWORK_ERROR") {
-        setIsOffline(true);
-      }
-      setError(
-        result.code === "NETWORK_ERROR"
-          ? t("common.offline")
-          : result.error
-      );
-    } else {
-      setPayments(result.data.payments);
+      return {
+        ok: false as const,
+        code: result.code,
+        offline: result.code === "NETWORK_ERROR",
+        error: result.code === "NETWORK_ERROR" ? t("common.offline") : result.error
+      };
     }
 
-    setIsLoading(false);
-  }, [t]);
+    return { ok: true as const, data: result.data.payments };
+  }, [t, userId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: cachedPayments,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<Payment[]>({
+    resource: "payments",
+    enabled: Boolean(userId),
+    loader: loadPayments
+  });
+  const payments = cachedPayments ?? [];
+
+  const load = useCallback(async (): Promise<void> => {
+    if (userId) {
+      invalidateQueryCache(userId, "/api/mobile/payments");
+      invalidateQueryCache(userId, "payments");
+      invalidateQueryCache(userId, "home");
+    }
+    await refresh();
+  }, [refresh, userId]);
 
   useEffect(() => {
     return () => {
@@ -294,7 +312,7 @@ export default function PaymentsScreen(): React.ReactElement {
       MOBILE_MONEY_PROVIDERS.find((item) => item.code === selectedProvider)?.label
       ?? selectedProvider;
     router.push({
-      pathname: "/(tabs)/payment-failed",
+      pathname: "/payment-failed",
       params: {
         amount: String(pendingPayAmountRef.current.amount),
         currencyCode: pendingPayAmountRef.current.currencyCode,
@@ -324,7 +342,7 @@ export default function PaymentsScreen(): React.ReactElement {
         setIsPayModalVisible(false);
         setPayStep("form");
         router.push({
-          pathname: "/(tabs)/payment-success",
+          pathname: "/payment-success",
           params: { transactionId }
         });
         await load();
@@ -463,14 +481,14 @@ export default function PaymentsScreen(): React.ReactElement {
     );
   }
 
-  if (error) {
+  if (error && !hasData) {
     return (
       <SafeAreaView style={styles.root} edges={["top"]}>
         <View style={styles.content}>
           <ErrorState
             offline={isOffline}
             error={error}
-            onRetry={() => { void load(); }}
+            onRetry={() => { void reload(); }}
           />
         </View>
       </SafeAreaView>
@@ -484,13 +502,16 @@ export default function PaymentsScreen(): React.ReactElement {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={false}
-            onRefresh={() => { void load(); }}
-            tintColor={colors.brand}
+          <ScreenRefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => { void refresh(); }}
           />
         }
       >
+        {error && hasData ? (
+          <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
+        ) : null}
+
         {totalDue > 0 ? (
           <View style={styles.balanceCard}>
             <Text style={styles.balanceLabel}>{t("payments.totalDue")}</Text>
@@ -589,7 +610,7 @@ export default function PaymentsScreen(): React.ReactElement {
                       }
                       if (payment.status === "paid") {
                         router.push(
-                          `/(tabs)/payment-detail?id=${encodeURIComponent(payment.id)}`
+                          `/payment-detail?id=${encodeURIComponent(payment.id)}`
                         );
                       }
                     }}

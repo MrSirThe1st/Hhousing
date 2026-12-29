@@ -11,7 +11,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "@/components/page-header";
 import { usePreferences } from "@/contexts/preferences-context";
+import { goBackOrHome } from "@/lib/navigation";
 import {
   authenticateWithBiometrics,
   getBiometricAvailability
@@ -163,14 +165,7 @@ export default function SettingsScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-        <Text style={styles.topTitle}>{t("settings.title")}</Text>
-        <View style={styles.topSpacer} />
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader title={t("settings.title")} onBack={goBackOrHome} />
 
       <View style={styles.list}>
         {links.map((row, index) => (

@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { Payment } from "@/lib/domain-types";
 import { ScreenLoader } from "@/components/universal-loading-state";
 import { ErrorState } from "@/components/error-state";
+import { PageHeader } from "@/components/page-header";
+import { AppButton } from "@/components/app-button";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
+import { goBackOrHome } from "@/lib/navigation";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { useAuth } from "@/contexts/auth-context";
 import {
   MobileMoneyLogo,
   MOBILE_MONEY_PROVIDERS,
@@ -94,53 +102,71 @@ export default function PaymentDetailScreen(): React.ReactElement {
 
 function PaymentDetail({ id }: { id: string }): React.ReactElement {
   const { t } = useTranslation();
-  const router = useRouter();
   const { colors } = useTheme();
+  const { session } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const [loading, setLoading] = useState(true);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [detail, setDetail] = useState<PaymentDetailOutput | null>(null);
+  const userId = session?.user.id ?? "";
   const [sharing, setSharing] = useState(false);
 
-  const load = useCallback(async (): Promise<void> => {
+  const loadDetail = useCallback(async ({ force }: { force: boolean }) => {
     if (!id) {
-      setErrorCode("NOT_FOUND");
-      setErrorMessage(t("errors.notFoundBody"));
-      setLoading(false);
-      return;
+      return {
+        ok: false as const,
+        code: "NOT_FOUND",
+        offline: false,
+        error: t("errors.notFoundBody")
+      };
     }
 
-    setLoading(true);
-    setErrorCode(null);
-    setErrorMessage(null);
-
-    const result = await getWithAuth<PaymentDetailOutput | { payments: Payment[] }>(
-      `/api/mobile/payments?id=${encodeURIComponent(id)}`
+    const result = await cachedGetWithAuth(
+      userId,
+      `/api/mobile/payments?id=${encodeURIComponent(id)}`,
+      () => getWithAuth<PaymentDetailOutput | { payments: Payment[] }>(
+        `/api/mobile/payments?id=${encodeURIComponent(id)}`
+      ),
+      force
     );
 
     if (!result.success) {
-      setDetail(null);
-      setErrorCode(result.code);
-      setErrorMessage(result.error);
-    } else {
-      const data = result.data;
-      const payment = "payment" in data ? data.payment : data.payments.find((item) => item.id === id);
-      if (payment?.id === id) {
-        setDetail("payment" in data ? data : { payment, invoice: null, mobileMoney: null });
-      } else {
-        setDetail(null);
-        setErrorCode("NOT_FOUND");
-        setErrorMessage(t("errors.notFoundBody"));
-      }
+      return {
+        ok: false as const,
+        code: result.code,
+        offline: result.code === "NETWORK_ERROR",
+        error: result.error
+      };
     }
-    setLoading(false);
-  }, [id, t]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+    const data = result.data;
+    const payment = "payment" in data ? data.payment : data.payments.find((item) => item.id === id);
+    if (payment?.id === id) {
+      return {
+        ok: true as const,
+        data: "payment" in data ? data : { payment, invoice: null, mobileMoney: null }
+      };
+    }
+
+    return {
+      ok: false as const,
+      code: "NOT_FOUND",
+      offline: false,
+      error: t("errors.notFoundBody")
+    };
+  }, [id, t, userId]);
+
+  const {
+    data: detail,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    errorCode,
+    refresh,
+    reload
+  } = useCachedScreenData<PaymentDetailOutput>({
+    resource: `payment:${id}`,
+    enabled: Boolean(userId),
+    loader: loadDetail
+  });
 
   const payment = detail?.payment ?? null;
   const invoice = detail?.invoice ?? null;
@@ -206,36 +232,24 @@ function PaymentDetail({ id }: { id: string }): React.ReactElement {
     }
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+        <PageHeader title={t("payments.detail.title")} onBack={goBackOrHome} />
         <ScreenLoader />
       </SafeAreaView>
     );
   }
 
-  if (errorCode || !payment) {
+  if ((error && !hasData) || !payment) {
     return (
       <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
-        <View style={styles.header}>
-          <Pressable
-            style={styles.backBtn}
-            onPress={() => {
-              router.back();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t("payments.detail.back")}
-          >
-            <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{t("payments.detail.title")}</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <PageHeader title={t("payments.detail.title")} onBack={goBackOrHome} />
         <ErrorState
           code={errorCode}
-          error={errorMessage}
+          error={error}
           onRetry={() => {
-            void load();
+            void reload();
           }}
         />
       </SafeAreaView>
@@ -244,25 +258,21 @@ function PaymentDetail({ id }: { id: string }): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
-      <View style={styles.header}>
-        <Pressable
-          style={styles.backBtn}
-          onPress={() => {
-            router.back();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t("payments.detail.back")}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t("payments.detail.title")}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <PageHeader title={t("payments.detail.title")} onBack={goBackOrHome} />
 
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <ScreenRefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => { void refresh(); }}
+          />
+        }
       >
+        {error && hasData ? (
+          <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
+        ) : null}
         <View style={styles.hero}>
           <Text style={styles.heroTitle}>{title}</Text>
           <Text style={styles.heroAmount}>{amountLabel}</Text>
@@ -334,16 +344,14 @@ function PaymentDetail({ id }: { id: string }): React.ReactElement {
 
       {canShareSummary ? (
         <View style={styles.actions}>
-          <Pressable
-            style={[styles.primaryBtn, sharing && styles.btnDisabled]}
-            disabled={sharing}
+          <AppButton
+            label={t("payments.detail.share")}
+            pending={sharing}
+            icon={<Ionicons name="share-outline" size={18} color={colors.onBrand} />}
             onPress={() => {
               void handleShareSummary();
             }}
-          >
-            <Ionicons name="share-outline" size={18} color={colors.onBrand} />
-            <Text style={styles.primaryBtnText}>{t("payments.detail.share")}</Text>
-          </Pressable>
+          />
         </View>
       ) : null}
     </SafeAreaView>

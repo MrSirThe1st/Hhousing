@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import { AppButton } from "@/components/app-button";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 import { userFacingError } from "@/lib/user-facing-error";
@@ -35,9 +36,7 @@ export function ErrorState({
       </View>
       <Text style={styles.title}>{copy.title}</Text>
       <Text style={styles.body}>{copy.body}</Text>
-      <Pressable style={styles.retry} onPress={onRetry}>
-        <Text style={styles.retryText}>{t("common.retry")}</Text>
-      </Pressable>
+      <AppButton label={t("common.retry")} onPress={onRetry} style={styles.retry} />
     </View>
   );
 }
@@ -78,17 +77,7 @@ function createStyles(colors: ThemeColors) {
     },
     retry: {
       marginTop: 6,
-      minHeight: 44,
-      paddingHorizontal: 18,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.brand
-    },
-    retryText: {
-      color: colors.onBrand,
-      fontSize: fontSize.secondary,
-      fontWeight: fontWeight.semibold
+      alignSelf: "stretch"
     }
   });
 }

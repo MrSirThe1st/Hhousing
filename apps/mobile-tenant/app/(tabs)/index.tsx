@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,8 +14,12 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { Lease, Payment, Tenant } from "@/lib/domain-types";
 import { getWithAuth } from "@/lib/api-client";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
 import { HomeContactsUtiles } from "@/components/home-contacts-utiles";
 import { MobileMoneyMethodsRow } from "@/components/mobile-money-logos";
 import { SensitiveAmount, maskSensitiveAmount } from "@/components/sensitive-amount";
@@ -88,98 +91,91 @@ export default function HomeScreen(): React.ReactElement {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { amountsRevealed, amountsSensitive, toggleAmountsRevealed } = useAmountPrivacy();
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [data, setData] = useState<DashboardData>({
-    tenantName: "",
-    lease: null,
-    rentalAddress: "",
-    nextPayment: null,
-    duePayments: [],
-    totalDue: 0,
-    recentPayments: []
-  });
+  const userId = session?.user.id ?? "";
   const [contactsRefreshToken, setContactsRefreshToken] = useState(0);
 
-  const load = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
-    setErrorCode(null);
-    setIsOffline(false);
+  const loadDashboard = useCallback(async ({ force }: { force: boolean }) => {
+    const [leaseRes, paymentsRes, profileRes] = await Promise.all([
+      cachedGetWithAuth(userId, "/api/mobile/lease", () => getWithAuth<LeaseOutput>("/api/mobile/lease"), force),
+      cachedGetWithAuth(userId, "/api/mobile/payments", () => getWithAuth<PaymentsOutput>("/api/mobile/payments"), force),
+      cachedGetWithAuth(userId, "/api/mobile/profile", () => getWithAuth<ProfileOutput>("/api/mobile/profile"), force)
+    ]);
 
-    try {
-      const [leaseRes, paymentsRes, profileRes] = await Promise.all([
-        getWithAuth<LeaseOutput>("/api/mobile/lease"),
-        getWithAuth<PaymentsOutput>("/api/mobile/payments"),
-        getWithAuth<ProfileOutput>("/api/mobile/profile")
-      ]);
-
-      if (!leaseRes.success) {
-        if (leaseRes.code === "NETWORK_ERROR") setIsOffline(true);
-        setErrorCode(leaseRes.code);
-        setError(
+    if (!leaseRes.success) {
+      return {
+        ok: false as const,
+        code: leaseRes.code,
+        offline: leaseRes.code === "NETWORK_ERROR",
+        error:
           leaseRes.code === "NETWORK_ERROR"
             ? t("common.offline")
             : leaseRes.code === "UNAUTHORIZED"
               ? t("common.sessionExpired")
               : leaseRes.error
-        );
-        return;
-      }
+      };
+    }
 
-      if (!paymentsRes.success) {
-        if (paymentsRes.code === "NETWORK_ERROR") setIsOffline(true);
-        setErrorCode(paymentsRes.code);
-        setError(
+    if (!paymentsRes.success) {
+      return {
+        ok: false as const,
+        code: paymentsRes.code,
+        offline: paymentsRes.code === "NETWORK_ERROR",
+        error:
           paymentsRes.code === "NETWORK_ERROR"
             ? t("common.offline")
             : paymentsRes.code === "UNAUTHORIZED"
               ? t("common.sessionExpired")
               : paymentsRes.error
-        );
-        return;
-      }
+      };
+    }
 
-      const allPayments = [...paymentsRes.data.payments].sort((a, b) =>
-        b.dueDate.localeCompare(a.dueDate)
-      );
-      const duePayments = allPayments
-        .filter((p) => p.status === "pending" || p.status === "overdue")
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-      const nextPayment = duePayments[0] ?? null;
-      const totalDue = duePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const allPayments = [...paymentsRes.data.payments].sort((a, b) =>
+      b.dueDate.localeCompare(a.dueDate)
+    );
+    const duePayments = allPayments
+      .filter((p) => p.status === "pending" || p.status === "overdue")
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const nextPayment = duePayments[0] ?? null;
+    const totalDue = duePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const tenantName = profileRes.success ? (profileRes.data.tenant.fullName ?? "") : "";
+    const unitSuffix = leaseRes.data.unitLabel ? `, ${leaseRes.data.unitLabel}` : "";
+    const rentalAddress = leaseRes.data.rentalAddress
+      ? `${leaseRes.data.rentalAddress}${unitSuffix}`
+      : leaseRes.data.propertyName
+        ? `${leaseRes.data.propertyName}${unitSuffix}`
+        : "";
 
-      const tenantName = profileRes.success ? (profileRes.data.tenant.fullName ?? "") : "";
-      const unitSuffix = leaseRes.data.unitLabel ? `, ${leaseRes.data.unitLabel}` : "";
-      const rentalAddress = leaseRes.data.rentalAddress
-        ? `${leaseRes.data.rentalAddress}${unitSuffix}`
-        : leaseRes.data.propertyName
-          ? `${leaseRes.data.propertyName}${unitSuffix}`
-          : "";
-
-      setData({
+    return {
+      ok: true as const,
+      data: {
         tenantName,
         lease: leaseRes.data.lease,
         rentalAddress,
         nextPayment,
         duePayments,
         totalDue,
-        // Enough proof on Accueil that Paiements is optional depth, not required survival
         recentPayments: allPayments.slice(0, 5)
-      });
-      setContactsRefreshToken((token) => token + 1);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [t]);
+      } satisfies DashboardData
+    };
+  }, [t, userId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    errorCode,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<DashboardData>({
+    resource: "home",
+    enabled: Boolean(userId),
+    loader: loadDashboard
+  });
 
   useEffect(() => {
     if (errorCode !== "UNAUTHORIZED") {
@@ -188,11 +184,20 @@ export default function HomeScreen(): React.ReactElement {
     void signOut();
   }, [errorCode, signOut]);
 
-  const firstName = getFirstName(data.tenantName);
-  const displayName = firstName || data.tenantName || t("common.tenant");
+  const dashboard = data ?? {
+    tenantName: "",
+    lease: null,
+    rentalAddress: "",
+    nextPayment: null,
+    duePayments: [],
+    totalDue: 0,
+    recentPayments: []
+  };
+  const firstName = getFirstName(dashboard.tenantName);
+  const displayName = firstName || dashboard.tenantName || t("common.tenant");
   const initials = useMemo(
-    () => getInitials(data.tenantName || displayName),
-    [data.tenantName, displayName]
+    () => getInitials(dashboard.tenantName || displayName),
+    [dashboard.tenantName, displayName]
   );
 
   if (isLoading) {
@@ -203,7 +208,7 @@ export default function HomeScreen(): React.ReactElement {
     );
   }
 
-  if (error) {
+  if (error && !hasData) {
     return (
       <SafeAreaView style={styles.root}>
         <View style={styles.padded}>
@@ -211,7 +216,7 @@ export default function HomeScreen(): React.ReactElement {
             offline={isOffline}
             code={errorCode}
             error={error}
-            onRetry={() => { void load(); }}
+            onRetry={() => { void reload(); }}
           />
         </View>
       </SafeAreaView>
@@ -224,10 +229,12 @@ export default function HomeScreen(): React.ReactElement {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl
-            refreshing={false}
-            onRefresh={() => { void load(); }}
-            tintColor={colors.brand}
+          <ScreenRefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              setContactsRefreshToken((token) => token + 1);
+              void refresh();
+            }}
           />
         }
       >
@@ -240,23 +247,29 @@ export default function HomeScreen(): React.ReactElement {
             <View style={styles.headerCopy}>
               <Text style={styles.greeting}>{t("home.greeting", { name: displayName })}</Text>
               <Text style={styles.address} numberOfLines={1}>
-                {data.rentalAddress || t("home.defaultAddress")}
+                {dashboard.rentalAddress || t("home.defaultAddress")}
               </Text>
             </View>
           </View>
         </View>
         <View style={styles.headerRule} />
 
+        {error && hasData ? (
+          <View style={styles.bannerWrap}>
+            <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
+          </View>
+        ) : null}
+
         {/* Rent card / empty states */}
-        {data.nextPayment ? (
+        {dashboard.nextPayment ? (
           <>
             <View style={styles.rentCard}>
               <View style={styles.rentCardTop}>
                 <Text style={styles.rentLabel}>
-                  {data.duePayments.length > 1
+                  {dashboard.duePayments.length > 1
                     ? t("home.totalDueLabel")
                     : t("home.rentLabel", {
-                        month: monthNameFromYmd(data.nextPayment.dueDate).toUpperCase()
+                        month: monthNameFromYmd(dashboard.nextPayment?.dueDate ?? "").toUpperCase()
                       })}
                 </Text>
                 <Text style={[styles.rentStatus, { color: colors.warning }]}>
@@ -266,10 +279,10 @@ export default function HomeScreen(): React.ReactElement {
 
               <SensitiveAmount
                 value={formatAmount(
-                  data.duePayments.length > 1
-                    ? data.totalDue
-                    : data.nextPayment.amount,
-                  data.nextPayment.currencyCode ?? "CDF"
+                  dashboard.duePayments.length > 1
+                    ? dashboard.totalDue
+                    : dashboard.nextPayment?.amount ?? 0,
+                  dashboard.nextPayment?.currencyCode ?? "CDF"
                 )}
                 revealed={amountsRevealed}
                 onToggle={amountsSensitive ? toggleAmountsRevealed : undefined}
@@ -281,13 +294,13 @@ export default function HomeScreen(): React.ReactElement {
               <View style={styles.cardRule} />
 
               <Text style={styles.dueText}>
-                {data.duePayments.length > 1
-                  ? t("home.dueCount", { count: data.duePayments.length })
-                  : t("home.dueOn", { date: formatDueDate(data.nextPayment.dueDate) })}
+                {dashboard.duePayments.length > 1
+                  ? t("home.dueCount", { count: dashboard.duePayments.length })
+                  : t("home.dueOn", { date: formatDueDate(dashboard.nextPayment?.dueDate ?? "") })}
               </Text>
             </View>
           </>
-        ) : data.lease ? (
+        ) : dashboard.lease ? (
           <View style={styles.rentCard}>
             <View style={styles.rentCardTop}>
               <Text style={styles.rentLabel}>{t("home.rentOfMonth")}</Text>
@@ -297,8 +310,8 @@ export default function HomeScreen(): React.ReactElement {
             </View>
             <SensitiveAmount
               value={formatAmount(
-                data.lease.monthlyRentAmount ?? data.lease.monthlyRent ?? 0,
-                data.lease.currencyCode ?? "CDF"
+                dashboard.lease.monthlyRentAmount ?? dashboard.lease.monthlyRent ?? 0,
+                dashboard.lease.currencyCode ?? "CDF"
               )}
               revealed={amountsRevealed}
               onToggle={amountsSensitive ? toggleAmountsRevealed : undefined}
@@ -330,7 +343,7 @@ export default function HomeScreen(): React.ReactElement {
             </Pressable>
           </View>
 
-          {data.recentPayments.length === 0 ? (
+          {dashboard.recentPayments.length === 0 ? (
             <EmptyState
               icon="receipt-outline"
               title={t("home.noPaymentsTitle")}
@@ -338,7 +351,7 @@ export default function HomeScreen(): React.ReactElement {
               compact
             />
           ) : (
-            data.recentPayments.map((payment) => {
+            dashboard.recentPayments.map((payment) => {
               const paid = payment.status === "paid";
               return (
                 <Pressable
@@ -353,7 +366,7 @@ export default function HomeScreen(): React.ReactElement {
                     }
                     if (payment.status === "paid") {
                       router.push(
-                        `/(tabs)/payment-detail?id=${encodeURIComponent(payment.id)}`
+                        `/payment-detail?id=${encodeURIComponent(payment.id)}`
                       );
                     }
                   }}
@@ -398,7 +411,9 @@ export default function HomeScreen(): React.ReactElement {
 
         <Pressable
           style={styles.maintenanceLink}
-          onPress={() => { router.push("/(tabs)/maintenance"); }}
+          onPress={() => { router.push("/maintenance"); }}
+          accessibilityRole="button"
+          accessibilityLabel={t("home.maintenanceTitle")}
         >
           <Ionicons name="construct-outline" size={18} color={colors.brand} />
           <View style={styles.maintenanceCopy}>
@@ -475,6 +490,10 @@ function createStyles(colors: ThemeColors) {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
       marginBottom: 14
+    },
+    bannerWrap: {
+      paddingHorizontal: 20,
+      marginBottom: 12
     },
 
     rentCard: {
@@ -628,13 +647,16 @@ function createStyles(colors: ThemeColors) {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
+      marginTop: 26,
+      marginHorizontal: 20,
       borderRadius: 14,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
-      padding: 14
+      paddingHorizontal: 14,
+      paddingVertical: 14
     },
-    maintenanceCopy: { flex: 1, gap: 2 },
+    maintenanceCopy: { flex: 1, minWidth: 0, gap: 2 },
     maintenanceTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
     maintenanceBody: { color: colors.textMuted, fontSize: fontSize.secondary }
   });

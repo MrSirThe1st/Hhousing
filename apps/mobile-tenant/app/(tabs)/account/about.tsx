@@ -14,6 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "@/components/page-header";
+import { goBackOrHome } from "@/lib/navigation";
 import { fontWeight, fontSize, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
 
@@ -64,14 +66,7 @@ export default function AboutScreen(): React.ReactElement {
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => { router.back(); }} hitSlop={10}>
-          <Ionicons name="arrow-back" size={22} color={colors.brand} />
-        </Pressable>
-        <Text style={styles.topTitle}>{t("account.about")}</Text>
-        <View style={styles.topSpacer} />
-      </View>
-      <View style={styles.headerRule} />
+      <PageHeader title={t("account.about")} onBack={goBackOrHome} />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Image
@@ -151,7 +146,7 @@ function createStyles(colors: ThemeColors) {
     },
     content: {
       alignItems: "center",
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       paddingTop: 28,
       paddingBottom: 40,
       gap: 8
@@ -197,7 +192,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingVertical: 14,
       gap: 4
     },
@@ -226,7 +221,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
       gap: 12,
       minHeight: 52,
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       backgroundColor: colors.background
     },
     linkRowPressed: {

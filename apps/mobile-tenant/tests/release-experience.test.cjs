@@ -62,7 +62,7 @@ test("payment result ignores supplied amounts and accepts only the matching comp
   const route = { transactionId: "reference", amount: "999", currencyCode: "USD" };
   let response;
   let state;
-  const { default: screen } = load("app/(tabs)/payment-success.tsx", {
+  const { default: screen } = load("app/payment-success.tsx", {
     "@/lib/env": { env },
     "expo-router": { useLocalSearchParams: () => route, useRouter: () => ({}), Redirect: "Redirect" },
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
@@ -74,7 +74,8 @@ test("payment result ignores supplied amounts and accepts only the matching comp
       useEffect: effect => effect()
     },
     "@/lib/api-client": { getWithAuth: async () => response },
-    "@/components/universal-loading-state": { ScreenLoader: "Loader" }
+    "@/components/universal-loading-state": { ScreenLoader: "Loader" },
+    "@/components/app-button": { AppButton: "AppButton" }
   });
   assert.equal(screen().type, "Redirect");
   env.mobilePaymentsEnabled = true;

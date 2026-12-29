@@ -2,6 +2,12 @@
 
 Use this file as the first project memory source before searching the codebase.
 
+## 2026-12-29
+- Type: Mobile (Mon Espace UI, navigation and cache consistency)
+- Description: Maintenance and Prestataires now open as root stack screens so back and swipe return to the originating tab. Secondary headers, buttons and spacing follow Parameters. Home, Profile, Payments, Maintenance and Prestataires show cached data immediately, refresh in the background, keep content on temporary network failure, and support native pull-to-refresh. Cached tenant data is user-scoped and cleared on logout or account switch. Blocking loads use the four-square animation; buttons and pull-to-refresh keep the circular spinner. Mobile Money checkout stayed disabled. No rebuild, deploy or store submission.
+- Impact: `apps/mobile-tenant` navigation, shared UI, query cache and tenant screens. Native SecureStore session storage is unchanged.
+- Tests: `pnpm -C apps/mobile-tenant typecheck` passed. Mobile tests: 15 passed. Expo web covered language, French/English login, forgot-password, dark mode, four-square init and logged-out Maintenance/Prestataires redirects. Android emulator Expo Go covered language and login. Authenticated layouts, swipe-back, pull-to-refresh and account isolation still need physical-device checks. iOS Expo Go on the simulator is too old for SDK 54.
+
 ## 2026-12-27
 - Type: Release hardening (Mon Espace closed testing / TestFlight readiness; not deployed)
 - Description: Continued the 27 December mobile release-hardening work. Mon Espace now uses Expo SDK 54 / React Native 0.81.5 with committed Android API 36 and iOS native projects, SecureStore session persistence, invitation deep links for HTTPS `/invite`, restricted pending-deletion recovery, system photo selection, and verified payment-success loading. Production EAS uses remote auto-incremented build numbers, the SDK 54 Android image and Xcode 26.2. Association fingerprints and Apple App ID prefix remain external. Signing credentials were not regenerated. Maintenance stayed on. No production build, upload, migration or backend deploy.

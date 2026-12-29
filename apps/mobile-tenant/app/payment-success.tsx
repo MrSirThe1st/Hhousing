@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
@@ -12,6 +12,7 @@ import {
 import { getWithAuth } from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { ScreenLoader } from "@/components/universal-loading-state";
+import { AppButton } from "@/components/app-button";
 import { formatAmount, formatLocaleDateTime } from "@/i18n/format";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -109,12 +110,10 @@ function VerifiedPayment({ transactionId }: { transactionId: string }): React.Re
         </View>
 
         <View style={styles.actions}>
-          <Pressable
-            style={styles.secondaryBtn}
+          <AppButton
+            label={t("payments.success.done")}
             onPress={() => { router.replace("/(tabs)/payments"); }}
-          >
-            <Text style={styles.secondaryBtnText}>{t("payments.success.done")}</Text>
-          </Pressable>
+          />
         </View>
       </View>
     </SafeAreaView>

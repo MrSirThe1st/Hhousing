@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Linking,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScreenLoader } from "@/components/universal-loading-state";
 import { getWithAuth, type ApiResult } from "@/lib/api-client";
+import { cachedGetWithAuth } from "@/lib/query-cache";
+import { useCachedScreenData } from "@/hooks/use-cached-screen-data";
+import { goBackOrHome } from "@/lib/navigation";
 import { PageHeader } from "@/components/page-header";
 import { ScreenShell } from "@/components/screen-shell";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
+import { RefreshErrorBanner } from "@/components/refresh-error-banner";
+import { ScreenRefreshControl } from "@/components/screen-refresh-control";
+import { AppButton } from "@/components/app-button";
+import { useAuth } from "@/contexts/auth-context";
 import { openWhatsAppMessage } from "@/lib/whatsapp";
 import { fontSize, fontWeight, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme";
@@ -67,37 +71,49 @@ function normalizeProvider(value: unknown, index: number): ServiceProviderItem {
 }
 
 export default function ServicesScreen(): React.ReactElement {
-  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { session } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [providers, setProviders] = useState<ServiceProviderItem[]>([]);
+  const userId = session?.user.id ?? "";
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const load = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
-    setIsOffline(false);
-
-    const result: ApiResult<ServicesOutput> = await getWithAuth<ServicesOutput>("/api/mobile/services");
-
+  const loadProviders = useCallback(async ({ force }: { force: boolean }) => {
+    const result: ApiResult<ServicesOutput> = await cachedGetWithAuth(
+      userId,
+      "/api/mobile/services",
+      () => getWithAuth<ServicesOutput>("/api/mobile/services"),
+      force
+    );
     if (!result.success) {
-      if (result.code === "NETWORK_ERROR") setIsOffline(true);
-      setError(result.error);
-      setProviders([]);
-    } else {
-      setProviders((result.data.providers ?? []).map(normalizeProvider));
+      return {
+        ok: false as const,
+        code: result.code,
+        offline: result.code === "NETWORK_ERROR",
+        error: result.error
+      };
     }
+    return {
+      ok: true as const,
+      data: (result.data.providers ?? []).map(normalizeProvider)
+    };
+  }, [userId]);
 
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const {
+    data: cachedProviders,
+    hasData,
+    isLoading,
+    isRefreshing,
+    error,
+    isOffline,
+    refresh,
+    reload
+  } = useCachedScreenData<ServiceProviderItem[]>({
+    resource: "services",
+    enabled: Boolean(userId),
+    loader: loadProviders
+  });
+  const providers = cachedProviders ?? [];
 
   const grouped = useMemo(() => {
     const map = new Map<string, ServiceProviderItem[]>();
@@ -124,58 +140,49 @@ export default function ServicesScreen(): React.ReactElement {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.loadingRoot} edges={["top"]}>
+      <ScreenShell title={t("services.title")}>
+        <PageHeader title={t("services.title")} onBack={goBackOrHome} />
         <ScreenLoader />
-      </SafeAreaView>
+      </ScreenShell>
     );
   }
 
   return (
     <ScreenShell title={t("services.title")} subtitle={t("services.subtitle")}>
-      <PageHeader
-        title={t("services.title")}
-        onBack={() => {
-          if (router.canGoBack()) {
-            router.back();
-            return;
-          }
-          router.replace("/(tabs)");
-        }}
-      />
-      <Text style={styles.subtitle}>{t("services.subtitle")}</Text>
-      {error ? (
-        <ErrorState
-          offline={isOffline}
-          error={error}
-          onRetry={() => {
-            void load();
-          }}
-        />
-      ) : null}
-
-      {!error && providers.length === 0 ? (
-        <EmptyState
-          illustration="house"
-          title={t("services.emptyTitle")}
-          body={t("services.emptyBody")}
-        />
-      ) : null}
-
-      {!error && providers.length > 0 ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl
-              refreshing={false}
-              onRefresh={() => {
-                void load();
-              }}
-              tintColor={colors.brand}
-            />
-          }
-        >
-          {grouped.map(([category, items]) => (
+      <PageHeader title={t("services.title")} onBack={goBackOrHome} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <ScreenRefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              void refresh();
+            }}
+          />
+        }
+      >
+        <Text style={styles.subtitle}>{t("services.subtitle")}</Text>
+        {error && !hasData ? (
+          <ErrorState
+            offline={isOffline}
+            error={error}
+            onRetry={() => {
+              void reload();
+            }}
+          />
+        ) : null}
+        {error && hasData ? (
+          <RefreshErrorBanner message={error} onRetry={() => { void refresh(); }} />
+        ) : null}
+        {(!error || hasData) && providers.length === 0 ? (
+          <EmptyState
+            illustration="house"
+            title={t("services.emptyTitle")}
+            body={t("services.emptyBody")}
+          />
+        ) : null}
+        {grouped.map(([category, items]) => (
             <View key={category} style={styles.section}>
               <Text style={styles.sectionTitle}>{category}</Text>
               {items.map((provider) => {
@@ -203,21 +210,19 @@ export default function ServicesScreen(): React.ReactElement {
                         ) : null}
                         <Text style={styles.phone}>{provider.phone}</Text>
                         <View style={styles.actions}>
-                          <Pressable
-                            style={[styles.actionButton, styles.callButton]}
-                            onPress={() => void callPhone(provider.phone)}
-                          >
-                            <Text style={styles.actionLabel}>{t("services.call")}</Text>
-                          </Pressable>
+                          <AppButton
+                            label={t("services.call")}
+                            onPress={() => { void callPhone(provider.phone); }}
+                            style={styles.actionButton}
+                          />
                           {provider.whatsappPhone || provider.phone ? (
-                            <Pressable
+                            <AppButton
+                              label={t("services.whatsapp")}
+                              onPress={() => {
+                                void openWhatsApp(provider.whatsappPhone || provider.phone);
+                              }}
                               style={[styles.actionButton, styles.whatsappButton]}
-                              onPress={() =>
-                                void openWhatsApp(provider.whatsappPhone || provider.phone)
-                              }
-                            >
-                              <Text style={styles.actionLabel}>{t("services.whatsapp")}</Text>
-                            </Pressable>
+                            />
                           ) : null}
                         </View>
                       </View>
@@ -226,25 +231,22 @@ export default function ServicesScreen(): React.ReactElement {
                 );
               })}
             </View>
-          ))}
-        </ScrollView>
-      ) : null}
+        ))}
+      </ScrollView>
     </ScreenShell>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    loadingRoot: {
-      flex: 1,
-      backgroundColor: colors.background
-    },
     subtitle: {
       fontSize: fontSize.secondary,
       color: colors.textMuted,
       marginBottom: 4
     },
     content: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
       paddingBottom: 40,
       gap: 16
     },
@@ -301,21 +303,11 @@ function createStyles(colors: ThemeColors) {
       gap: 8
     },
     actionButton: {
-      flex: 1,
-      borderRadius: 10,
-      paddingVertical: 12,
-      alignItems: "center"
-    },
-    callButton: {
-      backgroundColor: colors.brand
+      flex: 1
     },
     whatsappButton: {
-      backgroundColor: "#128C7E"
-    },
-    actionLabel: {
-      color: "#fff",
-      fontWeight: fontWeight.bold,
-      fontSize: fontSize.secondary
+      backgroundColor: "#128C7E",
+      borderColor: "#128C7E"
     }
   });
 }
